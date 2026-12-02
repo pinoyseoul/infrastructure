@@ -48,7 +48,6 @@ const Login = () => {
 			!passwordRef.current.value
 		) {
 			setLoginLoading(false);
-			// @ts-expect-error ts-migrate(2345) FIXME: Argument of type '"Invalid Email or Password"' is ... Remove this comment to see the full error message
 			setLoginError('Invalid Email or Password');
 			return null;
 		}
@@ -77,10 +76,8 @@ const Login = () => {
 				.catch((err) => {
 					setLoginLoading(false);
 					if (typeof err === 'string' && err.includes('restricted')) {
-						// @ts-expect-error ts-migrate(2345)
 						setLoginError(err);
 					} else {
-						// @ts-expect-error ts-migrate(2345) FIXME: Argument of type '"Invalid Email or Password"' is ... Remove this comment to see the full error message
 						setLoginError('Invalid Email or Password');
 					}
 				});

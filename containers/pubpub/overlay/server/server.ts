@@ -342,6 +342,46 @@ appRouter.use((req, res, next) => {
 	res.on('error', logger);
 	next();
 });
+import { resolveSafeDestination } from './routes/authenticate';
+
+/* Unified cross-subdomain logout ahead of upstream handlers */
+appRouter.get('/api/logout', async (req: any, res: any) => {
+	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+	const cookieDomain = env.NODE_ENV === 'production' ? `.${baseDomain}` : undefined;
+	const clearOpts = { path: '/', ...(cookieDomain ? { domain: cookieDomain } : {}) };
+	const returnTo = typeof req.query?.returnTo === 'string' ? req.query.returnTo : null;
+
+	const finish = async () => {
+		res.clearCookie('os_session', clearOpts);
+		res.clearCookie('os_session', { path: '/' });
+		res.clearCookie('pp-lic', clearOpts);
+		res.clearCookie('pp-lic', { path: '/' });
+		res.clearCookie('connect.sid', clearOpts);
+		res.clearCookie('connect.sid', { path: '/' });
+		if (returnTo) {
+			const safeTarget = await resolveSafeDestination(returnTo);
+			return res.redirect(safeTarget);
+		}
+		return res.status(200).json('success');
+	};
+
+	const doDestroy = () => {
+		if (req.session) {
+			return req.session.destroy(() => {
+				void finish();
+			});
+		}
+		return void finish();
+	};
+
+	if (typeof req.logout === 'function') {
+		return req.logout(() => {
+			doDestroy();
+		});
+	}
+	return doDestroy();
+});
+
 /* ------------------------- */
 /* Create ts-rest api routes */
 /* ------------------------- */

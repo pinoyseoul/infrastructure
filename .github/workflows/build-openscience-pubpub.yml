@@ -55,3 +55,7 @@ jobs:
             ghcr.io/pinoyseoul/pubpub:openscience-latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Trigger Portainer Stack Redeploy
+        if: ${{ secrets.PORTAINER_OPENSCIENCE_WEBHOOK != '' }}
+        run: curl -fsSL -X POST "${{ secrets.PORTAINER_OPENSCIENCE_WEBHOOK }}"

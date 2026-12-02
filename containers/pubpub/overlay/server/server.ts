@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/node';
 import CreateSequelizeStore from 'connect-session-sequelize';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
+import crypto from 'crypto';
 import express, { type ErrorRequestHandler, Router } from 'express';
 import enforce from 'express-sslify';
 import noSlash from 'no-slash';
@@ -347,8 +348,14 @@ import { resolveSafeDestination } from './routes/authenticate';
 /* Unified cross-subdomain logout ahead of upstream handlers */
 appRouter.get('/api/logout', async (req: any, res: any) => {
 	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
-	const cookieDomain = env.NODE_ENV === 'production' ? `.${baseDomain}` : undefined;
-	const clearOpts = { path: '/', ...(cookieDomain ? { domain: cookieDomain } : {}) };
+	const isProdEnv = env.NODE_ENV === 'production';
+	const cookieDomain = isProdEnv ? `.${baseDomain}` : undefined;
+	const clearOpts = {
+		path: '/',
+		...(cookieDomain ? { domain: cookieDomain } : {}),
+		sameSite: 'lax' as const,
+		secure: isProdEnv,
+	};
 	const returnTo = typeof req.query?.returnTo === 'string' ? req.query.returnTo : null;
 
 	const finish = async () => {
@@ -362,12 +369,11 @@ appRouter.get('/api/logout', async (req: any, res: any) => {
 		res.clearCookie('connect.sid', clearOpts);
 		res.clearCookie('connect.sid', { path: '/' });
 		if (req.query?.pauseSso !== '0') {
-			res.cookie('os_sso_pause', '1', {
+			const pauseNonce = crypto.randomBytes(6).toString('hex');
+			res.cookie('os_sso_pause', pauseNonce, {
 				...clearOpts,
 				maxAge: 7 * 24 * 60 * 60 * 1000,
 				httpOnly: false,
-				sameSite: 'lax',
-				secure: env.NODE_ENV === 'production',
 			});
 		}
 		if (returnTo) {

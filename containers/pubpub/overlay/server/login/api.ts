@@ -55,13 +55,18 @@ async function establishPubPubSession(req: any, res: any, user: types.UserWithPr
 	const hashedUserId = getHashedUserId(user);
 
 	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
-	res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
+	const cookieOpts = {
 		domain: isProd() ? `.${baseDomain}` : undefined,
 		path: '/',
-		sameSite: 'lax',
+		sameSite: 'lax' as const,
 		secure: isProd(),
+	};
+	res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
+		...cookieOpts,
 		maxAge: 30 * 24 * 60 * 60 * 1000,
 	});
+	res.clearCookie('os_sso_pause', cookieOpts);
+	res.clearCookie('os_sso_pause', { path: '/' });
 }
 
 function mapEstablishError(err: Error): LoginResult | null {

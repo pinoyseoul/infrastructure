@@ -69,7 +69,13 @@ router.get('/auth/orcid', (req: Request, res: Response) => {
 		return res.redirect('/login?error=orcid_not_configured');
 	}
 	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
-	res.clearCookie('os_sso_pause', { domain: `.${baseDomain}`, path: '/' });
+	const pauseClearOpts = {
+		domain: `.${baseDomain}`,
+		path: '/',
+		sameSite: 'lax' as const,
+		secure: process.env.NODE_ENV === 'production',
+	};
+	res.clearCookie('os_sso_pause', pauseClearOpts);
 	res.clearCookie('os_sso_pause', { path: '/' });
 	const canonicalHost = process.env.BASE_PORTAL_DOMAIN || req.get('host') || 'journals.openscience.ph';
 	const redirectUri = encodeURIComponent(`https://${canonicalHost}/auth/orcid/callback`);
@@ -147,6 +153,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 			await User.update({ orcid: orcidId }, { where: { id: (req.user as any).id } });
 			const hashedUserId = crypto.createHash('sha256').update((req.user as any).id).digest('hex').slice(0, 16);
 			const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+			const orcidNonce = crypto.randomBytes(6).toString('hex');
 			res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
 				domain: `.${baseDomain}`,
 				maxAge: 30 * 24 * 60 * 60 * 1000,
@@ -154,7 +161,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				sameSite: 'lax',
 				secure: process.env.NODE_ENV === 'production',
 			});
-			res.cookie('os_orcid', '1', {
+			res.cookie('os_orcid', orcidNonce, {
 				domain: `.${baseDomain}`,
 				maxAge: 30 * 24 * 60 * 60 * 1000,
 				path: '/',
@@ -162,7 +169,13 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				sameSite: 'lax',
 				secure: process.env.NODE_ENV === 'production',
 			});
-			res.clearCookie('os_sso_pause', { domain: `.${baseDomain}`, path: '/' });
+			const pauseClearOpts = {
+				domain: `.${baseDomain}`,
+				path: '/',
+				sameSite: 'lax' as const,
+				secure: process.env.NODE_ENV === 'production',
+			};
+			res.clearCookie('os_sso_pause', pauseClearOpts);
 			res.clearCookie('os_sso_pause', { path: '/' });
 			return req.session.save((saveErr: any) => {
 				if (saveErr) console.error('Session save error:', saveErr);
@@ -246,6 +259,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 			if (err) return next(err);
 			const hashedUserId = crypto.createHash('sha256').update(user.id).digest('hex').slice(0, 16);
 			const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+			const orcidNonce = crypto.randomBytes(6).toString('hex');
 			res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
 				domain: `.${baseDomain}`,
 				maxAge: 30 * 24 * 60 * 60 * 1000,
@@ -253,7 +267,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				sameSite: 'lax',
 				secure: process.env.NODE_ENV === 'production',
 			});
-			res.cookie('os_orcid', '1', {
+			res.cookie('os_orcid', orcidNonce, {
 				domain: `.${baseDomain}`,
 				maxAge: 30 * 24 * 60 * 60 * 1000,
 				path: '/',
@@ -261,7 +275,13 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				sameSite: 'lax',
 				secure: process.env.NODE_ENV === 'production',
 			});
-			res.clearCookie('os_sso_pause', { domain: `.${baseDomain}`, path: '/' });
+			const pauseClearOpts = {
+				domain: `.${baseDomain}`,
+				path: '/',
+				sameSite: 'lax' as const,
+				secure: process.env.NODE_ENV === 'production',
+			};
+			res.clearCookie('os_sso_pause', pauseClearOpts);
 			res.clearCookie('os_sso_pause', { path: '/' });
 			return req.session.save((saveErr: any) => {
 				if (saveErr) console.error('Session save error:', saveErr);

@@ -122,13 +122,18 @@ router.post('/api/users', async (req, res) => {
 		passport.authenticate('local')(req, res, () => {
 			const hashedUserId = getHashedUserId(newUser);
 			const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
-			res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
+			const cookieOpts = {
 				domain: isProd() ? `.${baseDomain}` : undefined,
 				path: '/',
-				sameSite: 'lax',
+				sameSite: 'lax' as const,
 				secure: isProd(),
+			};
+			res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
+				...cookieOpts,
 				maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days to match login cookies
 			});
+			res.clearCookie('os_sso_pause', cookieOpts);
+			res.clearCookie('os_sso_pause', { path: '/' });
 			return res.status(201).json(newUser);
 		});
 	} catch (err) {

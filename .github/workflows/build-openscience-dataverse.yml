@@ -45,7 +45,17 @@ jobs:
       - name: Trigger Portainer Stack Redeploy
         env:
           PORTAINER_WEBHOOK: ${{ secrets.PORTAINER_OPENSCIENCE_WEBHOOK }}
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           if [ -n "$PORTAINER_WEBHOOK" ]; then
-            curl -fsSL -X POST "$PORTAINER_WEBHOOK"
+            code=$(curl -sS -o /tmp/wh_body.txt -w "%{http_code}" -X POST \
+              ${CF_ACCESS_CLIENT_ID:+-H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID"} \
+              ${CF_ACCESS_CLIENT_SECRET:+-H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET"} \
+              "$PORTAINER_WEBHOOK")
+            echo "Portainer webhook HTTP status: $code"
+            case "$code" in
+              200|201|202|204|409) exit 0 ;;
+              *) cat /tmp/wh_body.txt; exit 1 ;;
+            esac
           fi

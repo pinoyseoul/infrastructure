@@ -213,9 +213,10 @@ router.put('/api/users', (req, res) => {
 				throw new Error('Not Authorized');
 			}
 			const body = { ...req.body };
+			const targetUserId = typeof body.userId === 'string' ? body.userId : req.user?.id;
 			const normalizedOrcid = normalizeOrcidInput(body.orcid);
 			if (normalizedOrcid !== undefined) {
-				await assertUniqueOrcid(normalizedOrcid, permissions.update);
+				await assertUniqueOrcid(normalizedOrcid, targetUserId);
 				body.orcid = normalizedOrcid;
 			}
 			return updateUser(body, permissions.update, req);
@@ -243,9 +244,10 @@ router.put('/api/users/fromForm', async (req, res) => {
 		}
 		const body = { ...req.body };
 		delete body._honeypot;
+		const targetUserId = typeof body.userId === 'string' ? body.userId : req.user?.id;
 		const normalizedOrcid = normalizeOrcidInput(body.orcid);
 		if (normalizedOrcid !== undefined) {
-			await assertUniqueOrcid(normalizedOrcid, permissions.update);
+			await assertUniqueOrcid(normalizedOrcid, targetUserId);
 			body.orcid = normalizedOrcid;
 		}
 		const updatedValues = await updateUser(body, permissions.update, req);

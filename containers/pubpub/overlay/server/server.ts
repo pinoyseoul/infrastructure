@@ -352,6 +352,7 @@ appRouter.get('/api/logout', async (req: any, res: any) => {
 	const returnTo = typeof req.query?.returnTo === 'string' ? req.query.returnTo : null;
 
 	const finish = async () => {
+		if (res.headersSent) return;
 		res.clearCookie('os_session', clearOpts);
 		res.clearCookie('os_session', { path: '/' });
 		res.clearCookie('pp-lic', clearOpts);
@@ -366,7 +367,7 @@ appRouter.get('/api/logout', async (req: any, res: any) => {
 	};
 
 	const doDestroy = () => {
-		if (req.session) {
+		if (req.session && typeof req.session.destroy === 'function') {
 			return req.session.destroy(() => {
 				void finish();
 			});
@@ -375,9 +376,12 @@ appRouter.get('/api/logout', async (req: any, res: any) => {
 	};
 
 	if (typeof req.logout === 'function') {
-		return req.logout(() => {
-			doDestroy();
-		});
+		if (req.logout.length >= 1) {
+			return req.logout(() => {
+				doDestroy();
+			});
+		}
+		req.logout();
 	}
 	return doDestroy();
 });

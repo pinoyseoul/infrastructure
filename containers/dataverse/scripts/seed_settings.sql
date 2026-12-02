@@ -4,9 +4,9 @@
 -- ==============================================================================
 
 INSERT INTO setting (name, lang, content) VALUES
-(':GuidesBaseUrl', '', 'https://journals.openscience.ph'),
-(':NavbarAboutUrl', '', 'https://openscience.ph/about'),
-(':NavbarGuidesUrl', '', 'https://journals.openscience.ph'),
+(':GuidesBaseUrl', '', 'https://guides.dataverse.org/en'),
+(':NavbarAboutUrl', '', 'https://obra.openscience.ph'),
+(':NavbarGuidesUrl', '', '/guide.xhtml'),
 (':NavbarSupportUrl', '', '/contact.xhtml'),
 (':InheritParentTheme', '', 'true'),
 (':SearchHighlighting', '', 'true'),

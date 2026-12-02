@@ -32,6 +32,17 @@ RUN ln -sf /dv/docroot/logos /opt/payara/appserver/glassfish/domains/domain1/doc
     ln -sf /dv/docroot/logos/favicon.ico /opt/payara/appserver/glassfish/domains/domain1/docroot/favicon.ico && \
     ln -sf /dv/docroot/sitemap /opt/payara/appserver/glassfish/domains/domain1/docroot/sitemap
 
+# Stage GitOps-managed customization files and ARK SPI provider for boot-time sync into /dv bind mounts
+COPY docroot/custom-stylesheet.css /opt/payara/openscience/custom-stylesheet.css
+COPY docroot/custom-footer.html /opt/payara/openscience/custom-footer.html
+COPY docroot/custom-homepage.html /opt/payara/openscience/custom-homepage.html
+COPY spi-providers/ark-pidprovider-1.0.jar /opt/payara/openscience/ark-pidprovider-1.0.jar
+RUN mkdir -p /opt/payara/scripts/init.d
+COPY scripts/sync-openscience.sh /opt/payara/scripts/init.d/sync-openscience.sh
+RUN sed -i 's/\r$//' /opt/payara/scripts/init.d/sync-openscience.sh && \
+    chmod +x /opt/payara/scripts/init.d/sync-openscience.sh && \
+    chown -R payara:payara /opt/payara/openscience/ /opt/payara/scripts/init.d/
+
 # Ensure proper Payara ownership across webapp deployment
 RUN chown -R payara:payara /opt/payara/deployments/dataverse/
 

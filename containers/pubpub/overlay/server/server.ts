@@ -357,8 +357,19 @@ appRouter.get('/api/logout', async (req: any, res: any) => {
 		res.clearCookie('os_session', { path: '/' });
 		res.clearCookie('pp-lic', clearOpts);
 		res.clearCookie('pp-lic', { path: '/' });
+		res.clearCookie('os_orcid', clearOpts);
+		res.clearCookie('os_orcid', { path: '/' });
 		res.clearCookie('connect.sid', clearOpts);
 		res.clearCookie('connect.sid', { path: '/' });
+		if (req.query?.pauseSso !== '0') {
+			res.cookie('os_sso_pause', '1', {
+				...clearOpts,
+				maxAge: 7 * 24 * 60 * 60 * 1000,
+				httpOnly: false,
+				sameSite: 'lax',
+				secure: env.NODE_ENV === 'production',
+			});
+		}
 		if (returnTo) {
 			const safeTarget = await resolveSafeDestination(returnTo);
 			return res.redirect(safeTarget);

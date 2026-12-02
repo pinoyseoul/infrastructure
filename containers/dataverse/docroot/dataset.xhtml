@@ -158,9 +158,14 @@
                   <f:viewParam name="fileTag" value="#{DatasetPage.fileTagsFacet}"/>
                   <o:viewParam name="selectTab" value="#{DatasetPage.selectTab}" default="dataFilesTab"/>
                   <f:viewAction action="#{dataverseSession.updateLocaleInViewRoot}"/>
-                  <f:viewAction action="#{DatasetPage.init}" rendered="true"/>
-                  <f:viewAction action="#{DatasetPage.viewActionInitBreadcrumbs()}"/> 
-                  <f:viewAction action="#{EditDatafilesPage.initCreateMode(DatasetPage.editMode, DatasetPage.workingVersion, DatasetPage.uploadInProgress, DatasetPage.newFiles, DatasetPage.uploadedFiles, DatasetPage.selectedFiles)}"/>
+                  <c:if test="#{not empty param['persistentId'] and (param['persistentId'].startsWith('ark:14373/j1') or param['persistentId'].startsWith('ark:14373/c1') or param['persistentId'].startsWith('ark:/14373/j1') or param['persistentId'].startsWith('ark:/14373/c1'))}">
+                    <f:viewAction action="#{facesContext.externalContext.redirect('https://journals.openscience.ph/'.concat(param['persistentId'].startsWith('ark:/') ? 'ark:'.concat(param['persistentId'].substring(5)) : param['persistentId']))}"/>
+                  </c:if>
+                  <c:if test="#{empty param['persistentId'] or not (param['persistentId'].startsWith('ark:14373/j1') or param['persistentId'].startsWith('ark:14373/c1') or param['persistentId'].startsWith('ark:/14373/j1') or param['persistentId'].startsWith('ark:/14373/c1'))}">
+                    <f:viewAction action="#{DatasetPage.init}" rendered="true"/>
+                    <f:viewAction action="#{DatasetPage.viewActionInitBreadcrumbs()}"/>
+                    <f:viewAction action="#{EditDatafilesPage.initCreateMode(DatasetPage.editMode, DatasetPage.workingVersion, DatasetPage.uploadInProgress, DatasetPage.newFiles, DatasetPage.uploadedFiles, DatasetPage.selectedFiles)}"/>
+                  </c:if>
                 </f:metadata>
             </ui:define>
             <ui:define name="body">
@@ -2271,7 +2276,7 @@
                           let rawCslData = #{workingVersion.getCitation("CSL", true, false)};
                           if (rawCslData) {
                             if (rawCslData.DOI && rawCslData.DOI.indexOf('14373/') === 0) {
-                              rawCslData.URL = 'https://n2t.net/ark:/' + rawCslData.DOI;
+                              rawCslData.URL = 'https://n2t.net/ark:' + rawCslData.DOI;
                               delete rawCslData.DOI;
                             }
                           }

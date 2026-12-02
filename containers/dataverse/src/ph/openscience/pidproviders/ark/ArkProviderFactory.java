@@ -8,6 +8,9 @@ import java.util.Optional;
 import java.util.logging.Logger;
 import java.util.logging.Level;
 
+/**
+ * Service Provider Interface Factory for creating {@link ArkPidProvider} instances.
+ */
 public class ArkProviderFactory implements PidProviderFactory {
     private static final Logger logger = Logger.getLogger(ArkProviderFactory.class.getCanonicalName());
 
@@ -24,7 +27,7 @@ public class ArkProviderFactory implements PidProviderFactory {
                 return null;
             }
             String providerLabel = JvmSettings.PID_PROVIDER_LABEL.lookupOptional(providerId).orElse("ARK");
-            String providerAuthority = JvmSettings.PID_PROVIDER_AUTHORITY.lookupOptional(providerId).orElse("14373");
+            String providerAuthority = JvmSettings.PID_PROVIDER_AUTHORITY.lookupOptional(providerId).orElse("");
             String providerShoulder = JvmSettings.PID_PROVIDER_SHOULDER.lookupOptional(providerId).orElse("");
             String identifierGenerationStyle = JvmSettings.PID_PROVIDER_IDENTIFIER_GENERATION_STYLE
                     .lookupOptional(providerId).orElse("randomString");
@@ -33,7 +36,7 @@ public class ArkProviderFactory implements PidProviderFactory {
             String managedList = JvmSettings.PID_PROVIDER_MANAGED_LIST.lookupOptional(providerId).orElse("");
             String excludedList = JvmSettings.PID_PROVIDER_EXCLUDED_LIST.lookupOptional(providerId).orElse("");
 
-            String baseUrl = System.getProperty("dataverse.pid." + providerId + ".base-url", "https://n2t.net/ark:/");
+            String baseUrl = System.getProperty("dataverse.pid." + providerId + ".base-url", "https://n2t.net/ark:");
             String separator = System.getProperty("dataverse.pid." + providerId + ".separator", "/");
 
             logger.info("Initializing ArkPidProvider: id=" + providerId + ", authority=" + providerAuthority

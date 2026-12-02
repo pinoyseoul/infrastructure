@@ -84,17 +84,21 @@ router.get('/pub/:slug', async (req, res, next) => {
 	}
 });
 
-/* Resolve Archival Resource Keys (e.g. /ark:/14373/j1ykzenf63 or /ark:/14373/c1preprints) */
+/* Resolve Archival Resource Keys (e.g. /ark:14373/j1ykzenf63 or /ark:/14373/c1preprints) */
 router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) => {
 	try {
 		const naan = req.params[1];
 		const name = req.params[2];
-		const fullArk = `ark:/${naan}/${name}`.toLowerCase();
-		
+		const modernArk = `ark:${naan}/${name}`.toLowerCase();
+		const legacyArk = `ark:/${naan}/${name}`.toLowerCase();
+
 		/* 1. Try resolving an Article (Pub) */
 		const pubData = (await Pub.findOne({
 			where: {
-				doi: { [Op.iLike]: fullArk },
+				[Op.or]: [
+					{ doi: { [Op.iLike]: modernArk } },
+					{ doi: { [Op.iLike]: legacyArk } },
+				],
 			},
 			attributes: ['id', 'slug'],
 			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain'] }],
@@ -113,8 +117,10 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 		const collectionData = (await Collection.findOne({
 			where: {
 				[Op.or]: [
-					{ doi: { [Op.iLike]: fullArk } },
-					{ 'metadata.doi': { [Op.iLike]: fullArk } },
+					{ doi: { [Op.iLike]: modernArk } },
+					{ doi: { [Op.iLike]: legacyArk } },
+					{ 'metadata.doi': { [Op.iLike]: modernArk } },
+					{ 'metadata.doi': { [Op.iLike]: legacyArk } },
 				],
 			},
 			attributes: ['id', 'slug'],

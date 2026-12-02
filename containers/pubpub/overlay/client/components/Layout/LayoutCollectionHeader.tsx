@@ -84,8 +84,8 @@ const LayoutCollectionHeader = (props: Props) => {
 		doi && !hiddenMetadataFields?.includes('doi') && (
 			<ClickToCopyButton
 				className="click-to-copy"
-				copyString={doi.startsWith('ark:/') ? `https://n2t.net/${doi}` : `https://doi.org/${doi}`}
-				beforeCopyPrompt={doi.startsWith('ark:/') ? 'Copy ARK link' : 'Copy doi.org link'}
+				copyString={doi.startsWith('ark:') ? `https://n2t.net/${doi}` : `https://doi.org/${doi}`}
+				beforeCopyPrompt={doi.startsWith('ark:') ? 'Copy ARK link' : 'Copy doi.org link'}
 				icon={null}
 				small
 				key={2}

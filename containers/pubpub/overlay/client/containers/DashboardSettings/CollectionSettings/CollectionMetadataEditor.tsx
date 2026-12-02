@@ -96,7 +96,7 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 	handleAssignArk = async () => {
 		const { collection, communityData, onUpdateCollection } = this.props;
 		const imprint = communityData?.subdomain || communityData?.slug || 'journal';
-		const ark = `ark:/14373/c1.${imprint}.${collection.slug}`;
+		const ark = `ark:14373/c1.${imprint}.${collection.slug}`;
 		this.setState({ isGettingDoi: true, deposited: false, saved: false });
 		try {
 			await onUpdateCollection({ doi: ark });
@@ -217,7 +217,7 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 					{isSettingExternalDoi && (
 						<div style={{ display: 'flex', gap: '8px', maxWidth: '450px' }}>
 							<InputGroup
-								placeholder="e.g. 10.xxxx/... or ark:/... or handle"
+								placeholder="e.g. 10.xxxx/... or ark:... or handle"
 								value={externalDoiValue}
 								onChange={(e: any) =>
 									this.setState({ externalDoiValue: e.target.value })

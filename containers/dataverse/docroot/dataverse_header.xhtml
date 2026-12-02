@@ -299,14 +299,61 @@
                 <iqbs:messages id="messages" collapsible="true" />
             </div>
         </p:fragment>
+        <script>
+            (function () {
+                var hasCookie = function (name) {
+                    return document.cookie.split(';').some(function (c) {
+                        return c.trim().indexOf(name + '=') === 0;
+                    });
+                };
+                var clearCrossCookies = function () {
+                    document.cookie = 'os_sso_pause=; domain=.openscience.ph; path=/; max-age=0; SameSite=Lax; Secure';
+                    document.cookie = 'os_sso_pause=; path=/; max-age=0; SameSite=Lax; Secure';
+                    document.cookie = 'os_logout_pubpub=; domain=.openscience.ph; path=/; max-age=0; SameSite=Lax; Secure';
+                    document.cookie = 'os_logout_pubpub=; path=/; max-age=0; SameSite=Lax; Secure';
+                };
+                document.addEventListener('click', function (ev) {
+                    var el = ev.target &amp;&amp; ev.target.closest ? ev.target.closest('#lnk_header_logout') : null;
+                    if (el) {
+                        try {
+                            document.cookie = 'os_sso_pause=1; domain=.openscience.ph; path=/; max-age=604800; SameSite=Lax; Secure';
+                            document.cookie = 'os_logout_pubpub=1; domain=.openscience.ph; path=/; max-age=60; SameSite=Lax; Secure';
+                            sessionStorage.setItem('os_dv_sync_attempted', '1');
+                            sessionStorage.setItem('os_pubpub_sync_attempted', '1');
+                        } catch (e) {}
+                        return;
+                    }
+                    var loginLnk = ev.target &amp;&amp; ev.target.closest ? ev.target.closest('a[href*="loginpage.xhtml"]') : null;
+                    if (loginLnk) {
+                        try {
+                            clearCrossCookies();
+                            sessionStorage.removeItem('os_pubpub_sync_attempted');
+                            sessionStorage.removeItem('os_dv_sync_attempted');
+                            sessionStorage.removeItem('os_dv_orcid_clicked');
+                            sessionStorage.removeItem('os_dv_logout_attempted');
+                        } catch (e) {}
+                    }
+                });
+                window.__osSso = { hasCookie: hasCookie, clearCrossCookies: clearCrossCookies };
+            })();
+        </script>
         <ui:fragment rendered="#{dataverseSession.user.authenticated and dataverseSession.user.authProviderId == 'orcid'}">
             <script>
                 (function () {
                     try {
-                        var hasPubPubCookie = document.cookie.split(';').some(function (c) {
-                            return c.trim().indexOf('pp-lic=') === 0;
-                        });
-                        if (!hasPubPubCookie &amp;&amp; !sessionStorage.getItem('os_pubpub_sync_attempted')) {
+                        var hasCookie = window.__osSso.hasCookie;
+                        if (hasCookie('os_sso_pause')) {
+                            if (!sessionStorage.getItem('os_dv_logout_attempted')) {
+                                sessionStorage.setItem('os_dv_logout_attempted', '1');
+                                var logoutLnk = document.getElementById('lnk_header_logout');
+                                if (logoutLnk) {
+                                    logoutLnk.click();
+                                }
+                            }
+                            return;
+                        }
+                        var hasPubPubOrcid = hasCookie('pp-lic') &amp;&amp; hasCookie('os_orcid');
+                        if (!hasPubPubOrcid &amp;&amp; !sessionStorage.getItem('os_pubpub_sync_attempted')) {
                             sessionStorage.setItem('os_pubpub_sync_attempted', '1');
                             window.location.replace('https://journals.openscience.ph/auth/orcid?returnTo=' + encodeURIComponent(window.location.href));
                         }
@@ -318,14 +365,19 @@
             <script>
                 (function () {
                     try {
+                        var hasCookie = window.__osSso.hasCookie;
+                        if (hasCookie('os_logout_pubpub')) {
+                            document.cookie = 'os_logout_pubpub=; domain=.openscience.ph; path=/; max-age=0; SameSite=Lax; Secure';
+                            document.cookie = 'os_logout_pubpub=; path=/; max-age=0; SameSite=Lax; Secure';
+                            window.location.replace('https://journals.openscience.ph/api/logout?returnTo=' + encodeURIComponent(window.location.href));
+                            return;
+                        }
                         var p = window.location.pathname || '';
                         if (p.indexOf('/loginpage.xhtml') !== -1 || p.indexOf('/oauth2/') !== -1) {
                             return;
                         }
-                        var hasPubPubCookie = document.cookie.split(';').some(function (c) {
-                            return c.trim().indexOf('pp-lic=') === 0;
-                        });
-                        if (hasPubPubCookie &amp;&amp; !sessionStorage.getItem('os_dv_sync_attempted')) {
+                        var hasPubPubOrcid = hasCookie('pp-lic') &amp;&amp; hasCookie('os_orcid');
+                        if (hasPubPubOrcid &amp;&amp; !hasCookie('os_sso_pause') &amp;&amp; !sessionStorage.getItem('os_dv_sync_attempted')) {
                             sessionStorage.setItem('os_dv_sync_attempted', '1');
                             var target = encodeURIComponent(p + (window.location.search || ''));
                             window.location.replace('/loginpage.xhtml?autoOrcid=1&amp;redirectPage=' + target);
@@ -334,26 +386,5 @@
                 })();
             </script>
         </ui:fragment>
-        <script>
-            (function () {
-                document.addEventListener('click', function (ev) {
-                    var el = ev.target &amp;&amp; ev.target.closest ? ev.target.closest('#lnk_header_logout') : null;
-                    if (el) {
-                        try {
-                            sessionStorage.setItem('os_dv_sync_attempted', '1');
-                            sessionStorage.setItem('os_pubpub_sync_attempted', '1');
-                        } catch (e) {}
-                        return;
-                    }
-                    var loginLnk = ev.target &amp;&amp; ev.target.closest ? ev.target.closest('a[href*="loginpage.xhtml"]') : null;
-                    if (loginLnk) {
-                        try {
-                            sessionStorage.removeItem('os_pubpub_sync_attempted');
-                            sessionStorage.removeItem('os_dv_orcid_clicked');
-                        } catch (e) {}
-                    }
-                });
-            })();
-        </script>
     </nav>
 </ui:composition>

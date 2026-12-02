@@ -68,6 +68,9 @@ router.get('/auth/orcid', (req: Request, res: Response) => {
 		console.error('ORCID_CLIENT_ID is not configured');
 		return res.redirect('/login?error=orcid_not_configured');
 	}
+	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+	res.clearCookie('os_sso_pause', { domain: `.${baseDomain}`, path: '/' });
+	res.clearCookie('os_sso_pause', { path: '/' });
 	const canonicalHost = process.env.BASE_PORTAL_DOMAIN || req.get('host') || 'journals.openscience.ph';
 	const redirectUri = encodeURIComponent(`https://${canonicalHost}/auth/orcid/callback`);
 	
@@ -88,7 +91,7 @@ router.get('/auth/orcid', (req: Request, res: Response) => {
 router.get('/auth/orcid/callback', async (req: Request, res: Response, next: NextFunction) => {
 	const { code, state } = req.query;
 	if (!code) {
-		return res.redirect('/?orcid=error_no_code');
+		return res.redirect('/login?orcid=error_no_code');
 	}
 	try {
 		const clientId = process.env.ORCID_CLIENT_ID;
@@ -118,7 +121,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 		const tokenData = await tokenRes.json();
 		if (tokenData.error || !tokenData.orcid) {
 			console.error('ORCID token exchange error:', tokenData);
-			return res.redirect('/?orcid=error_token');
+			return res.redirect('/login?orcid=error_token');
 		}
 
 		const orcidId = tokenData.orcid;
@@ -151,6 +154,16 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				sameSite: 'lax',
 				secure: process.env.NODE_ENV === 'production',
 			});
+			res.cookie('os_orcid', '1', {
+				domain: `.${baseDomain}`,
+				maxAge: 30 * 24 * 60 * 60 * 1000,
+				path: '/',
+				httpOnly: false,
+				sameSite: 'lax',
+				secure: process.env.NODE_ENV === 'production',
+			});
+			res.clearCookie('os_sso_pause', { domain: `.${baseDomain}`, path: '/' });
+			res.clearCookie('os_sso_pause', { path: '/' });
 			return req.session.save((saveErr: any) => {
 				if (saveErr) console.error('Session save error:', saveErr);
 				return res.redirect(destination !== '/' ? destination : `/user/${(req.user as any).slug}`);
@@ -240,6 +253,16 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				sameSite: 'lax',
 				secure: process.env.NODE_ENV === 'production',
 			});
+			res.cookie('os_orcid', '1', {
+				domain: `.${baseDomain}`,
+				maxAge: 30 * 24 * 60 * 60 * 1000,
+				path: '/',
+				httpOnly: false,
+				sameSite: 'lax',
+				secure: process.env.NODE_ENV === 'production',
+			});
+			res.clearCookie('os_sso_pause', { domain: `.${baseDomain}`, path: '/' });
+			res.clearCookie('os_sso_pause', { path: '/' });
 			return req.session.save((saveErr: any) => {
 				if (saveErr) console.error('Session save error:', saveErr);
 				return res.redirect(destination);
@@ -247,7 +270,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 		});
 	} catch (err) {
 		console.error('ORCID callback error:', err);
-		return res.redirect('/?orcid=error_exception');
+		return res.redirect('/login?orcid=error_exception');
 	}
 });
 

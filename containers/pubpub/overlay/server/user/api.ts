@@ -133,7 +133,9 @@ router.post('/api/users', async (req, res) => {
 		});
 	} catch (err) {
 		console.error('Error in postUser: ', err);
-		return res.status(500).json(err instanceof Error ? err.message : 'Error');
+		const msg = err instanceof Error ? err.message : 'Error';
+		const status = msg.includes('ORCID iD') ? 409 : 500;
+		return res.status(status).json(msg);
 	}
 });
 

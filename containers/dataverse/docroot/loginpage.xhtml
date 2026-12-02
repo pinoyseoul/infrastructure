@@ -235,11 +235,17 @@
                                 document.addEventListener('click', function (ev) {
                                     var a = ev.target &amp;&amp; ev.target.closest ? ev.target.closest('#login-container a.btn-orcid-primary') : null;
                                     if (a) {
+                                        document.cookie = 'os_sso_pause=; domain=.openscience.ph; path=/; max-age=0; SameSite=Lax; Secure';
+                                        document.cookie = 'os_sso_pause=; path=/; max-age=0; SameSite=Lax; Secure';
                                         sessionStorage.removeItem('os_pubpub_sync_attempted');
+                                        sessionStorage.removeItem('os_dv_logout_attempted');
                                     }
                                 });
+                                var hasPauseCookie = document.cookie.split(';').some(function (c) {
+                                    return c.trim().indexOf('os_sso_pause=') === 0;
+                                });
                                 var params = new URLSearchParams(window.location.search || '');
-                                if (params.get('autoOrcid') === '1' &amp;&amp; !sessionStorage.getItem('os_dv_orcid_clicked')) {
+                                if (params.get('autoOrcid') === '1' &amp;&amp; !hasPauseCookie &amp;&amp; !sessionStorage.getItem('os_dv_orcid_clicked')) {
                                     var btn = document.querySelector('#login-container a.btn-orcid-primary');
                                     if (btn &amp;&amp; btn.href) {
                                         sessionStorage.setItem('os_dv_orcid_clicked', '1');

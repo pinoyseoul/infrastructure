@@ -132,7 +132,7 @@ const UserCreate = (props: Props) => {
 				setShowOrcid(true);
 			},
 			isVisible: showOrcid,
-			helperText: `https://orcid.org/${orcid}`,
+			helperText: orcid ? `https://orcid.org/${orcid}` : 'Format: 0000-0000-0000-000X (optional)',
 			value: orcid,
 			onChange: (evt) => {
 				setOrcid(evt.target.value);
@@ -331,7 +331,7 @@ const UserCreate = (props: Props) => {
 							</Checkbox>
 						</InputField>
 						<Altcha ref={altchaRef} auto="onload" />
-						<InputField error={postUserError && 'Error Creating User'}>
+						<InputField error={postUserError}>
 							<Button
 								name="create"
 								type="submit"

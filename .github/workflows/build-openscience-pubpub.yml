@@ -57,5 +57,9 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trigger Portainer Stack Redeploy
-        if: ${{ secrets.PORTAINER_OPENSCIENCE_WEBHOOK != '' }}
-        run: curl -fsSL -X POST "${{ secrets.PORTAINER_OPENSCIENCE_WEBHOOK }}"
+        env:
+          PORTAINER_WEBHOOK: ${{ secrets.PORTAINER_OPENSCIENCE_WEBHOOK }}
+        run: |
+          if [ -n "$PORTAINER_WEBHOOK" ]; then
+            curl -fsSL -X POST "$PORTAINER_WEBHOOK"
+          fi

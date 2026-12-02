@@ -228,6 +228,28 @@
                         </div>
                     </div>
                 </div>
+                <ui:fragment rendered="#{!dataverseSession.user.authenticated}">
+                    <script>
+                        (function () {
+                            try {
+                                document.addEventListener('click', function (ev) {
+                                    var a = ev.target &amp;&amp; ev.target.closest ? ev.target.closest('#login-container a.btn-orcid-primary') : null;
+                                    if (a) {
+                                        sessionStorage.removeItem('os_pubpub_sync_attempted');
+                                    }
+                                });
+                                var params = new URLSearchParams(window.location.search || '');
+                                if (params.get('autoOrcid') === '1' &amp;&amp; !sessionStorage.getItem('os_dv_orcid_clicked')) {
+                                    var btn = document.querySelector('#login-container a.btn-orcid-primary');
+                                    if (btn &amp;&amp; btn.href) {
+                                        sessionStorage.setItem('os_dv_orcid_clicked', '1');
+                                        window.location.replace(btn.href);
+                                    }
+                                }
+                            } catch (e) {}
+                        })();
+                    </script>
+                </ui:fragment>
             </ui:define>
         </ui:composition>
     </h:body>

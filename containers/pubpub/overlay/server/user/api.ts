@@ -9,9 +9,41 @@ import { wrap } from 'server/wrap';
 import { getHashedUserId } from 'utils/caching/getHashedUserId';
 import { isDuqDuq, isProd } from 'utils/environment';
 
-import { Collection, Community, Member, Pub } from '../models';
+import { Op } from 'sequelize';
+
+import { Collection, Community, Member, Pub, User } from '../models';
 import { getPermissions } from './permissions';
 import { createUser, getSuggestedEditsUserInfo, updateUser } from './queries';
+
+const ORCID_ID_REGEX = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
+
+const normalizeOrcidInput = (raw: unknown): string | undefined | null => {
+	if (raw === undefined) return undefined;
+	if (raw === null) return null;
+	const cleaned = String(raw)
+		.trim()
+		.replace(/^https?:\/\/orcid\.org\//i, '')
+		.toUpperCase();
+	if (!cleaned) return '';
+	if (!ORCID_ID_REGEX.test(cleaned)) {
+		throw new Error('Invalid ORCID iD format. Expected 0000-0000-0000-000X.');
+	}
+	return cleaned;
+};
+
+const assertUniqueOrcid = async (orcid: string | undefined | null, excludeUserId?: string) => {
+	if (!orcid) return;
+	const existing = await User.findOne({
+		where: {
+			orcid,
+			...(excludeUserId ? { id: { [Op.ne]: excludeUserId } } : {}),
+		},
+		attributes: ['id'],
+	});
+	if (existing) {
+		throw new Error('An account with this ORCID iD already exists. Please use "Continue with ORCID" to sign in.');
+	}
+};
 
 export const router = Router();
 
@@ -64,6 +96,11 @@ router.post('/api/users', async (req, res) => {
 			return res.status(400).json('Please complete the verification and try again.');
 		}
 		const { altcha, _honeypot, _passwordHoneypot, _formStartedAtMs, ...body } = { ...req.body };
+		const normalizedOrcid = normalizeOrcidInput(body.orcid);
+		if (normalizedOrcid !== undefined) {
+			await assertUniqueOrcid(normalizedOrcid);
+			body.orcid = normalizedOrcid;
+		}
 		const fastHoneypotSignal = getFastHoneypotSignal({
 			honeypot: _passwordHoneypot,
 			formStartedAtMs: _formStartedAtMs,
@@ -171,16 +208,24 @@ router.get(
 
 router.put('/api/users', (req, res) => {
 	getPermissions(getRequestIds(req))
-		.then((permissions) => {
+		.then(async (permissions) => {
 			if (!permissions.update) {
 				throw new Error('Not Authorized');
 			}
-			return updateUser(req.body, permissions.update, req);
+			const body = { ...req.body };
+			const normalizedOrcid = normalizeOrcidInput(body.orcid);
+			if (normalizedOrcid !== undefined) {
+				await assertUniqueOrcid(normalizedOrcid, permissions.update);
+				body.orcid = normalizedOrcid;
+			}
+			return updateUser(body, permissions.update, req);
 		})
 		.then((updatedValues) => res.status(201).json(updatedValues))
 		.catch((err) => {
 			console.error('Error in putUser: ', err);
-			return res.status(500).json(err instanceof Error ? err.message : 'Error');
+			const msg = err instanceof Error ? err.message : 'Error';
+			const status = msg.includes('ORCID iD') ? 409 : 500;
+			return res.status(status).json(msg);
 		});
 });
 
@@ -198,10 +243,17 @@ router.put('/api/users/fromForm', async (req, res) => {
 		}
 		const body = { ...req.body };
 		delete body._honeypot;
+		const normalizedOrcid = normalizeOrcidInput(body.orcid);
+		if (normalizedOrcid !== undefined) {
+			await assertUniqueOrcid(normalizedOrcid, permissions.update);
+			body.orcid = normalizedOrcid;
+		}
 		const updatedValues = await updateUser(body, permissions.update, req);
 		return res.status(201).json(updatedValues);
 	} catch (err) {
 		console.error('Error in putUser fromForm: ', err);
-		return res.status(500).json(err instanceof Error ? err.message : 'Error');
+		const msg = err instanceof Error ? err.message : 'Error';
+		const status = msg.includes('ORCID iD') ? 409 : 500;
+		return res.status(status).json(msg);
 	}
 });

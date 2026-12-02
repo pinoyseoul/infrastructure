@@ -3,11 +3,37 @@ import { NextFunction, Request, Response, Router } from 'express';
 import passport from 'passport';
 import { Op } from 'sequelize';
 
-import { User } from 'server/models';
+import { Collection, Community, User } from 'server/models';
 import { wrap } from 'server/wrap';
 import { isDevelopment } from 'utils/environment';
 
 export const router = Router();
+
+const isAllowedRedirectHost = async (host: string): Promise<boolean> => {
+	const baseDomain = (process.env.BASE_DOMAIN || 'openscience.ph').toLowerCase();
+	const normalized = host.toLowerCase();
+	if (normalized === baseDomain || normalized.endsWith(`.${baseDomain}`)) {
+		return true;
+	}
+	const community = await Community.findOne({ where: { domain: normalized }, attributes: ['id'] });
+	return Boolean(community);
+};
+
+export const resolveSafeDestination = async (raw?: string | null): Promise<string> => {
+	if (!raw) return '/';
+	if (raw.startsWith('/') && !raw.startsWith('//')) {
+		return raw;
+	}
+	try {
+		const parsed = new URL(raw);
+		if ((parsed.protocol === 'https:' || (isDevelopment() && parsed.protocol === 'http:')) && (await isAllowedRedirectHost(parsed.hostname))) {
+			return parsed.toString();
+		}
+	} catch {
+		// Fall through to root
+	}
+	return '/';
+};
 
 router.get(
 	'/auth/zotero',
@@ -103,16 +129,18 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 		if (state && typeof state === 'string') {
 			try {
 				const decoded = Buffer.from(state, 'base64url').toString('utf-8');
-				if (decoded.startsWith('/') || decoded.startsWith('http://') || decoded.startsWith('https://')) {
-					destination = decoded;
-				}
+				destination = await resolveSafeDestination(decoded);
 			} catch {
-				destination = state.startsWith('/') ? state : '/';
+				destination = await resolveSafeDestination(state);
 			}
 		}
 
-		// Safe Case 1: Active user session -> link ORCID
+		// Safe Case 1: Active user session -> link ORCID (enforce uniqueness)
 		if (req.user) {
+			const existingOwner = await User.findOne({ where: { orcid: orcidId } });
+			if (existingOwner && existingOwner.id !== (req.user as any).id) {
+				return res.redirect('/login?orcid=error_orcid_in_use');
+			}
 			await User.update({ orcid: orcidId }, { where: { id: (req.user as any).id } });
 			const hashedUserId = crypto.createHash('sha256').update((req.user as any).id).digest('hex').slice(0, 16);
 			const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
@@ -129,10 +157,10 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 			});
 		}
 
-		// Safe Case 2: Existing user matched by ORCID ID
+		// Safe Case 2: Existing user matched strictly by canonical ORCID ID
 		let user = await User.findOne({ where: { orcid: orcidId } });
 
-		// Safe Case 3: Public Email cross-match from ORCID API
+		// Safe Case 3: Verified-only Email cross-match from ORCID API
 		let orcidEmail: string | null = null;
 		if (!user) {
 			try {
@@ -144,8 +172,9 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				});
 				if (emailRes.ok) {
 					const emailData = await emailRes.json();
-					if (emailData?.email?.length > 0) {
-						const primary = emailData.email.find((e: any) => e.primary) || emailData.email[0];
+					const verifiedEmails = (emailData?.email || []).filter((e: any) => e?.verified && e?.email);
+					if (verifiedEmails.length > 0) {
+						const primary = verifiedEmails.find((e: any) => e.primary) || verifiedEmails[0];
 						if (primary?.email) {
 							orcidEmail = primary.email.toLowerCase().trim();
 						}
@@ -156,9 +185,15 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 			}
 
 			if (orcidEmail) {
-				user = await User.findOne({ where: { email: orcidEmail } });
-				if (user) {
-					await user.update({ orcid: orcidId });
+				const emailMatch = await User.findOne({ where: { email: orcidEmail } });
+				if (emailMatch) {
+					if (emailMatch.orcid && emailMatch.orcid !== orcidId) {
+						return res.redirect('/login?orcid=error_conflict');
+					}
+					if (!emailMatch.orcid) {
+						await emailMatch.update({ orcid: orcidId });
+					}
+					user = emailMatch;
 				}
 			}
 		}

@@ -12,14 +12,25 @@ import { usePageContext } from 'utils/hooks';
 
 import './login.scss';
 
+const ORCID_ERROR_MESSAGES: Record<string, string> = {
+	error_conflict: 'That email already belongs to an account linked to a different ORCID iD.',
+	error_orcid_in_use: 'That ORCID iD is already linked to another account. Please sign out and continue with ORCID.',
+	error_token: 'Could not complete ORCID authentication. Please try again.',
+	error_no_code: 'ORCID authorization was cancelled.',
+	error_exception: 'An unexpected error occurred during ORCID authentication.',
+	orcid_not_configured: 'ORCID login is not currently configured.',
+};
+
 const Login = () => {
+	const { locationData, loginData, communityData } = usePageContext();
+	const queryOrcidError = locationData.query?.orcid || locationData.query?.error;
+	const initialError = queryOrcidError ? ORCID_ERROR_MESSAGES[String(queryOrcidError)] : undefined;
 	const [loginLoading, setLoginLoading] = useState(false);
-	const [loginError, setLoginError] = useState(undefined);
+	const [loginError, setLoginError] = useState<string | undefined>(initialError);
 	const [logoutLoading, setLogoutLoading] = useState(false);
 	const emailRef = useRef(null);
 	const passwordRef = useRef(null);
 	const altchaRef = useRef<AltchaRef>(null);
-	const { locationData, loginData, communityData } = usePageContext();
 
 	const redirectPath = locationData.query && locationData.query.redirect ? (locationData.query.redirect.startsWith('/') ? locationData.query.redirect : `/${locationData.query.redirect}`) : '/';
 	const orcidReturnTo = typeof window !== 'undefined'

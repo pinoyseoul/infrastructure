@@ -452,14 +452,6 @@ div[id*="dataverseFooter"] {
   display: none !important;
 }
 
-/* Suppress legacy journal and social science metadata accordion panels on dataset creation */
-#datasetForm .panel:has(a[href*="journal"]),
-#datasetForm .panel:has(a[href*="socialscience"]),
-div[id*="journal_metadata"],
-div[id*="socialscience_metadata"] {
-  display: none !important;
-}
-
 /* Suppress legacy JOURNALS option from category selector */
 select[id*="dataverseCategory"] option[value="JOURNALS"] {
   display: none !important;

@@ -560,7 +560,7 @@ class Doi extends Component<Props, State> {
 									helperText="If this article was previously published or indexed elsewhere (e.g. SSRN, arXiv, DSpace Handle, or an institutional repository), enter its DOI, Handle, or permanent URL."
 								>
 									<InputGroup
-										placeholder="e.g. 10.xxxx/..., hdl:..., ark:/..., or URL"
+										placeholder="e.g. 10.xxxx/..., hdl:..., ark:..., or URL"
 										value={this.state.customIdentifier !== undefined ? this.state.customIdentifier : (pubData.doi || '')}
 										onChange={(e) => this.setState({ customIdentifier: e.target.value })}
 										style={{ marginBottom: '8px' }}

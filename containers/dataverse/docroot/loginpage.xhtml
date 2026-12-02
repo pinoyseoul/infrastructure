@@ -232,24 +232,37 @@
                     <script>
                         (function () {
                             try {
+                                var getCookie = function (name) {
+                                    var parts = document.cookie.split(';');
+                                    for (var i = 0; i &lt; parts.length; i++) {
+                                        var c = parts[i].trim();
+                                        if (c.indexOf(name + '=') === 0) {
+                                            try {
+                                                return decodeURIComponent(c.substring(name.length + 1));
+                                            } catch (e) {
+                                                return c.substring(name.length + 1);
+                                            }
+                                        }
+                                    }
+                                    return '';
+                                };
                                 document.addEventListener('click', function (ev) {
                                     var a = ev.target &amp;&amp; ev.target.closest ? ev.target.closest('#login-container a.btn-orcid-primary') : null;
                                     if (a) {
                                         document.cookie = 'os_sso_pause=; domain=.openscience.ph; path=/; max-age=0; SameSite=Lax; Secure';
                                         document.cookie = 'os_sso_pause=; path=/; max-age=0; SameSite=Lax; Secure';
                                         sessionStorage.removeItem('os_pubpub_sync_attempted');
-                                        sessionStorage.removeItem('os_dv_sync_attempted');
-                                        sessionStorage.removeItem('os_dv_logout_attempted');
+                                        sessionStorage.removeItem('os_dv_sync_nonce');
+                                        sessionStorage.removeItem('os_dv_orcid_nonce');
+                                        sessionStorage.removeItem('os_dv_logout_nonce');
                                     }
                                 });
-                                var hasPauseCookie = document.cookie.split(';').some(function (c) {
-                                    return c.trim().indexOf('os_sso_pause=') === 0;
-                                });
+                                var orcidNonce = getCookie('os_orcid') || 'manual';
                                 var params = new URLSearchParams(window.location.search || '');
-                                if (params.get('autoOrcid') === '1' &amp;&amp; !hasPauseCookie &amp;&amp; !sessionStorage.getItem('os_dv_orcid_clicked')) {
+                                if (params.get('autoOrcid') === '1' &amp;&amp; !getCookie('os_sso_pause') &amp;&amp; sessionStorage.getItem('os_dv_orcid_nonce') !== orcidNonce) {
                                     var btn = document.querySelector('#login-container a.btn-orcid-primary');
                                     if (btn &amp;&amp; btn.href) {
-                                        sessionStorage.setItem('os_dv_orcid_clicked', '1');
+                                        sessionStorage.setItem('os_dv_orcid_nonce', orcidNonce);
                                         window.location.replace(btn.href);
                                     }
                                 }

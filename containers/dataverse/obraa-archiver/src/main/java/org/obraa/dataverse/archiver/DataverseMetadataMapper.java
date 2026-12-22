@@ -10,6 +10,10 @@ import edu.harvard.iq.dataverse.GlobalId;
 import edu.harvard.iq.dataverse.TermsOfUseAndAccess;
 import edu.harvard.iq.dataverse.license.License;
 import edu.harvard.iq.dataverse.util.SystemConfig;
+import jakarta.json.JsonArray;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonString;
+import jakarta.json.JsonValue;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -184,6 +188,14 @@ public final class DataverseMetadataMapper {
      * Builds the canonical OBRAA POST /api/link/upsert JSON payload map from a released DatasetVersion.
      */
     public static Map<String, Object> toUpsertPayload(DatasetVersion dv, ObraaConfig config) {
+        return toUpsertPayload(dv, null, config);
+    }
+
+    /**
+     * Builds the canonical OBRAA POST /api/link/upsert JSON payload map from a released DatasetVersion,
+     * falling back to the already-materialized OAI-ORE JsonObject if any JPA relation is lazily detached.
+     */
+    public static Map<String, Object> toUpsertPayload(DatasetVersion dv, JsonObject ore, ObraaConfig config) {
         Dataset dataset = dv.getDataset();
         GlobalId globalId = dataset != null ? dataset.getGlobalId() : null;
         String rawGlobalId = globalId != null ? globalId.asString() : null;
@@ -201,15 +213,15 @@ public final class DataverseMetadataMapper {
         payload.put("pid", normalizedPid);
         payload.put("url", landingUrl);
 
-        String title = dv.getTitle();
+        String title = safeTitle(dv, ore);
         payload.put("title", (title != null && !title.isBlank()) ? title.trim() : normalizedPid);
 
-        List<String> creators = extractCreators(dv);
+        List<String> creators = extractCreators(dv, ore);
         if (!creators.isEmpty()) {
             payload.put("creators", creators);
         }
 
-        String description = extractPlainDescription(dv);
+        String description = extractPlainDescription(dv, ore);
         if (description != null) {
             payload.put("description", description);
         }
@@ -221,9 +233,8 @@ public final class DataverseMetadataMapper {
 
         payload.put("resource_type", "Dataset");
 
-        if (dataset.getOwner() != null && dataset.getOwner().getName() != null
-                && !dataset.getOwner().getName().isBlank()) {
-            String ownerName = dataset.getOwner().getName().trim();
+        String ownerName = safeOwnerName(dataset);
+        if (ownerName != null) {
             payload.put("publisher", ownerName);
             payload.put("published_in", ownerName);
         }
@@ -233,10 +244,16 @@ public final class DataverseMetadataMapper {
             payload.put("creator_orcid", creatorOrcid);
         }
 
-        TermsOfUseAndAccess terms = dv.getTermsOfUseAndAccess();
-        License license = terms != null ? terms.getLicense() : null;
-        String licenseName = license != null ? license.getName() : null;
-        URI licenseUri = license != null ? license.getUri() : null;
+        String licenseName = null;
+        URI licenseUri = null;
+        try {
+            TermsOfUseAndAccess terms = dv.getTermsOfUseAndAccess();
+            License license = terms != null ? terms.getLicense() : null;
+            licenseName = license != null ? license.getName() : null;
+            licenseUri = license != null ? license.getUri() : null;
+        } catch (RuntimeException ignored) {
+            // Detached JPA relation outside transaction; fall back cleanly
+        }
         if (licenseName != null && !licenseName.isBlank()) {
             payload.put("license", licenseName.trim());
         }
@@ -253,7 +270,7 @@ public final class DataverseMetadataMapper {
 
         // Only attach initial sha256 on v1.0 (avoid 409 IMMUTABLE_INITIAL_FINGERPRINT on v1.1 / v2.0+)
         if (isInitialVersion(dv)) {
-            String sha256 = computePrivacySafeManifestSha256(dv.getFileMetadatas());
+            String sha256 = safeManifestSha256(dv);
             if (sha256 == null && normalizedPid.toLowerCase(Locale.ROOT).startsWith(MANAGED_NAAN_PREFIX)) {
                 sha256 = sha256Hex(normalizedPid + "|" + payload.get("title") + "|" + landingUrl);
             }
@@ -274,21 +291,84 @@ public final class DataverseMetadataMapper {
         return major == 1L && (minor == null || minor == 0L);
     }
 
-    private static List<String> extractCreators(DatasetVersion dv) {
-        List<String> creators = new ArrayList<>();
-        List<DatasetAuthor> authors = dv.getDatasetAuthors();
-        if (authors == null) {
-            return creators;
-        }
-        for (DatasetAuthor author : authors) {
-            if (author == null) {
-                continue;
+    private static String safeTitle(DatasetVersion dv, JsonObject ore) {
+        try {
+            String title = dv.getTitle();
+            if (title != null && !title.isBlank()) {
+                return title.trim();
             }
-            DatasetField nameField = author.getName();
-            if (nameField != null) {
-                String name = nameField.getDisplayValue();
-                if (name != null && !name.isBlank()) {
-                    creators.add(name.trim());
+        } catch (RuntimeException ignored) {
+            // Fall back to ORE map
+        }
+        JsonObject describes = ore != null ? ore.getJsonObject("ore:describes") : null;
+        if (describes != null && describes.containsKey("title")) {
+            JsonValue val = describes.get("title");
+            if (val instanceof JsonString js && !js.getString().isBlank()) {
+                return js.getString().trim();
+            }
+        }
+        return null;
+    }
+
+    private static String safeOwnerName(Dataset dataset) {
+        try {
+            if (dataset != null && dataset.getOwner() != null && dataset.getOwner().getName() != null
+                    && !dataset.getOwner().getName().isBlank()) {
+                return dataset.getOwner().getName().trim();
+            }
+        } catch (RuntimeException ignored) {
+            // Detached JPA owner
+        }
+        return null;
+    }
+
+    private static String safeManifestSha256(DatasetVersion dv) {
+        try {
+            return computePrivacySafeManifestSha256(dv.getFileMetadatas());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static List<String> extractCreators(DatasetVersion dv, JsonObject ore) {
+        List<String> creators = new ArrayList<>();
+        try {
+            List<DatasetAuthor> authors = dv.getDatasetAuthors();
+            if (authors != null) {
+                for (DatasetAuthor author : authors) {
+                    if (author == null) {
+                        continue;
+                    }
+                    DatasetField nameField = author.getName();
+                    if (nameField != null) {
+                        String name = nameField.getDisplayValue();
+                        if (name != null && !name.isBlank()) {
+                            creators.add(name.trim());
+                        }
+                    }
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Fall back to ORE map below
+        }
+        if (creators.isEmpty() && ore != null) {
+            JsonObject describes = ore.getJsonObject("ore:describes");
+            if (describes != null && describes.containsKey("author")) {
+                JsonValue authorVal = describes.get("author");
+                if (authorVal instanceof JsonArray arr) {
+                    for (JsonValue item : arr) {
+                        if (item instanceof JsonObject obj && obj.containsKey("authorName")) {
+                            String n = obj.getString("authorName", "").trim();
+                            if (!n.isEmpty()) {
+                                creators.add(n);
+                            }
+                        }
+                    }
+                } else if (authorVal instanceof JsonObject obj && obj.containsKey("authorName")) {
+                    String n = obj.getString("authorName", "").trim();
+                    if (!n.isEmpty()) {
+                        creators.add(n);
+                    }
                 }
             }
         }
@@ -296,20 +376,24 @@ public final class DataverseMetadataMapper {
     }
 
     private static String extractPrimaryCreatorOrcid(DatasetVersion dv) {
-        List<DatasetAuthor> authors = dv.getDatasetAuthors();
-        if (authors == null) {
-            return null;
-        }
-        for (DatasetAuthor author : authors) {
-            if (author == null) {
-                continue;
+        try {
+            List<DatasetAuthor> authors = dv.getDatasetAuthors();
+            if (authors == null) {
+                return null;
             }
-            if ("ORCID".equalsIgnoreCase(author.getIdType())) {
-                String normalized = normalizeOrcid(author.getIdValue());
-                if (normalized != null) {
-                    return normalized;
+            for (DatasetAuthor author : authors) {
+                if (author == null) {
+                    continue;
+                }
+                if ("ORCID".equalsIgnoreCase(author.getIdType())) {
+                    String normalized = normalizeOrcid(author.getIdValue());
+                    if (normalized != null) {
+                        return normalized;
+                    }
                 }
             }
+        } catch (RuntimeException ignored) {
+            return null;
         }
         return null;
     }
@@ -327,8 +411,13 @@ public final class DataverseMetadataMapper {
         return s.matches("^\\d{4}-\\d{4}-\\d{4}-\\d{3}[\\dX]$") ? s : null;
     }
 
-    private static String extractPlainDescription(DatasetVersion dv) {
-        String desc = dv.getDescriptionPlainText();
+    private static String extractPlainDescription(DatasetVersion dv, JsonObject ore) {
+        String desc = null;
+        try {
+            desc = dv.getDescriptionPlainText();
+        } catch (RuntimeException ignored) {
+            // Detached JPA relation
+        }
         if (desc == null || desc.isBlank()) {
             return null;
         }

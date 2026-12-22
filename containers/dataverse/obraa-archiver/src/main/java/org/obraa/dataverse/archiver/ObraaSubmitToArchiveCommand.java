@@ -91,7 +91,7 @@ public class ObraaSubmitToArchiveCommand extends AbstractSubmitToArchiveCommand 
         }
 
         // 3. Map Dataverse metadata to OBRAA payload and validate PID scheme (DOI / ARK / Handle).
-        Map<String, Object> payload = DataverseMetadataMapper.toUpsertPayload(dv, config);
+        Map<String, Object> payload = DataverseMetadataMapper.toUpsertPayload(dv, ore, config);
         if (payload == null) {
             String rawPid = (dv.getDataset() != null && dv.getDataset().getGlobalId() != null)
                     ? dv.getDataset().getGlobalId().asString()

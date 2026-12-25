@@ -1,12 +1,14 @@
 import { Op } from 'sequelize';
 
-import { Collection, Pub, Release } from 'server/models';
+import { getOrStartExportTask } from 'server/export/queries';
+import { Collection, Export, Pub, Release } from 'server/models';
 import {
 	checkObraaConnection,
 	syncCollectionToObraa,
 	syncPubToObraa,
 	tombstoneInObraa,
 } from 'server/utils/obraa';
+import { getBestDownloadUrl } from 'utils/pub/downloads';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -23,6 +25,7 @@ const run = async () => {
 	const isCheck = args.includes('--check');
 	const isBackfill = args.includes('--backfill');
 	const isDryRun = args.includes('--dry-run');
+	const ensurePdf = args.includes('--ensure-pdf');
 	const collectionsOnly = args.includes('--collections-only');
 	const pubSlugFilter = getArgValue(args, '--pub');
 	const tombstonePid = getArgValue(args, '--tombstone');
@@ -32,9 +35,10 @@ const run = async () => {
 	if (!isCheck && !isBackfill && !tombstonePid) {
 		console.log(
 			[
-				'Usage: pnpm run tools obraaSync -- [options]',
+				'Usage: pnpm run tools-prod obraaSync -- [options]',
 				'  --check                             Verify OBRAA API connection (/api/partner/whoami)',
 				'  --backfill [--dry-run] [--pub slug] Sync released Pubs & public Collections with PIDs',
+				'  --ensure-pdf                        With --backfill, queue PDF export for any Pub missing a PDF (auto-syncs with SHA-256 on completion)',
 				'  --collections-only                  With --backfill, sync public Collections only',
 				'  --tombstone <pid> [--reason "..."]  Permanently tombstone a PID in OBRAA',
 			].join('\n'),
@@ -65,23 +69,45 @@ const run = async () => {
 		};
 
 		if (!collectionsOnly) {
-			const pubs = await Pub.findAll({
+			const pubs = (await Pub.findAll({
 				where: {
 					doi: { [Op.and]: [{ [Op.ne]: null }, { [Op.ne]: '' }] },
 					...(pubSlugFilter ? { slug: pubSlugFilter } : {}),
 				},
-				include: [{ model: Release, as: 'releases', required: true, attributes: ['id'] }],
-				attributes: ['id', 'slug', 'doi'],
+				include: [
+					{ model: Release, as: 'releases', required: true, attributes: ['id', 'historyKey'] },
+					{ model: Export, as: 'exports', required: false, attributes: ['format', 'historyKey', 'url'] },
+				],
+				attributes: ['id', 'slug', 'doi', 'downloads'],
 				order: [['createdAt', 'ASC']],
-			});
+			})) as any[];
 
 			console.log(
-				`[obraaSync] Found ${pubs.length} released Pub(s) with PIDs (dryRun=${isDryRun})`,
+				`[obraaSync] Found ${pubs.length} released Pub(s) with PIDs (dryRun=${isDryRun}, ensurePdf=${ensurePdf})`,
 			);
 			for (const pub of pubs) {
+				if (ensurePdf && !isDryRun && !getBestDownloadUrl(pub, 'pdf')) {
+					const latestHistoryKey = (pub.releases || []).reduce(
+						(max: number, r: any) => Math.max(max, r.historyKey),
+						-1,
+					);
+					if (latestHistoryKey >= 0) {
+						await getOrStartExportTask({
+							pubId: pub.id,
+							format: 'pdf',
+							historyKey: latestHistoryKey,
+						});
+						totals.skipped += 1;
+						console.log(
+							`  pub/${pub.slug} (${pub.doi}) -> queued PDF export (will auto-sync with SHA-256 on completion)`,
+						);
+						await sleep(150);
+						continue;
+					}
+				}
 				const outcome = await syncPubToObraa(pub.id, {
 					dryRun: isDryRun,
-					allowMissingPdf: true,
+					allowMissingPdf: !ensurePdf,
 				});
 				totals[outcome.status] = (totals[outcome.status] || 0) + 1;
 				console.log(

@@ -1,0 +1,175 @@
+import type * as types from 'types';
+
+import type { CollectionPubQueryInput } from './schemas';
+
+import {
+	Collection,
+	CollectionAttribution,
+	CollectionPub,
+	includeUserModel,
+	Member,
+	Pub,
+	PubAttribution,
+	Release,
+} from 'server/models';
+import { getCollectionPubsInCollection } from 'server/utils/collectionQueries';
+import { defer } from 'server/utils/deferred';
+import { syncPubToObraa } from 'server/utils/obraa';
+import { expect } from 'utils/assert';
+import { findRank } from 'utils/rank';
+
+export const getPubsInCollection = async ({
+	collectionId,
+	communityId,
+	userId,
+	limit,
+	offset,
+}: CollectionPubQueryInput & { userId?: string | null }) => {
+	const collectionPubsQuery = CollectionPub.findAll({
+		where: { collectionId: collectionId ?? null },
+		order: [['rank', 'ASC']],
+		include: [
+			{
+				model: Pub,
+				as: 'pub',
+				include: [
+					{ model: Release, as: 'releases', attributes: ['id'] },
+					{
+						model: CollectionPub,
+						as: 'collectionPubs',
+						separate: true,
+						include: [
+							{
+								model: Collection,
+								as: 'collection',
+								include: [
+									{
+										model: CollectionAttribution,
+										as: 'attributions',
+										include: [includeUserModel({ as: 'user' })],
+									},
+								],
+							},
+						],
+					},
+					{
+						model: PubAttribution,
+						as: 'attributions',
+						include: [includeUserModel({ as: 'user' })],
+					},
+				],
+			},
+		],
+		limit,
+		offset,
+	});
+	const membersQuery = userId ? Member.findAll({ where: { userId } }) : [];
+	const [collectionPubs, members] = await Promise.all([collectionPubsQuery, membersQuery]);
+	const isCommunityMember = members.some((member) => member.communityId === communityId);
+	const isCollectionMember = members.some((member) => member.collectionId === collectionId);
+
+	return collectionPubs
+		.map((cp) => cp.pub?.toJSON())
+		.filter(
+			(pub): pub is types.Pub =>
+				!!pub &&
+				(isCommunityMember ||
+					isCollectionMember ||
+					members.some((m) => m.pubId === pub.id) ||
+					expect(pub.releases).length > 0),
+		);
+};
+
+const getRankInPeers = (requestedRank: string | null, ranks: string[], moveToTop = false) => {
+	if (requestedRank) {
+		return requestedRank;
+	}
+	const targetIndex = moveToTop ? 0 : ranks.length;
+	return findRank(ranks, targetIndex);
+};
+
+export const createCollectionPub = async ({
+	collectionId,
+	pubId,
+	rank = null,
+	pubRank = null,
+	moveToTop = false,
+	isPrimary = false,
+	actorId = null,
+}: {
+	collectionId: string;
+	pubId: string;
+	rank?: string | null;
+	pubRank?: string | null;
+	moveToTop?: boolean;
+	isPrimary?: boolean;
+	actorId?: string | null;
+}) => {
+	const [pubLevelPeers, collectionLevelPeers] = await Promise.all([
+		CollectionPub.findAll({
+			where: { pubId },
+			include: [{ model: Collection, as: 'collection' }],
+		}),
+		getCollectionPubsInCollection(collectionId),
+	]);
+	const created = await CollectionPub.create(
+		{
+			collectionId,
+			pubId,
+			rank: getRankInPeers(
+				rank,
+				collectionLevelPeers.map((cp) => cp.rank),
+				moveToTop,
+			),
+			pubRank: getRankInPeers(
+				pubRank,
+				pubLevelPeers.map((cp_1) => cp_1.pubRank),
+				isPrimary,
+			),
+		},
+		{ actorId },
+	);
+	defer(async () => {
+		await syncPubToObraa(pubId);
+	});
+	return created;
+};
+
+export const updateCollectionPub = async (collectionPubId: string, inputValues, updatableFields) => {
+	const filteredValues = {};
+	Object.keys(inputValues).forEach((key) => {
+		if (updatableFields.includes(key)) {
+			filteredValues[key] = inputValues[key];
+		}
+	});
+
+	const existing = await CollectionPub.findByPk(collectionPubId, { attributes: ['id', 'pubId'] });
+	await CollectionPub.update(filteredValues, {
+		where: { id: collectionPubId },
+		returning: true,
+	});
+	if (existing?.pubId) {
+		defer(async () => {
+			await syncPubToObraa(existing.pubId);
+		});
+	}
+	return filteredValues;
+};
+
+export const destroyCollectionPub = async (
+	collectionPubId: string,
+	actorId: string | null = null,
+) => {
+	const existing = await CollectionPub.findByPk(collectionPubId, { attributes: ['id', 'pubId'] });
+	const result = await CollectionPub.destroy({
+		where: { id: collectionPubId },
+		actorId,
+		individualHooks: true,
+	});
+	if (existing?.pubId) {
+		defer(async () => {
+			await syncPubToObraa(existing.pubId);
+		});
+	}
+	return result;
+};

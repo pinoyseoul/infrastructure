@@ -204,7 +204,7 @@ const OrgDocs = () => {
 				<article className="org-docs-content">
 					<h1>OpenScience.ph Institutional Portals</h1>
 					<p className="docs-lead">
-						A guide to managing your OpenScience.ph Institutional Portal, covering branding, journal
+						A guide to managing your OpenScience.ph Institutional Portal, covering branding, community
 						management, analytics, templates, and graph visualizations.
 					</p>
 
@@ -220,7 +220,7 @@ const OrgDocs = () => {
 					<p>Key capabilities of an Org include:</p>
 					<ul>
 						<li>
-							A public <strong>landing page</strong> showcasing your journals and
+							A public <strong>landing page</strong> showcasing your communities and
 							highlighted publications
 						</li>
 						<li>
@@ -228,7 +228,7 @@ const OrgDocs = () => {
 							analytics, journal oversight, templates, and more
 						</li>
 						<li>
-							<strong>Journal templates</strong> that let new journals start with
+							<strong>Journal templates</strong> that let new communities start with
 							pre-built pages, layouts, and branding
 						</li>
 						<li>
@@ -330,8 +330,8 @@ const OrgDocs = () => {
 
 					<h3 id="community-grid">Journal Grid</h3>
 					<p>
-						Below the hero, all journals with <strong>Show on Landing Page</strong>{' '}
-						enabled are displayed in a three-column grid. Each journal card shows:
+						Below the hero, all communities with <strong>Show on Landing Page</strong>{' '}
+						enabled are displayed in a three-column grid. Each community card shows:
 					</p>
 					<ul>
 						<li>The journal's hero image or a gradient based on its accent color</li>
@@ -365,7 +365,7 @@ const OrgDocs = () => {
 					<p>The Overview tab gives you a high-level summary of your Org's activity:</p>
 					<ul>
 						<li>
-							<strong>Summary cards</strong>: total journals, publications,
+							<strong>Summary cards</strong>: total communities, publications,
 							releases, issues, authors, articles this year, page views, and
 							downloads
 						</li>
@@ -387,17 +387,17 @@ const OrgDocs = () => {
 					</ul>
 					<div className="docs-note">
 						<strong>Note:</strong> Page view and download data is only available for
-						journals and articles that have <strong>granted</strong> data access. The
+						communities and pubs that have <strong>granted</strong> data access. The
 						Analytics Scope badge at the top of the chart shows how many journals are
 						included.
 					</div>
 
 					<h3 id="tab-communities">Journals Tab</h3>
-					<p>A card-based view of every journal in your Org. Each card shows:</p>
+					<p>A card-based view of every community in your Org. Each card shows:</p>
 					<ul>
 						<li>An accent color bar matching the journal's branding</li>
-						<li>Key stats: articles, releases, authors, issues, views, downloads</li>
-						<li>Meta information: latest article date, oldest article date, articles this month</li>
+						<li>Key stats: pubs, releases, authors, collections, views, downloads</li>
+						<li>Meta information: latest pub date, oldest pub date, pubs this month</li>
 						<li>A 90-day page views sparkline (if data access is granted)</li>
 						<li>Journal manager list (expandable, if data access is granted)</li>
 					</ul>
@@ -475,7 +475,7 @@ const OrgDocs = () => {
 						individual publications from your curated articles list.
 					</p>
 					<div className="docs-note">
-						<strong>Privacy:</strong> Suggested Articles shows only publicly available
+						<strong>Privacy:</strong> Suggested Pubs shows only publicly available
 						publications, similar to what you would find using OpenScience.ph's public search
 						page. No private or draft content is included.
 					</div>
@@ -501,11 +501,11 @@ const OrgDocs = () => {
 							OpenScience.ph users
 						</li>
 						<li>
-							<strong>Journals</strong>: add journals by search, toggle landing
+							<strong>Journals</strong>: add communities by search, toggle landing
 							page visibility, manage data access requests
 						</li>
 						<li>
-							<strong>Curated Articles</strong>: add articles by search or OpenScience.ph URL, toggle
+							<strong>Curated Articles</strong>: add pubs by search or OpenScience.ph URL, toggle
 							landing page visibility, manage data access
 						</li>
 						<li>
@@ -522,19 +522,19 @@ const OrgDocs = () => {
 					<h2 id="managing-communities">Managing Journals</h2>
 
 					<h3 id="adding-communities">Adding Journals</h3>
-					<p>There are several ways to add journals to your Org:</p>
+					<p>There are several ways to add communities to your Org:</p>
 					<ol>
 						<li>
-							<strong>Manual search</strong>: in Settings → Journals, search for
-							any OpenScience.ph journal by name, subdomain, or URL and add it directly.
+							<strong>Manual search</strong>: in Settings → Communities, search for
+							any OpenScience.ph community by name, subdomain, or URL and add it directly.
 						</li>
 						<li>
-							<strong>Suggested Journals</strong>: use the Suggested Journals
+							<strong>Suggested Journals</strong>: use the Suggested Communities
 							tab to discover journals based on email domain matching and add them
 							with one click.
 						</li>
 						<li>
-							<strong>Journal creation</strong>: when a user creates a new journal
+							<strong>Journal creation</strong>: when a user creates a new community
 							through your Org's landing page, it is automatically added.
 						</li>
 					</ol>
@@ -543,7 +543,7 @@ const OrgDocs = () => {
 					<p>
 						The Suggested Communities feature works by matching your Org's configured
 						email domains against OpenScience.ph communities. For example, if your domain is{' '}
-						<code>mit.edu</code>, it will find journals where managers or authors
+						<code>mit.edu</code>, it will find communities where managers or authors
 						have <code>@mit.edu</code> email addresses.
 					</p>
 					<div className="docs-note">
@@ -621,8 +621,8 @@ const OrgDocs = () => {
 						<li>Discovering publications through the Suggested Articles search</li>
 					</ul>
 					<p>
-						Curated articles can be added in <strong>Settings → Curated Articles</strong> by
-						searching for an article title or pasting a OpenScience.ph URL. Like journals, curated
+						Curated pubs can be added in <strong>Settings → Curated Articles</strong> by
+						searching for a pub title or pasting a OpenScience.ph URL. Like communities, curated
 						articles have data access levels and landing page visibility toggles.
 					</p>
 
@@ -630,7 +630,7 @@ const OrgDocs = () => {
 					<h2 id="templates">Journal Templates</h2>
 					<p>
 						Templates are pre-configured journal setups that you can offer to users
-						creating new journals through your Org. A template can include:
+						creating new communities through your Org. A template can include:
 					</p>
 					<ul>
 						<li>Default pages with layouts</li>
@@ -653,7 +653,7 @@ const OrgDocs = () => {
 					<h3 id="cloning-templates">Cloning from a Journal</h3>
 					<p>
 						The fastest way to create a template is to clone one from an existing OpenScience.ph
-						journal. Click <strong>Clone from Journal</strong> and paste the
+						community. Click <strong>Clone from Journal</strong> and paste the
 						community's URL. The system will extract:
 					</p>
 					<ul>
@@ -715,7 +715,7 @@ const OrgDocs = () => {
 						When clone access is enabled, users creating a new journal through your
 						Org can choose to clone an existing org journal instead of starting from
 						scratch or using a template. Cloning copies the source community's publicly
-						visible structure: pages, layouts, navigation, issues, branding,
+						visible structure: pages, layouts, navigation, collections, branding,
 						colors, and custom CSS. No publications, members, or private content are
 						copied.
 					</p>
@@ -765,7 +765,7 @@ const OrgDocs = () => {
 						been cloned before, the existing template is reused.
 					</p>
 					<div className="docs-note">
-						<strong>Note:</strong> Clone access requires journal creation to be
+						<strong>Note:</strong> Clone access requires community creation to be
 						enabled and at least one journal in the Org. The clone option only appears
 						if both conditions are met.
 					</div>
@@ -775,7 +775,7 @@ const OrgDocs = () => {
 						The "Create a Journal" button only appears to users whose email address
 						matches one of the Org's configured email domains. For example, if your
 						Org's domains include <code>stanford.edu</code>, only users with a
-						<code> @stanford.edu</code> email can create journals through your Org.
+						<code> @stanford.edu</code> email can create communities through your Org.
 					</p>
 					<p>
 						Email domains are configured by the OpenScience.ph team and support subdomain
@@ -811,21 +811,21 @@ const OrgDocs = () => {
 							controls, summary cards
 						</li>
 						<li>
-							<strong>Journal Breakdown table</strong>: per-journal totals and
+							<strong>Journal Breakdown table</strong>: per-community totals and
 							90-day sparklines
 						</li>
 						<li>
-							<strong>Journals tab</strong>: detailed per-journal analytics cards
+							<strong>Journals tab</strong>: detailed per-community analytics cards
 						</li>
 						<li>
-							<strong>Publications tab</strong>: per-article activity sparklines
+							<strong>Publications tab</strong>: per-pub activity sparklines
 						</li>
 					</ul>
 
 					<h3 id="analytics-scope">Analytics Scope</h3>
 					<p>
 						Because data access requires journal approval, your analytics may not
-						cover all journals. The <strong>Analytics Scope</strong> badge displayed
+						cover all communities. The <strong>Analytics Scope</strong> badge displayed
 						on charts shows how many of your communities have granted access (e.g., "8
 						of 12 communities"). This helps you understand the coverage of the data
 						you're seeing.
@@ -949,7 +949,7 @@ const OrgDocs = () => {
 						managers an Org can have.
 					</p>
 					<div className="docs-note">
-						<strong>Note:</strong> Some settings, such as email domains, article search
+						<strong>Note:</strong> Some settings, such as email domains, pub search
 						terms, and the Org's active/private status, can only be modified by OpenScience.ph
 						administrators. Contact us if you need changes to these settings.
 					</div>

@@ -26,7 +26,7 @@ const OrgPricing = () => {
 					<p className="hp-hero-eyebrow">Institutional Portals</p>
 					<h1 className="hp-hero-title">Pricing</h1>
 					<p className="hp-hero-subtitle">
-						Publishing on OpenScience.ph is Diamond Open Access with zero reader paywalls and zero author fees. Higher education institutions and university library systems can coordinate multiple departmental issues, student journals, and faculty repositories under a unified institutional portal.
+						Publishing on OpenScience.ph is Diamond Open Access with zero reader paywalls and zero author fees. Higher education institutions and university library systems can coordinate multiple departmental collections, student journals, and faculty repositories under a unified institutional portal.
 					</p>
 				</div>
 			</div>
@@ -62,7 +62,7 @@ const OrgPricing = () => {
 								<h3>Curation</h3>
 								<p>
 									Private and public organization and curation across all your
-									Journals
+									Communities
 								</p>
 							</div>
 							<div className="hp-feature-card">

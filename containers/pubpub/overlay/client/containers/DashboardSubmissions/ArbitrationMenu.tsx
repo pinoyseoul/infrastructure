@@ -14,7 +14,7 @@ import VerdictDialog from './VerdictDialog';
 import './arbitrationMenu.scss';
 
 type Props = {
-	article: DefinitelyHas<Pub, 'submission'>;
+	pub: DefinitelyHas<Pub, 'submission'>;
 	onDeletePub: () => unknown;
 	onJudgePub: (status: SubmissionStatus) => unknown;
 };
@@ -80,7 +80,7 @@ const ArbitrationMenu = (props: Props) => {
 										shouldSendEmail?: boolean,
 									) =>
 										apiFetch.put('/api/submissions', {
-											id: props.article.submission.id,
+											id: props.pub.submission.id,
 											status: pastTense,
 											skipEmail: !shouldSendEmail,
 											customEmailText:

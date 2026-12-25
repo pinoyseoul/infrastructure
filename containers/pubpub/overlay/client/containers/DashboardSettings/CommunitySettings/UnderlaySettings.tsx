@@ -375,7 +375,7 @@ const UnderlaySettings = (_props: Props) => {
 		try {
 			const body: Record<string, unknown> = {
 				underlayOrg: org || null,
-				underlayCollection: issue || null,
+				underlayCollection: collection || null,
 				readme: readme || null,
 				includeReleaseHtml,
 				includeAssets,
@@ -586,7 +586,7 @@ const UnderlaySettings = (_props: Props) => {
 
 				<div className={Classes.FORM_GROUP} style={{ flex: 1 }}>
 					<label className={Classes.LABEL} htmlFor="underlay-collection">
-						Issue
+						Collection
 						{probingCollections && (
 							<span style={{ marginLeft: 8, verticalAlign: 'middle' }}>
 								<Spinner size={12} />

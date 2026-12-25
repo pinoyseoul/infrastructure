@@ -1556,7 +1556,7 @@ const SettingsTab = ({ orgData }: Props) => {
 		setCommunityError('');
 		try {
 			await apiFetch.post(`/api/orgs/${org.id}/invites`, {
-				subdomain: journal.subdomain,
+				subdomain: community.subdomain,
 			});
 			await reloadCommunities();
 			flashCommunitySaved();
@@ -1824,7 +1824,7 @@ const SettingsTab = ({ orgData }: Props) => {
 				</h3>
 				<p className="settings-help">
 					Each member gets their level in every journal this org owns. Admins also
-					manage the org itself: its members, journals, featured articles, templates and
+					manage the org itself: its members, communities, featured pubs, templates and
 					settings.
 				</p>
 				<div className="settings-row">
@@ -1893,7 +1893,7 @@ const SettingsTab = ({ orgData }: Props) => {
 			{/* ─── Communities ─── */}
 			<div className="settings-section">
 				<h3 className="settings-section-title">
-					Journals
+					Communities
 					{communitySaved && <span className="settings-saved-msg">Saved!</span>}
 				</h3>
 				<p className="settings-help">
@@ -2046,7 +2046,7 @@ const SettingsTab = ({ orgData }: Props) => {
 											href={pubHref(
 												cp.pub?.slug || '',
 												cp.pub?.community?.subdomain || '',
-												cp.article?.journal?.domain || null,
+												cp.pub?.community?.domain || null,
 											)}
 											target="_blank"
 											rel="noopener noreferrer"
@@ -2058,8 +2058,8 @@ const SettingsTab = ({ orgData }: Props) => {
 										{cp.pub?.community ? (
 											<a
 												href={communityHref(
-													cp.article.journal.subdomain,
-													cp.article.journal.domain || null,
+													cp.pub.community.subdomain,
+													cp.pub.community.domain || null,
 												)}
 												target="_blank"
 												rel="noopener noreferrer"
@@ -2291,7 +2291,7 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 		<div className="tab-suggested">
 			<div className="sg-summary-bar">
 				<span className="sg-summary-stat">
-					<strong>{suggestions.length}</strong> journals discovered
+					<strong>{suggestions.length}</strong> communities discovered
 				</span>
 				<span className="sg-summary-sep" />
 				<span className="sg-summary-stat">
@@ -2555,7 +2555,7 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 		<div className="tab-suggested">
 			<div className="sg-summary-bar">
 				<span className="sg-summary-stat">
-					<strong>{total}</strong> articles discovered
+					<strong>{total}</strong> pubs discovered
 				</span>
 				<span className="sg-summary-sep" />
 				<span className="sg-summary-stat">
@@ -2832,7 +2832,7 @@ const OrgData = (props: Props) => {
 			<div className="od-summary-strip">
 				<div className="od-summary-inner">
 					<div className="od-summary-item">
-						<strong>{orgData.summary.communityCount}</strong> journals
+						<strong>{orgData.summary.communityCount}</strong> communities
 					</div>
 					<div className="od-summary-sep" />
 					<div className="od-summary-item">
@@ -2848,7 +2848,7 @@ const OrgData = (props: Props) => {
 					</div>
 					<div className="od-summary-sep" />
 					<div className="od-summary-item">
-						<strong>{orgData.summary.pubsThisMonth}</strong> articles this month
+						<strong>{orgData.summary.pubsThisMonth}</strong> pubs this month
 					</div>
 					{hasAnalytics && orgData.summary.totalPageViews > 0 && (
 						<>

@@ -287,10 +287,10 @@ const OrgLanding = (props: Props) => {
 													target="_blank"
 													rel="noopener noreferrer"
 													style={
-														article.communityAccent
+														pub.communityAccent
 															? {
 																	borderLeftColor:
-																		article.communityAccent,
+																		pub.communityAccent,
 																}
 															: undefined
 													}
@@ -351,7 +351,7 @@ const OrgLanding = (props: Props) => {
 							const community = cell.data;
 							const resizedLogo = getResizedUrl(community.heroLogo, 'inside', 600);
 							const resizedBg = getResizedUrl(
-								journal.heroBackgroundImage,
+								community.heroBackgroundImage,
 								'outside',
 								800,
 							);

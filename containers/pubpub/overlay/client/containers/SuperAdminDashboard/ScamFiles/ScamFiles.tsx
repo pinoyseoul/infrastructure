@@ -459,7 +459,7 @@ const ScamFiles = (props: Props) => {
 						<h3>Check Status</h3>
 						<p>
 							Checks S3, CDN cache headers, and searches for associated
-							users/journals.
+							users/communities.
 						</p>
 						<Button
 							intent={Intent.PRIMARY}
@@ -606,7 +606,7 @@ const ScamFiles = (props: Props) => {
 														loading={spamLoading === community.id}
 														onClick={() =>
 															handleMarkCommunitySpam(
-																journal.id,
+																community.id,
 																'confirmed-spam',
 															)
 														}
@@ -620,7 +620,7 @@ const ScamFiles = (props: Props) => {
 														loading={spamLoading === community.id}
 														onClick={() =>
 															handleMarkCommunitySpam(
-																journal.id,
+																community.id,
 																'confirmed-not-spam',
 															)
 														}

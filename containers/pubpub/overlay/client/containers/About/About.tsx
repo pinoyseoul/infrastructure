@@ -24,7 +24,7 @@ const About = function () {
 				<p>
 					OpenScience.ph is an open-source, sovereign, free-to-use publishing platform designed
 					to help knowledge journals of all types collaboratively create and share
-					knowledge online. OpenScience.ph’s flexible, extensible system allows journals to
+					knowledge online. OpenScience.ph’s flexible, extensible system allows communities to
 					create the dynamic content that best represents their work, whether it’s a
 					traditional academic journal, a book, a repository of interactive documents, a
 					blog, all of the above, or something in between. If needed, OpenScience.ph then helps
@@ -33,8 +33,8 @@ const About = function () {
 					of how academic outputs are structured.
 				</p>
 				<p>
-					OpenScience.ph is built for academic journals of all types, but may be ideal for you if your
-					journal:
+					OpenScience.ph is built for academic communities of all types, but may be ideal for you if your
+					community:
 				</p>
 				<ul>
 					<li>Wants to create web-native, dynamic content.</li>
@@ -49,7 +49,7 @@ const About = function () {
 						compatibility, or users breaking layouts.
 					</li>
 				</ul>
-				<p>The platform may not be ideal if your journal:</p>
+				<p>The platform may not be ideal if your community:</p>
 				<ul>
 					<li>
 						Publishes primarily PDF content, or has an audience that primarily consumes
@@ -69,7 +69,7 @@ const About = function () {
 				</p>
 				<h2>Technical Support</h2>
 				<p>
-					We offer forum-based, journal support for all OpenScience.ph users. Feel free to reach out
+					We offer forum-based, community support for all OpenScience.ph users. Feel free to reach out
 					to our support team at <a href="mailto:support@openscience.ph">support@openscience.ph</a>
 					at any time for technical assistance or user guidance.
 				</p>

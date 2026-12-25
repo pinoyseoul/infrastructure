@@ -453,7 +453,7 @@ const DepositTargets = (props: Props) => {
 			>
 				<div className={Classes.DIALOG_BODY}>
 					<p>
-						Journal: <strong>{editTarget?.communityTitle}</strong> (
+						Community: <strong>{editTarget?.communityTitle}</strong> (
 						<code>{editTarget?.communitySubdomain}</code>)
 					</p>
 					<FormGroup label="DOI Prefix" className="dialog-field">

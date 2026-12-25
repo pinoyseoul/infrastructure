@@ -538,7 +538,7 @@ const buildMockCommunityData = (pages: PageDef[], collections: CollectionDef[]) 
 	pages: pages
 		.filter((p) => p.title || p.slug)
 		.map((p, i) => ({ id: `__tpl_page_${i}__`, title: p.title || '(untitled)', slug: p.slug })),
-	issues: issues
+	collections: collections
 		.filter((c) => c.title || c.slug)
 		.map((c, i) => ({ id: `__tpl_col_${i}__`, title: c.title || '(untitled)', slug: c.slug })),
 });
@@ -592,7 +592,7 @@ const convertNavEntriesToIds = (
 export const buildPreviewContext = ({
 	overrides,
 	pages,
-	issues,
+	collections,
 	navigation,
 	footerLinks,
 	title,
@@ -626,7 +626,7 @@ export const buildPreviewContext = ({
 			headerColorType: 'dark',
 			...overrides,
 			pages: mockPages,
-			issues: mockCollections,
+			collections: mockCollections,
 			navigation: idNavigation,
 			footerLinks: idFooterLinks,
 		},
@@ -654,7 +654,7 @@ const BufferedLayoutEditor = ({
 	layout,
 	onLayoutChange,
 	communityData,
-	issue,
+	collection,
 }: {
 	layout: any[];
 	onLayoutChange: (layout: any[]) => void;
@@ -906,7 +906,7 @@ export const PagesEditor = ({
 // ─── Collection Editor ───────────────────────────────────────────
 
 export const CollectionsEditor = ({
-	issues,
+	collections,
 	onChange,
 	allPages = [],
 	templateId,
@@ -925,7 +925,7 @@ export const CollectionsEditor = ({
 	);
 	const addCollection = () => {
 		const newCols = [
-			...issues,
+			...collections,
 			{
 				title: 'New Issue',
 				slug: '',
@@ -1459,7 +1459,7 @@ export const FooterEditor = ({
 // ─── Starter Pubs Editor ─────────────────────────────────────────
 
 export const StarterPubsEditor = ({
-	articles,
+	pubs,
 	onChange,
 	collectionSlugs,
 	templateId,
@@ -1473,7 +1473,7 @@ export const StarterPubsEditor = ({
 	const [importError, setImportError] = useState<string | null>(null);
 	const [isImporting, setIsImporting] = useState(false);
 	const addPub = () => {
-		const newPubs = [...pubs, { title: 'New Article' }];
+		const newPubs = [...pubs, { title: 'New Pub' }];
 		onChange(newPubs);
 		setSelectedIndex(newPubs.length - 1);
 	};

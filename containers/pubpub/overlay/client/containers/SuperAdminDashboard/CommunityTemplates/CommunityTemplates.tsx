@@ -140,7 +140,7 @@ const CommunityTemplates = (props: Props) => {
 					/>
 					<Button
 						icon="duplicate"
-						text="Clone from Community"
+						text="Clone from Journal"
 						onClick={() => setIsCloneOpen(true)}
 					/>
 				</div>
@@ -171,7 +171,7 @@ const CommunityTemplates = (props: Props) => {
 			{filteredTemplates.length === 0 ? (
 				<NonIdealState
 					title="No templates yet"
-					description="Create a template to get started, or clone one from an existing community."
+					description="Create a template to get started, or clone one from an existing journal."
 					icon="document"
 				/>
 			) : (
@@ -183,7 +183,7 @@ const CommunityTemplates = (props: Props) => {
 							<th>Slug</th>
 							<th>Org</th>
 							<th>Status</th>
-							<th>Communities</th>
+							<th>Journals</th>
 							<th>Source</th>
 						</tr>
 					</thead>
@@ -285,20 +285,20 @@ const CommunityTemplates = (props: Props) => {
 
 			{/* Clone from Community Dialog */}
 			<Dialog
-				title="Clone Template from Community"
+				title="Clone Template from Journal"
 				isOpen={isCloneOpen}
 				onClose={() => setIsCloneOpen(false)}
 				className="clone-dialog"
 			>
 				<div className={Classes.DIALOG_BODY}>
 					<Callout intent="primary" icon="info-sign" style={{ marginBottom: 16 }}>
-						This will extract settings, up to 10 pages, and up to 10 collections from an
-						existing community. Members and pubs are not copied.
+						This will extract settings, up to 10 pages, and up to 10 issues from an
+						existing journal. Members and articles are not copied.
 					</Callout>
-					<FormGroup label="Community URL" labelFor="clone-community-url">
+					<FormGroup label="Journal URL" labelFor="clone-community-url">
 						<InputGroup
 							id="clone-community-url"
-							placeholder="e.g. my-community.openscience.ph"
+							placeholder="e.g. my-journal.openscience.ph"
 							value={cloneCommunityUrl}
 							onChange={(e) => setCloneCommunityUrl(e.target.value)}
 						/>

@@ -12,10 +12,10 @@ const About = function () {
 				<h2>OpenScience.ph provides sovereign Diamond Open Access publishing infrastructure.</h2>
 				<p>
 					OpenScience.ph supports institutional repositories and scholarly journals, from peer-reviewed scholarly
-					journals and books to novel community publishing experiments, and everything in
-					between. These communities are created and maintained by university presses,
+					journals and books to novel journal publishing experiments, and everything in
+					between. These journals are created and maintained by university presses,
 					society publishers, library publishers, independent scholar-led publishers,
-					academic departments, research labs, ad-hoc communities, individuals, and many
+					academic departments, research labs, ad-hoc journals, individuals, and many
 					others. OpenScience.ph provides infrastructure for each part of the publishing process,
 					from drafting documents, conducting peer review, and hosting entire journal and
 					book websites to collecting and displaying reader feedback and analytics.
@@ -23,18 +23,18 @@ const About = function () {
 				<h2>Features, Benefits, and Tradeoffs</h2>
 				<p>
 					OpenScience.ph is an open-source, sovereign, free-to-use publishing platform designed
-					to help knowledge communities of all types collaboratively create and share
-					knowledge online. OpenScience.ph’s flexible, extensible system allows communities to
+					to help knowledge journals of all types collaboratively create and share
+					knowledge online. OpenScience.ph’s flexible, extensible system allows journals to
 					create the dynamic content that best represents their work, whether it’s a
 					traditional academic journal, a book, a repository of interactive documents, a
 					blog, all of the above, or something in between. If needed, OpenScience.ph then helps
-					communities integrate their work into academic infrastructure like Crossref and
+					journals integrate their work into academic infrastructure like Crossref and
 					Google Scholar without the need to remake it to conform to legacy expectations
 					of how academic outputs are structured.
 				</p>
 				<p>
-					OpenScience.ph is built for academic communities of all types, but may be ideal for you if your
-					community:
+					OpenScience.ph is built for academic journals of all types, but may be ideal for you if your
+					journal:
 				</p>
 				<ul>
 					<li>Wants to create web-native, dynamic content.</li>
@@ -49,7 +49,7 @@ const About = function () {
 						compatibility, or users breaking layouts.
 					</li>
 				</ul>
-				<p>The platform may not be ideal if your community:</p>
+				<p>The platform may not be ideal if your journal:</p>
 				<ul>
 					<li>
 						Publishes primarily PDF content, or has an audience that primarily consumes
@@ -69,17 +69,17 @@ const About = function () {
 				</p>
 				<h2>Technical Support</h2>
 				<p>
-					We offer forum-based, community support for all OpenScience.ph users. Feel free to reach out
+					We offer forum-based, journal support for all OpenScience.ph users. Feel free to reach out
 					to our support team at <a href="mailto:support@openscience.ph">support@openscience.ph</a>
 					at any time for technical assistance or user guidance.
 				</p>
 				<p>
 					For groups that want personalized support, we offer production, training, and
-					strategy services for building high quality, effective publishing communities.
+					strategy services for building high quality, effective publishing journals.
 					Services include content production, editorial services, site design, back file
 					import, training, interactive production, branding, and more.{' '}
 					<a href="/community-services">
-						Learn more about our Community Services offerings
+						Learn more about our Journal Services offerings
 					</a>
 					.
 				</p>
@@ -92,7 +92,7 @@ const About = function () {
 				<h2>Mission, Values, and Sustainability</h2>
 				<p>
 					OpenScience.ph provides open-source infrastructure to publish knowledge credibly and
-					tools to facilitate community participation. For-profit academic publishing
+					tools to facilitate journal participation. For-profit academic publishing
 					models that mount paywalls to monopolize publicly funded research hinder the
 					reach of public knowledge and thereby contradict the ultimate goal of its
 					creators. At OpenScience.ph we value the creation of knowledge and advocate for the
@@ -102,7 +102,7 @@ const About = function () {
 					In the last several years, many once-independent publishing tools have been
 					consolidated into closed platforms. We believe researchers need open-source,
 					academically supported, end-to-end alternatives to these proprietary platforms
-					and publishing models. In our vision of the future, knowledge communities play a
+					and publishing models. In our vision of the future, knowledge journals play a
 					lead role in building and maintaining our knowledge systems, reclaiming
 					territory that was ceded to proprietary solutions.
 				</p>

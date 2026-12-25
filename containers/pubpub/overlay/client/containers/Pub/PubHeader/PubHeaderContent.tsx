@@ -3,7 +3,6 @@ import type { PubPageData } from 'types';
 import React from 'react';
 
 import { apiFetch } from 'client/utils/apiFetch';
-import { ClickToCopyButton } from 'components';
 import { doiUrl } from 'utils/canonicalUrls';
 import { usePageContext } from 'utils/hooks';
 import { getPubPublishedDateString } from 'utils/pub/pubDates';
@@ -66,15 +65,10 @@ const PubHeaderContent = (props: Props) => {
 						<span className="metadata-pair doi-pair">
 							<b className="pub-header-themed-secondary">
 								{doi.startsWith('ark:') ? 'ARK' : (doi.startsWith('10.') ? 'DOI' : 'Identifier')}
-							</b>
-							<ClickToCopyButton
-								copyString={doiUrl(doi)}
-								className="click-to-copy"
-								beforeCopyPrompt="Copy identifier link"
-								icon={null}
-							>
+							</b>{' '}
+							<a className="doi-link" href={doiUrl(doi)}>
 								{doi}
-							</ClickToCopyButton>
+							</a>
 						</span>
 					)}
 					<div className="show-details-placeholder" />

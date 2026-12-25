@@ -26,7 +26,7 @@ const OrgPricing = () => {
 					<p className="hp-hero-eyebrow">Institutional Portals</p>
 					<h1 className="hp-hero-title">Pricing</h1>
 					<p className="hp-hero-subtitle">
-						Publishing on OpenScience.ph is Diamond Open Access with zero reader paywalls and zero author fees. Higher education institutions and university library systems can coordinate multiple departmental collections, student journals, and faculty repositories under a unified institutional portal.
+						Publishing on OpenScience.ph is Diamond Open Access with zero reader paywalls and zero author fees. Higher education institutions and university library systems can coordinate multiple departmental issues, student journals, and faculty repositories under a unified institutional portal.
 					</p>
 				</div>
 			</div>
@@ -37,7 +37,7 @@ const OrgPricing = () => {
 					<section className="hp-section">
 						<p className="hp-lede">
 							An Org is tooling for groups that want to curate, coordinate, and report
-							on publishing activity across multiple Communities under their umbrella.
+							on publishing activity across multiple Journals under their umbrella.
 							It provides a dashboard and organizing layer for universities,
 							foundations, and other organizations operating at scale.
 						</p>
@@ -56,13 +56,13 @@ const OrgPricing = () => {
 						<div className="hp-features-grid">
 							<div className="hp-feature-card">
 								<h3>Public Org Landing Page</h3>
-								<p>A dedicated home for your curated Communities and pubs</p>
+								<p>A dedicated home for your curated Journals and articles</p>
 							</div>
 							<div className="hp-feature-card">
 								<h3>Curation</h3>
 								<p>
 									Private and public organization and curation across all your
-									Communities
+									Journals
 								</p>
 							</div>
 							<div className="hp-feature-card">
@@ -80,7 +80,7 @@ const OrgPricing = () => {
 							<div className="hp-feature-card">
 								<h3>Discovery</h3>
 								<p>
-									Find Communities on your campus or by keyword and invite them
+									Find Journals on your campus or by keyword and invite them
 									into your Org
 								</p>
 							</div>
@@ -195,7 +195,7 @@ const OrgPricing = () => {
 								<p>
 									ARL members → T5. U15 institutions → T4–5. Other
 									doctoral-granting → T4. Master's-granting → T3.
-									Undergraduate-only → T1–3. Community colleges → T1–3.
+									Undergraduate-only → T1–3. Journal colleges → T1–3.
 								</p>
 							</div>
 							<div className="hp-intl-item">
@@ -302,7 +302,7 @@ const OrgPricing = () => {
 							</div>
 							<div className="hp-feature-card">
 								<h3>Curation</h3>
-								<p>Organization and curation across all your Communities</p>
+								<p>Organization and curation across all your Journals</p>
 							</div>
 							<div className="hp-feature-card">
 								<h3>Analytics</h3>
@@ -326,9 +326,9 @@ const OrgPricing = () => {
 									What's the difference between a Community and an Org?
 								</summary>
 								<p>
-									A Community is where publishing happens — a journal, a book, a
-									working paper series, a preprint archive. Communities are free
-									to create and use. An Org sits above your Communities and gives
+									A Journal is where publishing happens — a journal, a book, a
+									working paper series, a preprint archive. Journals are free
+									to create and use. An Org sits above your Journals and gives
 									your organization a single place to curate, report on, and
 									organize the publishing happening under your name.
 								</p>
@@ -337,7 +337,7 @@ const OrgPricing = () => {
 								<summary>Do we need an Org?</summary>
 								<p>
 									Most publishers don't. A single journal, a book series, a small
-									research group — all of that works beautifully with Communities
+									research group — all of that works beautifully with Journals
 									alone, at no cost. Orgs are for organizations operating
 									publishing activity at a scale where coordination and reporting
 									become valuable: a university with multiple presses and
@@ -347,10 +347,10 @@ const OrgPricing = () => {
 							</details>
 							<details className="hp-faq-item">
 								<summary>
-									Is there a limit on how many Communities sit under our Org?
+									Is there a limit on how many Journals sit under our Org?
 								</summary>
 								<p>
-									No. Curate as many Communities as your organization needs under
+									No. Curate as many Journals as your organization needs under
 									your single Org subscription.
 								</p>
 							</details>
@@ -385,7 +385,7 @@ const OrgPricing = () => {
 								<p>
 									Yes. The table above covers most cases, but we know it won't
 									cover everything. Museums with budgets larger than some
-									universities, independent scholarly presses, community-based
+									universities, independent scholarly presses, journal-based
 									research organizations — if the standard tiers don't fit,{' '}
 									<a href="mailto:admin@openscience.ph">email us</a>. We'd
 									rather have a conversation than lose a good-fit partner to a
@@ -397,8 +397,8 @@ const OrgPricing = () => {
 								<p>
 									Ongoing platform development, infrastructure, the small team
 									maintaining it all, and the free publishing layer available to
-									every Community. As a nonprofit, any surplus goes back into the
-									platform and the open scholarly infrastructure community. Our
+									every Journal. As a nonprofit, any surplus goes back into the
+									platform and the open scholarly infrastructure journal. Our
 									audited financials are published annually.
 								</p>
 							</details>

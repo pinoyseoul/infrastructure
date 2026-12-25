@@ -268,7 +268,7 @@ const DepositTargets = (props: Props) => {
 
 			<h4>Create Deposit Target</h4>
 			<div className="add-target-form">
-				<FormGroup label="Community" style={{ flex: 1 }}>
+				<FormGroup label="Journal" style={{ flex: 1 }}>
 					<Suggest<CommunityOption>
 						items={createSearch.results}
 						query={createSearch.query}
@@ -290,12 +290,12 @@ const DepositTargets = (props: Props) => {
 						)}
 						noResults={
 							createSearch.query.trim() ? (
-								<MenuItem disabled text="No communities found" />
+								<MenuItem disabled text="No journals found" />
 							) : undefined
 						}
 						resetOnSelect={false}
 						inputProps={{
-							placeholder: 'Search communities…',
+							placeholder: 'Search journals…',
 							disabled: isLoading,
 						}}
 						popoverProps={{
@@ -360,7 +360,7 @@ const DepositTargets = (props: Props) => {
 					<div className="filter-bar">
 						<InputGroup
 							leftIcon="search"
-							placeholder="Filter by prefix, service, community…"
+							placeholder="Filter by prefix, service, journal…"
 							value={filterText}
 							onChange={(e) => setFilterText(e.target.value)}
 						/>
@@ -376,7 +376,7 @@ const DepositTargets = (props: Props) => {
 							<tr>
 								<th>DOI Prefix</th>
 								<th>Service</th>
-								<th>Community</th>
+								<th>Journal</th>
 								<th>Subdomain</th>
 								<th>Credentials</th>
 								<th />
@@ -453,7 +453,7 @@ const DepositTargets = (props: Props) => {
 			>
 				<div className={Classes.DIALOG_BODY}>
 					<p>
-						Community: <strong>{editTarget?.communityTitle}</strong> (
+						Journal: <strong>{editTarget?.communityTitle}</strong> (
 						<code>{editTarget?.communitySubdomain}</code>)
 					</p>
 					<FormGroup label="DOI Prefix" className="dialog-field">
@@ -557,12 +557,12 @@ const DepositTargets = (props: Props) => {
 							)}
 							noResults={
 								copySearch.query.trim() ? (
-									<MenuItem disabled text="No communities found" />
+									<MenuItem disabled text="No journals found" />
 								) : undefined
 							}
 							resetOnSelect={false}
 							inputProps={{
-								placeholder: 'Search communities…',
+								placeholder: 'Search journals…',
 							}}
 							popoverProps={{
 								minimal: true,
@@ -604,7 +604,7 @@ const DepositTargets = (props: Props) => {
 						<code>{pendingDelete?.doiPrefix}</code>)?
 					</p>
 					<p>
-						The deposit target will remain but the community will no longer be able to
+						The deposit target will remain but the journal will no longer be able to
 						mint DOIs until new credentials are set.
 					</p>
 				</div>

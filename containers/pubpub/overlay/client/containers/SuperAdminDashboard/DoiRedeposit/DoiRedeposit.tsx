@@ -322,7 +322,7 @@ const DoiRedeposit = () => {
 			setPlan(await apiFetch.get<Plan>(`/api/superadmin/doi-redeposit?${params}`));
 			setError(null);
 		} catch (err: any) {
-			setError(err?.message || 'Failed to load DOIs for this community.');
+			setError(err?.message || 'Failed to load DOIs for this journal.');
 		}
 	}, []);
 
@@ -371,7 +371,7 @@ const DoiRedeposit = () => {
 		setError(null);
 		try {
 			await apiFetch.post('/api/superadmin/doi-redeposit', {
-				communityId: community.id,
+				communityId: journal.id,
 				...body,
 			});
 			await loadPlan(community.id);
@@ -416,7 +416,7 @@ const DoiRedeposit = () => {
 				</Callout>
 			)}
 
-			<FormGroup label="Community">
+			<FormGroup label="Journal">
 				<Suggest<CommunityOption>
 					items={search.results}
 					query={search.query}
@@ -438,7 +438,7 @@ const DoiRedeposit = () => {
 					)}
 					noResults={
 						search.query.trim() ? (
-							<MenuItem disabled text="No communities found" />
+							<MenuItem disabled text="No journals found" />
 						) : undefined
 					}
 					resetOnSelect={false}
@@ -469,7 +469,7 @@ const DoiRedeposit = () => {
 								<td>{plan.doiPrefix}</td>
 							</tr>
 							<tr>
-								<th>Community ISSNs</th>
+								<th>Journal ISSNs</th>
 								<td>
 									Electronic {plan.community.electronicIssn ?? 'none'}, print{' '}
 									{plan.community.printIssn ?? 'none'}
@@ -513,18 +513,18 @@ const DoiRedeposit = () => {
 								/>
 							</FormGroup>
 							<FormGroup
-								label="2. Send one pub"
+								label="2. Send one article"
 								helperText="Then open its ARK Registry record to confirm the result before sending the rest."
 							>
 								<div className="test-row">
 									<InputGroup
-										placeholder={plan.firstPub?.slug ?? 'Pub slug'}
+										placeholder={plan.firstPub?.slug ?? 'Article slug'}
 										value={testSlug}
 										onChange={(e) => setTestSlug(e.target.value)}
 										disabled={isLoading}
 									/>
 									<Button
-										text="Send one pub"
+										text="Send one article"
 										disabled={isLoading || !testTarget}
 										onClick={() => startRun({ pubSlug: testTarget })}
 									/>

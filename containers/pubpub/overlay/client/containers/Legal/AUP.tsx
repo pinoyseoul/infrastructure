@@ -13,14 +13,14 @@ const AUP = function () {
 			<p>
 				The purpose of the AUP is to help you understand how to use the Site. You must abide
 				by the policies described here, and if you fail to do so, we may immediately
-				terminate and remove your account and Community or limit your access to it. We may
-				also establish policies regarding your Community, such as how long your Community
+				terminate and remove your account and Journal or limit your access to it. We may
+				also establish policies regarding your Journal, such as how long your Journal
 				content will be retained on the Site. We have no responsibility or liability for the
 				deletion or failure to store any content.
 			</p>
 			<p>
 				Your use of the Site includes the use of features that allow you or others to
-				contribute User-Generated Content. The Site, Third Party Publishers, and Communities
+				contribute User-Generated Content. The Site, Third Party Publishers, and Journals
 				may solicit and publish User-Generated Content through blogs, video postings, and
 				chat features, among other forums.
 			</p>
@@ -35,7 +35,7 @@ const AUP = function () {
 					To impersonate any person or entity or create a false identity on the Site; you
 					are free to use a pseudonym, including to parody others, but you may not pretend
 					to actually be another person or company or undertake actions that would cause
-					confusion between you, your Community, other Communities, or any other company
+					confusion between you, your Journal, other Journals, or any other company
 					or person.
 				</li>
 				<li>

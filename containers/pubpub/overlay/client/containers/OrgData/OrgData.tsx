@@ -176,7 +176,7 @@ const AnalyticsScopeBadge = ({ scope }: { scope: OrgDataPayload['analyticsScope'
 		<BpTooltip
 			content={
 				scope.grantedCount === 0 ? (
-					<span>No communities have granted analytics access</span>
+					<span>No journals have granted analytics access</span>
 				) : (
 					<div style={{ maxWidth: 260 }}>
 						<div style={{ fontWeight: 600, marginBottom: 4 }}>Analytics from:</div>
@@ -591,7 +591,7 @@ const PubsTab = ({ orgData }: Props) => {
 				<InputGroup
 					className="tab-filter"
 					leftIcon="search"
-					placeholder="Filter by title, community, author..."
+					placeholder="Filter by title, journal, author..."
 					value={filter}
 					onChange={(e) => setFilter(e.target.value)}
 				/>
@@ -715,7 +715,7 @@ const AuthorsTab = ({ orgData }: Props) => {
 				<InputGroup
 					className="tab-filter"
 					leftIcon="search"
-					placeholder="Filter by name or community..."
+					placeholder="Filter by name or journal..."
 					value={filter}
 					onChange={(e) => setFilter(e.target.value)}
 				/>
@@ -1240,7 +1240,7 @@ const CommunityAutocomplete = ({
 			)}
 			{showDropdown && results.length === 0 && query.trim().length >= 2 && !loading && (
 				<div className="ca-dropdown">
-					<div className="ca-empty">No communities found</div>
+					<div className="ca-empty">No journals found</div>
 				</div>
 			)}
 		</div>
@@ -1327,7 +1327,7 @@ const PubAutocomplete = ({
 	return (
 		<div className="community-autocomplete" ref={wrapperRef}>
 			<InputGroup
-				placeholder="Search pubs by title or paste an OpenScience.ph URL..."
+				placeholder="Search articles by title or paste an OpenScience.ph URL..."
 				value={query}
 				onChange={(e) => handleChange(e.target.value)}
 				onFocus={() => results.length > 0 && setShowDropdown(true)}
@@ -1356,7 +1356,7 @@ const PubAutocomplete = ({
 			)}
 			{showDropdown && results.length === 0 && query.trim().length >= 2 && !loading && (
 				<div className="ca-dropdown">
-					<div className="ca-empty">No pubs found</div>
+					<div className="ca-empty">No articles found</div>
 				</div>
 			)}
 		</div>
@@ -1556,12 +1556,12 @@ const SettingsTab = ({ orgData }: Props) => {
 		setCommunityError('');
 		try {
 			await apiFetch.post(`/api/orgs/${org.id}/invites`, {
-				subdomain: community.subdomain,
+				subdomain: journal.subdomain,
 			});
 			await reloadCommunities();
 			flashCommunitySaved();
 		} catch (e: any) {
-			setCommunityError(e?.message || 'Failed to invite community');
+			setCommunityError(e?.message || 'Failed to invite journal');
 		} finally {
 			setCommunityLoading(false);
 		}
@@ -1587,7 +1587,7 @@ const SettingsTab = ({ orgData }: Props) => {
 			setCommunities((prev) => prev.filter((c) => c.id !== communityId));
 			flashCommunitySaved();
 		} catch (e: any) {
-			setCommunityError(e?.message || 'Failed to remove community');
+			setCommunityError(e?.message || 'Failed to remove journal');
 		}
 	};
 
@@ -1602,7 +1602,7 @@ const SettingsTab = ({ orgData }: Props) => {
 			setCuratedPubs((prev) => prev.filter((p) => p.pubId !== pubId));
 			flashPubSaved();
 		} catch (e: any) {
-			setPubError(e?.message || 'Failed to remove pub');
+			setPubError(e?.message || 'Failed to remove article');
 		}
 	};
 
@@ -1614,7 +1614,7 @@ const SettingsTab = ({ orgData }: Props) => {
 			setCuratedPubs(pubs as any);
 			flashPubSaved();
 		} catch (e: any) {
-			setPubError(e?.message || 'Failed to add pub');
+			setPubError(e?.message || 'Failed to add article');
 		}
 	};
 
@@ -1823,8 +1823,8 @@ const SettingsTab = ({ orgData }: Props) => {
 					Members{memberSaved && <span className="settings-saved-msg">Saved!</span>}
 				</h3>
 				<p className="settings-help">
-					Each member gets their level in every community this org owns. Admins also
-					manage the org itself: its members, communities, featured pubs, templates and
+					Each member gets their level in every journal this org owns. Admins also
+					manage the org itself: its members, journals, featured articles, templates and
 					settings.
 				</p>
 				<div className="settings-row">
@@ -1893,7 +1893,7 @@ const SettingsTab = ({ orgData }: Props) => {
 			{/* ─── Communities ─── */}
 			<div className="settings-section">
 				<h3 className="settings-section-title">
-					Communities
+					Journals
 					{communitySaved && <span className="settings-saved-msg">Saved!</span>}
 				</h3>
 				<p className="settings-help">
@@ -1913,7 +1913,7 @@ const SettingsTab = ({ orgData }: Props) => {
 								<span className="settings-list-name">
 									{r.community?.title}
 									<span className="settings-list-slug">
-										asked by {r.requestedBy?.fullName ?? 'a community admin'}
+										asked by {r.requestedBy?.fullName ?? 'a journal admin'}
 									</span>
 								</span>
 								<span>
@@ -1945,7 +1945,7 @@ const SettingsTab = ({ orgData }: Props) => {
 								<span className="settings-list-name">
 									{i.community?.title}
 									<span className="settings-list-slug">
-										waiting for a community admin
+										waiting for a journal admin
 									</span>
 								</span>
 								<Button
@@ -2046,7 +2046,7 @@ const SettingsTab = ({ orgData }: Props) => {
 											href={pubHref(
 												cp.pub?.slug || '',
 												cp.pub?.community?.subdomain || '',
-												cp.pub?.community?.domain || null,
+												cp.article?.journal?.domain || null,
 											)}
 											target="_blank"
 											rel="noopener noreferrer"
@@ -2058,8 +2058,8 @@ const SettingsTab = ({ orgData }: Props) => {
 										{cp.pub?.community ? (
 											<a
 												href={communityHref(
-													cp.pub.community.subdomain,
-													cp.pub.community.domain || null,
+													cp.article.journal.subdomain,
+													cp.article.journal.domain || null,
 												)}
 												target="_blank"
 												rel="noopener noreferrer"
@@ -2119,7 +2119,7 @@ const SettingsTab = ({ orgData }: Props) => {
 				<h3 className="settings-section-title">Email Domains</h3>
 				<p className="settings-help">
 					Email domains are managed by OpenScience.ph administrators and are used to discover
-					suggested communities.
+					suggested journals.
 				</p>
 				<div className="settings-tag-list">
 					{(org.domains || []).map((d) => (
@@ -2138,7 +2138,7 @@ const SettingsTab = ({ orgData }: Props) => {
 				<h3 className="settings-section-title">Article Search Terms</h3>
 				<p className="settings-help">
 					Article search terms are managed by OpenScience.ph administrators and are used to discover
-					suggested pubs via full-text search.
+					suggested articles via full-text search.
 				</p>
 				<div className="settings-tag-list">
 					{(org.pubSearchTerms || []).map((t) => (
@@ -2147,7 +2147,7 @@ const SettingsTab = ({ orgData }: Props) => {
 						</Tag>
 					))}
 					{(org.pubSearchTerms || []).length === 0 && (
-						<div className="settings-empty">No pub search terms configured.</div>
+						<div className="settings-empty">No article search terms configured.</div>
 					)}
 				</div>
 			</div>
@@ -2278,8 +2278,8 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 		return (
 			<div className="tab-suggested">
 				<div className="suggested-empty">
-					No suggested communities found. Add email domains in the org settings to
-					discover related communities.
+					No suggested journals found. Add email domains in the org settings to
+					discover related journals.
 				</div>
 			</div>
 		);
@@ -2291,7 +2291,7 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 		<div className="tab-suggested">
 			<div className="sg-summary-bar">
 				<span className="sg-summary-stat">
-					<strong>{suggestions.length}</strong> communities discovered
+					<strong>{suggestions.length}</strong> journals discovered
 				</span>
 				<span className="sg-summary-sep" />
 				<span className="sg-summary-stat">
@@ -2541,7 +2541,7 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 		return (
 			<div className="tab-suggested">
 				<div className="suggested-empty">
-					No suggested pubs found. Ask a superadmin to configure pub search terms for this
+					No suggested articles found. Ask a superadmin to configure article search terms for this
 					org.
 				</div>
 			</div>
@@ -2555,7 +2555,7 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 		<div className="tab-suggested">
 			<div className="sg-summary-bar">
 				<span className="sg-summary-stat">
-					<strong>{total}</strong> pubs discovered
+					<strong>{total}</strong> articles discovered
 				</span>
 				<span className="sg-summary-sep" />
 				<span className="sg-summary-stat">
@@ -2564,7 +2564,7 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 				<InputGroup
 					className="sg-filter"
 					leftIcon="search"
-					placeholder="Filter by title, author, or community..."
+					placeholder="Filter by title, author, or journal..."
 					value={filter}
 					onChange={(e) => setFilter(e.target.value)}
 					small
@@ -2572,7 +2572,7 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 			</div>
 			<div className="sg-help">
 				Based on your org&rsquo;s configured pub search terms. Results are from full-text
-				search across all publicly released pubs.
+				search across all publicly released articles.
 			</div>
 			<div className="data-table-wrapper">
 				<table className="data-table sg-table">
@@ -2832,7 +2832,7 @@ const OrgData = (props: Props) => {
 			<div className="od-summary-strip">
 				<div className="od-summary-inner">
 					<div className="od-summary-item">
-						<strong>{orgData.summary.communityCount}</strong> communities
+						<strong>{orgData.summary.communityCount}</strong> journals
 					</div>
 					<div className="od-summary-sep" />
 					<div className="od-summary-item">
@@ -2848,7 +2848,7 @@ const OrgData = (props: Props) => {
 					</div>
 					<div className="od-summary-sep" />
 					<div className="od-summary-item">
-						<strong>{orgData.summary.pubsThisMonth}</strong> pubs this month
+						<strong>{orgData.summary.pubsThisMonth}</strong> articles this month
 					</div>
 					{hasAnalytics && orgData.summary.totalPageViews > 0 && (
 						<>

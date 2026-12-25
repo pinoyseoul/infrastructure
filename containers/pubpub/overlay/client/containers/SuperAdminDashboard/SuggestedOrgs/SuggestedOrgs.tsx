@@ -153,7 +153,7 @@ const CommunitiesTab = ({ group }: { group: EduDomainGroup }) => (
 	<div className="edu-tab-content">
 		<div className="edu-tab-summary">
 			<Tag minimal intent={Intent.PRIMARY}>
-				{plural(group.communityAdminCount, 'admin-led community', 'admin-led communities')}
+				{plural(group.communityAdminCount, 'admin-led journal', 'admin-led journals')}
 			</Tag>
 			<Tag minimal intent={Intent.SUCCESS}>
 				{plural(group.communityAuthorCount, 'community', 'communities')} with authors
@@ -452,11 +452,11 @@ const OverviewTab = ({ group }: { group: EduDomainGroup }) => {
 				</div>
 				<div className="edu-overview-stat-card">
 					<span className="edu-overview-stat-num">{group.communities.length}</span>
-					<span className="edu-overview-stat-label">Communities Involved</span>
+					<span className="edu-overview-stat-label">Journals Involved</span>
 				</div>
 				<div className="edu-overview-stat-card">
 					<span className="edu-overview-stat-num">{group.communityAdminCount}</span>
-					<span className="edu-overview-stat-label">Communities Administered</span>
+					<span className="edu-overview-stat-label">Journals Administered</span>
 				</div>
 			</div>
 
@@ -508,7 +508,7 @@ const OverviewTab = ({ group }: { group: EduDomainGroup }) => {
 
 			{biggestCommunities.length > 0 && (
 				<div className="edu-overview-section">
-					<h4>Biggest Communities</h4>
+					<h4>Biggest Journals</h4>
 					<div className="edu-overview-list">
 						{biggestCommunities.map((c, i) => (
 							<div key={c.communityId} className="edu-overview-row">
@@ -609,7 +609,7 @@ const ContentMentionsTab = ({ domain }: { domain: string }) => {
 					<tr>
 						<th>#</th>
 						<th>Term</th>
-						<th>Pubs</th>
+						<th>Articles</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -683,7 +683,7 @@ const CollaboratorsTab = ({ domain }: { domain: string }) => {
 					{plural(collaborators.length, 'partner institution')}
 				</Tag>
 				<Tag minimal intent={Intent.SUCCESS}>
-					{plural(totalSharedPubs, 'co-authored pub')}
+					{plural(totalSharedPubs, 'co-authored article')}
 				</Tag>
 				<Tag minimal>{plural(totalCollaborators, 'external collaborator')}</Tag>
 			</div>
@@ -692,7 +692,7 @@ const CollaboratorsTab = ({ domain }: { domain: string }) => {
 					<tr>
 						<th>#</th>
 						<th>Institution Domain</th>
-						<th>Shared Pubs</th>
+						<th>Shared Articles</th>
 						<th>Collaborators</th>
 					</tr>
 				</thead>
@@ -721,7 +721,7 @@ type ActivityKind = 'release' | 'community' | 'discussion' | 'review';
 
 const EVENT_META: Record<ActivityKind, { color: string; label: string; intent: Intent }> = {
 	release: { color: '#1c6ef3', label: 'Release', intent: Intent.PRIMARY },
-	community: { color: '#7c3aed', label: 'Community', intent: Intent.NONE },
+	community: { color: '#7c3aed', label: 'Journal', intent: Intent.NONE },
 	discussion: { color: '#0d9488', label: 'Discussion', intent: Intent.SUCCESS },
 	review: { color: '#d97706', label: 'Review', intent: Intent.WARNING },
 };
@@ -824,7 +824,7 @@ const ActivityTab = ({ domain }: { domain: string }) => {
 	// Compute counts by kind
 	const counts: Record<ActivityKind, number> = {
 		release: 0,
-		community: 0,
+		journal: 0,
 		discussion: 0,
 		review: 0,
 	};
@@ -960,7 +960,7 @@ const ActivityTab = ({ domain }: { domain: string }) => {
 							<th className="al-col-type">Type</th>
 							<th className="al-col-actor">Who</th>
 							<th className="al-col-desc">What</th>
-							<th className="al-col-comm">Community</th>
+							<th className="al-col-comm">Journal</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -1247,7 +1247,7 @@ const SuggestedOrgs = (props: Props) => {
 												>
 													{group.totalPeopleCount}
 												</Tag>
-												<Tag minimal round title="Pubs authored">
+												<Tag minimal round title="Articles authored">
 													{group.authoredPubCount}
 												</Tag>
 											</span>
@@ -1280,7 +1280,7 @@ const SuggestedOrgs = (props: Props) => {
 											</Tag>
 											<Tag minimal>
 												{plural(
-													activeGroup.communities.length,
+													activeGroup.journals.length,
 													'community',
 													'communities',
 												)}

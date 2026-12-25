@@ -148,9 +148,9 @@ const CustomDomains = (props: Props) => {
 
 			<h4>Add Domain</h4>
 			<div className="add-domain-form">
-				<FormGroup label="Community ID or Subdomain" style={{ flex: 1 }}>
+				<FormGroup label="Journal ID or Subdomain" style={{ flex: 1 }}>
 					<InputGroup
-						placeholder="e.g. abc123-uuid or my-community"
+						placeholder="e.g. abc123-uuid or my-journal"
 						value={communityIdentifier}
 						onChange={(e) => setCommunityIdentifier(e.target.value)}
 						disabled={isLoading}
@@ -178,7 +178,7 @@ const CustomDomains = (props: Props) => {
 				<NonIdealState
 					icon="globe-network"
 					title="No Custom Domains"
-					description="No communities currently have a custom domain configured."
+					description="No journals currently have a custom domain configured."
 				/>
 			) : (
 				<>
@@ -200,7 +200,7 @@ const CustomDomains = (props: Props) => {
 						<thead>
 							<tr>
 								<th>Domain</th>
-								<th>Community</th>
+								<th>Journal</th>
 								<th>Subdomain</th>
 								<th />
 							</tr>

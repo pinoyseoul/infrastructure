@@ -5,6 +5,8 @@ import pickBy from 'lodash.pickby';
 
 import { apiFetch } from 'client/utils/apiFetch';
 import { InputField, MenuButton, MenuItem } from 'components';
+import { doiUrl } from 'utils/canonicalUrls';
+import createDoi from 'utils/crossref/createDoi';
 import {
 	getDepositRecordContentVersion,
 	getDepositRecordReviewRecommendation,
@@ -29,6 +31,7 @@ const noop = () => {};
 
 type OwnProps = {
 	communityData: any;
+	depositTarget?: any;
 	disabled?: boolean;
 	onDeposit?: (...args: any[]) => any;
 	onError?: (...args: any[]) => any;
@@ -205,7 +208,9 @@ const pickNonNullValues = (obj) => pickBy(obj, (value) => value !== null && valu
 type Props = OwnProps & typeof defaultProps;
 
 function AssignDoi(props: Props) {
-	const { communityData, disabled, pubData, onPreview, onDeposit, onError, target } = props;
+	const { communityData, depositTarget, disabled, pubData, onPreview, onDeposit, onError, target } = props;
+	const targetIdentifier = createDoi(communityData, pubData, depositTarget ?? undefined);
+	const isArkMode = targetIdentifier.startsWith('ark:') || depositTarget?.service === 'ark';
 	const [state, dispatch] = useReducer(reducer, {
 		...initialState,
 		crossrefDepositRecord: pubData.crossrefDepositRecord,
@@ -282,20 +287,19 @@ function AssignDoi(props: Props) {
 	const fetchDeposit = async () => {
 		dispatch({ type: AssignDoiActionType.FetchDeposit });
 
-		// ARK-Native Pathway: Mint sovereign Archival Resource Key directly to PostgreSQL
 		try {
-			const arkIdentifier = `ark:14373/j1${pubData.slug}`;
-			await apiFetch('/api/pubs', {
-				method: 'PUT',
-				body: JSON.stringify({ pubId: pubData.id, communityId: communityData.id, doi: arkIdentifier }),
+			const result = await apiFetch('/api/doi', {
+				method: 'POST',
+				body: JSON.stringify(requestBody),
 			});
-			dispatch({ type: AssignDoiActionType.FetchDepositSuccess, payload: { depositJson: {} } });
-			onDeposit(arkIdentifier);
+			const assigned = result?.dois?.pub || result?.dois?.collection || targetIdentifier;
+			dispatch({ type: AssignDoiActionType.FetchDepositSuccess, payload: result });
+			onDeposit(assigned);
 		} catch (err: any) {
 			const errorMessage =
 				err instanceof Error
 					? err.message
-					: ((err as { error?: string })?.error ?? 'There was an error assigning the persistent identifier.');
+					: ((err as { error?: string })?.error ?? 'There was an error assigning the identifier.');
 			dispatch({ type: AssignDoiActionType.Error, payload: errorMessage });
 			onError(err instanceof Error ? err : new Error(errorMessage));
 		}
@@ -338,8 +342,6 @@ function AssignDoi(props: Props) {
 		fetchPreview({ reviewRecommendation: nextReviewRecommendation });
 	};
 
-	const isArkMode = true;
-
 	let handleButtonClick;
 
 	if (status === SubmitDepositStatus.Initial) {
@@ -375,9 +377,9 @@ function AssignDoi(props: Props) {
 		<div className="assign-doi-component">
 			{isArkMode && !pubData.doi && (
 				<Callout intent="primary" className="ark-callout" style={{ marginBottom: '15px' }}>
-					<p style={{ margin: 0 }}>This Article will be assigned a permanent persistent identifier.</p>
-					<p style={{ margin: '6px 0 2px 0' }}><strong>Target Identifier:</strong> <code>{`ark:14373/j1${pubData.slug}`}</code></p>
-					<p style={{ margin: '2px 0 0 0' }}><strong>Global Resolver:</strong> <code>{`https://n2t.net/ark:14373/j1${pubData.slug}`}</code></p>
+					<p style={{ margin: 0 }}>This Article will be assigned a permanent identifier.</p>
+					<p style={{ margin: '6px 0 2px 0' }}><strong>Target Identifier:</strong> <code>{targetIdentifier}</code></p>
+					<p style={{ margin: '2px 0 0 0' }}><strong>Resolver:</strong> <code>{doiUrl(targetIdentifier)}</code></p>
 				</Callout>
 			)}
 			{(status === SubmitDepositStatus.Previewed ||
@@ -385,7 +387,7 @@ function AssignDoi(props: Props) {
 				<>
 					<ReviewDepositCallout
 						depositTypeTitle={getDepositTypeTitle(crossrefDepositRecord)}
-						depositTargetServiceName="Crossref"
+						depositTargetServiceName={depositTarget?.service === 'crossref' ? 'Crossref' : 'ARK'}
 					/>
 					{!isStandaloneComponentDeposit(crossrefDepositRecord) && (
 						<InputField label="Content Version">

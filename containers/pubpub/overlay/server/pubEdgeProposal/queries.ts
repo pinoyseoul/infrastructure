@@ -24,7 +24,7 @@ const ensureFullUrlForExternalPublication = (externalPublication, responseUrl: s
 };
 
 export const createExternalPublicationFromCrossrefDoi = async (doi) => {
-	const response = await fetch(`https://api.crossref.org/works/${doi}?mailto=admin@openscience.ph`);
+	const response = await fetch(`https://api.crossref.org/works/${doi}?mailto=support@openscience.ph`);
 
 	if (!response.ok) {
 		return null;

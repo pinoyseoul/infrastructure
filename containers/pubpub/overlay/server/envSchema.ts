@@ -267,6 +267,10 @@ export const envSchema = z.object({
 		.optional()
 		.describe('Default AI disclosure value for OBRAA metadata records'),
 	OBRAA_TIMEOUT_MS: optionalInt.describe('OBRAA HTTP request timeout in ms (default: 6000)'),
+	ARK_DEFAULT_PREFIX: z
+		.string()
+		.optional()
+		.describe('Default platform ARK NAAN/prefix (e.g. ark:14373) for journals without a custom DepositTarget'),
 
 	// ── Backup / Misc ───────────────────────────────────────────────────
 	BACKUPS_SECRET: z.string().optional().describe('GPG passphrase for encrypting backups'),

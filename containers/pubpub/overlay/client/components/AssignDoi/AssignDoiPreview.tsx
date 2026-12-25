@@ -152,7 +152,7 @@ const renderArticlePreview = (body) => {
 			<dl>
 				<dt>Title</dt>
 				<dd>{journalFullTitle}</dd>
-				<dt>DOI</dt>
+				<dt>{journalDoi?.startsWith('ark:') ? 'ARK' : 'DOI'}</dt>
 				<dd>{journalDoi}</dd>
 			</dl>
 			{journal_issue && renderJournalIssue(journal_issue)}

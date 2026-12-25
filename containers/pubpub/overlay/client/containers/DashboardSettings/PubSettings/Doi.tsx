@@ -124,8 +124,8 @@ class Doi extends Component<Props, State> {
 			helperText = 'There was a problem updating the identifier suffix';
 		} else if (success) {
 			helperText = this.getFullDoi().startsWith('ark:')
-				? 'Identifier suffix updated successfully on PubPub. Resolves globally via N2T.net.'
-				: 'DOI suffix updated succesfully on PubPub. To take effect, the DOI must be submitted to Crossref.';
+				? 'Identifier updated. Resolves globally via N2T.net.'
+				: 'Identifier updated. Refresh the ARK record for changes to take effect.';
 		}
 
 		return helperText;
@@ -474,6 +474,7 @@ class Doi extends Component<Props, State> {
 				{!pubData.doi && (
 					<AssignDoi
 						communityData={this.props.communityData}
+						depositTarget={this.props.depositTarget}
 						// @ts-expect-error ts-migrate(2322) FIXME: Type '(doi: any) => void' is not assignable to typ... Remove this comment to see the full error message
 						onDeposit={this.handleDeposit}
 						pubData={this.props.pubData}

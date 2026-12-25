@@ -22,6 +22,7 @@ import { apiFetch } from 'client/utils/apiFetch';
 import { doiUrl } from 'utils/canonicalUrls';
 import { enumerateMetadataFields, normalizeMetadataToKind } from 'utils/collections/metadata';
 import { getSchemaForKind } from 'utils/collections/schemas';
+import createDoi from 'utils/crossref/createDoi';
 
 import './collectionMetadataEditor.scss';
 
@@ -29,6 +30,7 @@ type Props = {
 	allowUpdateDoi?: boolean;
 	collection: Collection;
 	communityData: any;
+	depositTarget?: any;
 	onUpdateCollection: (update: Partial<Collection>) => unknown;
 	onUpdatePersistedCollection?: (update: Partial<Collection>) => unknown;
 };
@@ -113,13 +115,25 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 	};
 
 	handleAssignArk = async () => {
-		const { collection, communityData } = this.props;
-		const imprint = communityData?.subdomain || communityData?.slug || 'journal';
-		const ark = `ark:14373/c1.${imprint}.${collection.slug}`;
+		const { collection, communityData, depositTarget, onUpdatePersistedCollection, onUpdateCollection } = this.props;
+		const fallbackArk = createDoi(communityData, collection, depositTarget ?? undefined);
 		this.setState({ isGettingDoi: true, deposited: false, saved: false });
 		try {
-			await this.persistCollectionDoi(ark);
-			this.setState({ isGettingDoi: false, saved: true });
+			const result = await apiFetch('/api/doi', {
+				method: 'POST',
+				body: JSON.stringify({
+					target: 'collection',
+					communityId: communityData.id,
+					collectionId: collection.id,
+				}),
+			});
+			const assigned = result?.dois?.collection || fallbackArk;
+			if (onUpdatePersistedCollection) {
+				onUpdatePersistedCollection({ doi: assigned });
+			} else {
+				await onUpdateCollection({ doi: assigned });
+			}
+			this.setState({ isGettingDoi: false, deposited: true, saved: true });
 		} catch (e) {
 			this.setState({ isGettingDoi: false });
 		}

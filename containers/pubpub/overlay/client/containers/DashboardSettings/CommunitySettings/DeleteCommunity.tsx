@@ -85,7 +85,7 @@ const DeleteCommunity = (props: Props) => {
 									<Tag intent="warning" minimal>
 										{audit.pubsWithDoi}
 									</Tag>{' '}
-									article{audit.pubsWithDoi !== 1 ? 's' : ''} with DOIs will be{' '}
+									article{audit.pubsWithDoi !== 1 ? 's' : ''} with identifiers will be{' '}
 									<b>preserved in the OpenScience.ph permanent archive</b> to preserve the scholarly
 									record. Their discussions, releases, drafts, and attributions
 									will be preserved.

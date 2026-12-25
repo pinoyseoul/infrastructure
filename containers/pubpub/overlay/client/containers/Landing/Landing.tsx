@@ -9,7 +9,7 @@ import './landing.scss';
 const features = [
 	{
 		icon: 'badge',
-		title: 'DOI Support',
+		title: 'ARK Support',
 		desc: 'Generate CrossRef DOIs for your documents in one click.',
 	},
 	{

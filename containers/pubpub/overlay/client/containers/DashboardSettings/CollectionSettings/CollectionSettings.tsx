@@ -105,6 +105,7 @@ const CollectionSettings = (props: Props) => {
 					<CollectionMetadataEditor
 						collection={collection}
 						communityData={communityData}
+						depositTarget={depositTarget}
 						onUpdateCollection={updateCollection}
 						onUpdatePersistedCollection={updatePersistedCollection}
 						allowUpdateDoi={

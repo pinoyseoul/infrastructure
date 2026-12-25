@@ -132,7 +132,7 @@ const DepositTargets = (props: Props) => {
 
 	const handleCreate = useCallback(async () => {
 		if (!createSearch.selected || !createDoiPrefix.trim()) {
-			setError('Community and DOI prefix are required.');
+			setError('Journal and Prefix are required.');
 			return;
 		}
 		setIsLoading(true);
@@ -152,7 +152,7 @@ const DepositTargets = (props: Props) => {
 			setTargets((prev) => [result, ...prev]);
 			createSearch.reset();
 			setCreateDoiPrefix('');
-			setCreateService('crossref');
+			setCreateService('ark');
 			setCreateUsername('');
 			setCreatePassword('');
 			setSuccess(
@@ -168,7 +168,7 @@ const DepositTargets = (props: Props) => {
 	const openEdit = useCallback((target: DepositTargetRow) => {
 		setEditTarget(target);
 		setEditDoiPrefix(target.doiPrefix ?? '');
-		setEditService((target.service as DepositServiceType) ?? 'crossref');
+		setEditService((target.service as DepositServiceType) ?? 'ark');
 		setEditUsername(undefined);
 		setEditPassword(undefined);
 	}, []);
@@ -223,7 +223,7 @@ const DepositTargets = (props: Props) => {
 
 	const handleCopy = useCallback(async () => {
 		if (!copySource || !copySearch.selected) {
-			setError('Destination community is required.');
+			setError('Destination journal is required.');
 			return;
 		}
 		setIsLoading(true);

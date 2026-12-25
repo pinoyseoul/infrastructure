@@ -35,7 +35,7 @@ export const superAdminTabs: Record<SuperAdminTabKind, SuperAdminTab> = {
 		component: DepositTargets,
 	},
 	doiRedeposit: {
-		title: 'DOI Redeposit',
+		title: 'ARK Redeposit',
 		component: DoiRedeposit,
 	},
 	ftpTargets: {

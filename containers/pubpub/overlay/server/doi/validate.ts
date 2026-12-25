@@ -85,7 +85,7 @@ const checkEdgeForIssues = async (
 		if (!isValidArkOrExternalIdentifier(pub.doi)) {
 			return {
 				type: 'internal_not_deposited',
-				message: `"${pub.title}" has an invalid persistent identifier format (${pub.doi}). Expected an ARK (ark:14373/...), external DOI (10.xxxx/...), Handle, or permanent URL.`,
+				message: `"${pub.title}" has an invalid identifier format (${pub.doi}). Expected an ARK (ark:<naan>/...), external DOI (10.xxxx/...), Handle, or permanent URL.`,
 				edgeId: edge.id,
 				targetTitle: pub.title,
 				targetDoi: pub.doi,

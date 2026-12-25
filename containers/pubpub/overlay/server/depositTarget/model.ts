@@ -35,7 +35,7 @@ export class DepositTarget extends Model<
 	@Column(DataType.STRING)
 	declare doiPrefix: string | null;
 
-	@Default('crossref')
+	@Default('ark')
 	@Column(DataType.ENUM('crossref', 'datacite', 'ark'))
 	declare service: CreationOptional<'crossref' | 'datacite' | 'ark' | null>;
 

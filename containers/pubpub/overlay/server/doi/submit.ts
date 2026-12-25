@@ -63,7 +63,7 @@ export const postToCrossref = async (opts: {
 	const response = await fetch(submissionUrl, {
 		method: 'POST',
 		body: formData,
-		headers: { 'user-agent': 'OpenScience.ph (mailto:admin@openscience.ph)' },
+		headers: { 'user-agent': 'OpenScience.ph (mailto:support@openscience.ph)' },
 	});
 
 	const body = await response.text();

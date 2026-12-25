@@ -60,7 +60,7 @@ const privileges = {
 		{ title: 'Create new Issues', activeAt: 'manage' },
 		{ title: 'Publish Articles', activeAt: 'admin' },
 		{ title: 'See all Discussions and Reviews', activeAt: 'admin' },
-		{ title: 'Assign DOIs', activeAt: 'admin' },
+		{ title: 'Assign Identifiers', activeAt: 'admin' },
 		{ title: 'Delete Articles', activeAt: 'admin' },
 		{ title: 'Delete Issues', activeAt: 'admin' },
 		{ title: 'Delete Journal', activeAt: 'admin' },

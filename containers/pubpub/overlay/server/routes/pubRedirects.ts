@@ -107,7 +107,7 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 				],
 			},
 			attributes: ['id', 'slug', 'title', 'customPublishedAt', 'createdAt'],
-			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain', 'title'] }],
+			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain', 'title', 'publishAs'] }],
 		})) as DefinitelyHas<Pub, 'community'>;
 
 		const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
@@ -117,17 +117,19 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 				? pubData.community.domain
 				: `${pubData.community.subdomain}.${baseDomain}`;
 			const targetUrl = `https://${targetDomain}/pub/${pubData.slug}`;
+			const resolvedNaan = modernArk.match(/^ark:(\d+)\//i)?.[1] || 'unknown';
+			const steward = pubData.community.publishAs || pubData.community.title || 'OpenScience.ph';
 
 			if (isCommitmentInflection) {
 				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
 				return res.status(200).send(
 					[
 						'erc-support:',
-						'who: OBRA Incorporated (OpenScience.ph) | NAAN 14373',
+						`who: ${steward} | NAAN ${resolvedNaan}`,
 						'what: Permanent scholarly article archival and open resolution commitment',
 						'when: 2026',
 						`where: ${targetUrl}`,
-						'policy: OpenScience.ph commits to long-term persistence and open resolution of works assigned under NAAN 14373.',
+						`policy: ${steward} commits to long-term persistence and open resolution of works assigned under NAAN ${resolvedNaan}.`,
 					].join('\n'),
 				);
 			}
@@ -163,7 +165,7 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 				],
 			},
 			attributes: ['id', 'slug', 'title', 'createdAt'],
-			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain', 'title'] }],
+			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain', 'title', 'publishAs'] }],
 		})) as DefinitelyHas<Collection, 'community'>;
 
 		if (collectionData) {
@@ -171,17 +173,19 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 				? collectionData.community.domain
 				: `${collectionData.community.subdomain}.${baseDomain}`;
 			const targetUrl = `https://${targetDomain}/${collectionData.slug}`;
+			const resolvedNaan = modernArk.match(/^ark:(\d+)\//i)?.[1] || 'unknown';
+			const steward = collectionData.community.publishAs || collectionData.community.title || 'OpenScience.ph';
 
 			if (isCommitmentInflection) {
 				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
 				return res.status(200).send(
 					[
 						'erc-support:',
-						'who: OBRA Incorporated (OpenScience.ph) | NAAN 14373',
+						`who: ${steward} | NAAN ${resolvedNaan}`,
 						'what: Permanent scholarly issue/collection archival and open resolution commitment',
 						'when: 2026',
 						`where: ${targetUrl}`,
-						'policy: OpenScience.ph commits to long-term persistence and open resolution of collections assigned under NAAN 14373.',
+						`policy: ${steward} commits to long-term persistence and open resolution of collections assigned under NAAN ${resolvedNaan}.`,
 					].join('\n'),
 				);
 			}

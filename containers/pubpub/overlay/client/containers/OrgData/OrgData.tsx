@@ -67,7 +67,7 @@ const fmtMonth = (m: string) => {
 };
 
 const communityHref = (subdomain: string, domain: string | null) =>
-	domain ? `https://${domain}` : `https://${subdomain}.pubpub.org`;
+	domain ? `https://${domain}` : `https://${subdomain}.openscience.ph`;
 
 const pubHref = (pubSlug: string, subdomain: string, domain: string | null) =>
 	`${communityHref(subdomain, domain)}/pub/${pubSlug}`;
@@ -1226,7 +1226,7 @@ const CommunityAutocomplete = ({
 							)}
 							<div className="ca-info">
 								<span className="ca-name">{c.title}</span>
-								<span className="ca-subdomain">{c.subdomain}.pubpub.org</span>
+								<span className="ca-subdomain">{c.subdomain}.openscience.ph</span>
 								{c.description && (
 									<span className="ca-desc">
 										{c.description.slice(0, 80)}
@@ -1980,7 +1980,7 @@ const SettingsTab = ({ orgData }: Props) => {
 											href={
 												c.domain
 													? `https://${c.domain}`
-													: `https://${c.subdomain}.pubpub.org`
+													: `https://${c.subdomain}.openscience.ph`
 											}
 											target="_blank"
 											rel="noopener noreferrer"
@@ -1988,7 +1988,7 @@ const SettingsTab = ({ orgData }: Props) => {
 											{c.title}
 										</a>
 										<span className="settings-list-slug">
-											{c.subdomain}.pubpub.org
+											{c.subdomain}.openscience.ph
 										</span>
 									</td>
 									<td className="col-actions">
@@ -2356,7 +2356,7 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 									>
 										{s.title}
 									</a>
-									<span className="sg-subdomain">{s.subdomain}.pubpub.org</span>
+									<span className="sg-subdomain">{s.subdomain}.openscience.ph</span>
 								</td>
 								<td className="num">{s.managerCount || '\u2014'}</td>
 								<td className="num">{s.authorCount || '\u2014'}</td>
@@ -2607,7 +2607,7 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 										href={
 											s.communityDomain
 												? `https://${s.communityDomain}/pub/${s.slug}`
-												: `https://${s.communitySlug}.pubpub.org/pub/${s.slug}`
+												: `https://${s.communitySlug}.openscience.ph/pub/${s.slug}`
 										}
 										target="_blank"
 										rel="noopener noreferrer"
@@ -2650,7 +2650,7 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 										href={
 											s.communityDomain
 												? `https://${s.communityDomain}`
-												: `https://${s.communitySlug}.pubpub.org`
+												: `https://${s.communitySlug}.openscience.ph`
 										}
 										target="_blank"
 										rel="noopener noreferrer"

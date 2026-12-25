@@ -204,7 +204,6 @@ appRouter.use(
 			sameSite: 'lax',
 			secure: env.NODE_ENV === 'production',
 			domain: env.NODE_ENV === 'production' ? `.${process.env.BASE_DOMAIN || 'openscience.ph'}` : undefined,
-			sameSite: 'lax',
 			maxAge:
 				env.NODE_ENV === 'production'
 					? 30 * 24 * 60 * 60 * 1000 // 30d prod + duqduq

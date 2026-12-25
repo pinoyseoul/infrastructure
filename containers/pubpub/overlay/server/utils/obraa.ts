@@ -14,7 +14,7 @@ import {
 	WorkerTask,
 } from 'server/models';
 import { getPrimaryCollection } from 'utils/collections/primary';
-import { renderLicenseForPub } from 'utils/licenses';
+import { licenseDetailsByKind, renderLicenseForPub } from 'utils/licenses';
 import { normalizeOrcid } from 'utils/orcid';
 import { getBestDownloadUrl } from 'utils/pub/downloads';
 import { getPubPublishedDate } from 'utils/pub/pubDates';
@@ -457,15 +457,16 @@ export const syncPubToObraa = async (
 				collectionPubs: pub.collectionPubs || [],
 				license: facets.License.value,
 			});
+			const spdxIdentifier = licenseDetailsByKind[rendered.kind]?.spdxIdentifier;
 			if (rendered.kind === 'copyright') {
 				rightsStatus = 'all_rights_reserved';
 				licenseString = 'All Rights Reserved';
 			} else if (rendered.kind === 'cc-0') {
 				rightsStatus = 'public_domain';
 				licenseString = 'CC0-1.0';
-			} else if (rendered.spdxIdentifier) {
+			} else if (spdxIdentifier) {
 				rightsStatus = 'open_license';
-				licenseString = rendered.spdxIdentifier;
+				licenseString = spdxIdentifier;
 			}
 		} catch (err: any) {
 			console.warn(`[obraa] License facet fallback for ${pid}: ${err?.message || err}`);

@@ -99,7 +99,7 @@ const DepositTargets = (props: Props) => {
 	// Create form
 	const createSearch = useCommunitySearch(true);
 	const [createDoiPrefix, setCreateDoiPrefix] = useState('');
-	const [createService, setCreateService] = useState<DepositServiceType>('crossref');
+	const [createService, setCreateService] = useState<DepositServiceType>('ark');
 	const [createUsername, setCreateUsername] = useState('');
 	const [createPassword, setCreatePassword] = useState('');
 

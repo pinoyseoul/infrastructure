@@ -229,7 +229,7 @@ const ActiveCommunityChart = ({
 
 	return (
 		<div className="chart-card chart-card-wide">
-			<h4>Active Communities (Monthly)</h4>
+			<h4>Active Journals (Monthly)</h4>
 			<ResponsiveContainer width="100%" height={200}>
 				<LineChart data={merged}>
 					<CartesianGrid strokeDasharray="3 3" />
@@ -247,7 +247,7 @@ const ActiveCommunityChart = ({
 					<Line
 						type="monotone"
 						dataKey="byPubCreation"
-						name="By Pub Creation"
+						name="By Article Creation"
 						stroke={COLORS.pubTrend}
 						dot={false}
 					/>
@@ -380,7 +380,7 @@ const PeriodExplorer = ({ showSpam }: { showSpam: boolean }) => {
 				<>
 					<div className="scalar-row">
 						<ScalarCard
-							label="New Communities"
+							label="New Journals"
 							value={fmt(period.counts.communities)}
 							color={COLORS.communities}
 							spamValue={period.spam.communities}
@@ -394,7 +394,7 @@ const PeriodExplorer = ({ showSpam }: { showSpam: boolean }) => {
 							showSpam={showSpam}
 						/>
 						<ScalarCard
-							label="New Pubs"
+							label="New Articles"
 							value={fmt(period.counts.pubs)}
 							color={COLORS.pubs}
 							spamValue={period.spam.pubs}
@@ -546,7 +546,7 @@ const PlatformAnalytics = () => {
 					))}
 				</div>
 
-				<section className="section-label">Active Communities</section>
+				<section className="section-label">Active Journals</section>
 				<div className="chart-row">
 					<div className="chart-card chart-card-wide">
 						<div className="skeleton-line skeleton-heading" />
@@ -594,7 +594,7 @@ const PlatformAnalytics = () => {
 			<section className="section-label">All-Time Totals</section>
 			<div className="scalar-row">
 				<ScalarCard
-					label="Communities"
+					label="Journals"
 					value={fmt(totals.communities)}
 					color={COLORS.communities}
 					spamValue={spam.communities}
@@ -608,7 +608,7 @@ const PlatformAnalytics = () => {
 					showSpam={showSpam}
 				/>
 				<ScalarCard
-					label="Pubs"
+					label="Articles"
 					value={fmt(totals.pubs)}
 					color={COLORS.pubs}
 					spamValue={spam.pubs}
@@ -626,7 +626,7 @@ const PlatformAnalytics = () => {
 			<section className="section-label">Cumulative Growth</section>
 			<div className="chart-row">
 				<GrowthChart
-					title="Communities"
+					title="Journals"
 					data={data.communitiesByMonth}
 					color={COLORS.communities}
 					showSpam={showSpam}
@@ -638,7 +638,7 @@ const PlatformAnalytics = () => {
 					showSpam={showSpam}
 				/>
 				<GrowthChart
-					title="Pubs"
+					title="Articles"
 					data={data.pubsByMonth}
 					color={COLORS.pubs}
 					showSpam={showSpam}
@@ -654,7 +654,7 @@ const PlatformAnalytics = () => {
 			<section className="section-label">Monthly Growth</section>
 			<div className="chart-row">
 				<MonthlyChart
-					title="Community Growth"
+					title="Journal Growth"
 					data={data.communitiesByMonth}
 					color={COLORS.communities}
 					showSpam={showSpam}
@@ -666,7 +666,7 @@ const PlatformAnalytics = () => {
 					showSpam={showSpam}
 				/>
 				<MonthlyChart
-					title="Pub Growth"
+					title="Article Growth"
 					data={data.pubsByMonth}
 					color={COLORS.pubs}
 					showSpam={showSpam}
@@ -679,7 +679,7 @@ const PlatformAnalytics = () => {
 				/>
 			</div>
 
-			<section className="section-label">Active Communities</section>
+			<section className="section-label">Active Journals</section>
 			<div className="chart-row">
 				<ActiveCommunityChart
 					activityData={data.activeCommunityTrendActivity}

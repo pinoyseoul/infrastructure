@@ -44,6 +44,9 @@ export const envSchema = z.object({
 	// }),
 	FORCE_BASE_PUBPUB: booleanish.describe('Force the base PubPub site in development/QubQub mode'),
 	PUBPUB_READ_ONLY: booleanish.describe('Enable read-only mode, disabling all mutations'),
+	IMPORT_EXPORT_PAUSED: booleanish.describe(
+		'Pause document import and export: the UI shows a notice, their routes answer 503, and the worker refuses their tasks',
+	),
 	DISABLE_SSL_REDIRECT: booleanish.describe('Disable automatic HTTP → HTTPS redirect'),
 
 	// ── Database ─────────────────────────────────────────────────────────
@@ -89,15 +92,38 @@ export const envSchema = z.object({
 	S3_BUCKET: z.string().default('journal-assets').describe('S3 bucket name for uploads'),
 	S3_PUBLIC_URL: z.string().url().optional().describe('Public base URL for uploaded assets (e.g. https://storage.openscience.ph/journal-assets)'),
 	S3_FORCE_PATH_STYLE: booleanish.describe('Force path-style S3 URLs (required for MinIO/SeaweedFS)'),
+	PRIVATE_EXPORTS_BUCKET: z
+		.string()
+		.optional()
+		.describe('Private S3 bucket (us-east-1) for account and community exports'),
 
 	// ── Backup ─────────────────────────────────────────────────────────
-	AWS_BACKUP_ACCESS_KEY_ID: z.string().describe('AWS access key for backup operations'),
-	AWS_BACKUP_SECRET_ACCESS_KEY: z.string().describe('AWS secret key for backup operations'),
+	AWS_BACKUP_ACCESS_KEY_ID: z
+		.string()
+		.optional()
+		.describe('AWS access key for backup operations'),
+	AWS_BACKUP_SECRET_ACCESS_KEY: z
+		.string()
+		.optional()
+		.describe('AWS secret key for backup operations'),
+
+	// ── Archive ────────────────────────────────────────────────────────
+	AWS_ARCHIVE_ACCESS_KEY_ID: z.string().optional().describe('AWS access key for archive storage'),
+	AWS_ARCHIVE_SECRET_ACCESS_KEY: z
+		.string()
+		.optional()
+		.describe('AWS secret key for archive storage'),
 
 	// ── S3 Backup, again? ───────────────────────────────────────────────
-	S3_BACKUP_ENDPOINT: z.string().describe('S3-compatible endpoint for backups'),
-	S3_BACKUP_ACCESS_KEY: z.string().describe('S3 backup access key (if different from AWS)'),
-	S3_BACKUP_SECRET_KEY: z.string().describe('S3 backup secret key (if different from AWS)'),
+	S3_BACKUP_ENDPOINT: z.string().optional().describe('S3-compatible endpoint for backups'),
+	S3_BACKUP_ACCESS_KEY: z
+		.string()
+		.optional()
+		.describe('S3 backup access key (if different from AWS)'),
+	S3_BACKUP_SECRET_KEY: z
+		.string()
+		.optional()
+		.describe('S3 backup secret key (if different from AWS)'),
 	S3_BACKUP_BUCKET: z.string().optional().describe('S3 bucket name for backups'),
 	S3_BACKUP_KEY_PREFIX: z
 		.string()
@@ -138,6 +164,20 @@ export const envSchema = z.object({
 	// ── Message Queues ──────────────────────────────────────────────────
 	CLOUDAMQP_URL: z.string().describe('CloudAMQP (RabbitMQ) connection URL'),
 
+	// ── Converter ───────────────────────────────────────────────────────
+	CONVERTER_URL: z
+		.string()
+		.url()
+		.optional()
+		.describe(
+			'Document converter URL. Defaults to http://convgate:8080 in production; unset elsewhere, it runs in-process',
+		),
+	CONVERTER_ACCESS_KEY: z
+		.string()
+		.min(32)
+		.optional()
+		.describe('Key the app and worker send to the converter, which is given only its SHA-256'),
+
 	// ── Zotero ──────────────────────────────────────────────────────────
 	ZOTERO_CLIENT_KEY: z.string().describe('Zotero OAuth1 consumer key'),
 	ZOTERO_CLIENT_SECRET: z.string().describe('Zotero OAuth1 consumer secret'),
@@ -150,8 +190,14 @@ export const envSchema = z.object({
 	SLACK_WEBHOOK_URL: z.string().describe('Slack incoming webhook URL for notifications'),
 
 	// ── Observability ───────────────────────────────────────────────────
-	SENTRY_AUTH_TOKEN: z.string().describe('Sentry auth token (build-time only)'),
+	SENTRY_AUTH_TOKEN: z.string().optional().describe('Sentry auth token (build-time only)'),
 	SENTRY_ORG: z.string().describe('Sentry organization slug'),
+	KF_WHISTLE_URL: z
+		.string()
+		.optional()
+		.describe(
+			'Whistle, from the KF console (kf/whistle@1): server errors go there instead of Sentry',
+		),
 
 	// ── Analytics ───────────────────────────────────────────────────────
 	GA_TRACKING_ID: z.string().optional().describe('Google Analytics 4 Measurement ID'),
@@ -166,6 +212,16 @@ export const envSchema = z.object({
 		.string()
 		.optional()
 		.describe('Cloudflare API token with SSL & Hostnames:Edit permission'),
+
+	// ── Cloudflare Cache Purge ──────────────────────────────────────────
+	CLOUDFLARE_CACHE_PURGE_API_TOKEN: z
+		.string()
+		.optional()
+		.describe('Cloudflare API token with Zone > Cache Purge > Purge on the pubpub.org zone'),
+	CLOUDFRONT_ASSETS_DISTRIBUTION_ID: z
+		.string()
+		.optional()
+		.describe('CloudFront distribution in front of the assets bucket'),
 
 	// ── Spam / Security ─────────────────────────────────────────────────
 	BLOCKLIST_IP_ADDRESSES: z
@@ -247,6 +303,16 @@ export const envSchema = z.object({
 
 	// ── Session ─────────────────────────────────────────────────────────
 	SESSION_SECRET: z.string().min(1).describe('Secret for signing session cookies'),
+	SESSION_ENCRYPTION_KEY: z
+		.string()
+		.refine(
+			(v) => v === '' || Buffer.from(v, 'base64').length === 32,
+			'must be 32 bytes, base64-encoded (openssl rand -base64 32)',
+		)
+		.optional()
+		.describe(
+			'AES-256 key for the encrypted OIDC state, session-set and stored refresh tokens. Generate with `openssl rand -base64 32`. Unset falls back to a key derived from OIDC_CLIENT_SECRET',
+		),
 
 	// ── Testing ──────────────────────────────────────────────────────────
 	INTEGRATION_TESTING: booleanish.describe('Signals that integration tests are running'),

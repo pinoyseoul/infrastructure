@@ -34,7 +34,7 @@ const UtilityButtons = (props: Props) => {
 				<PopoverButton
 					component={() => <FacetEditor facetName="PubHeaderTheme" selfContained />}
 					className="pub-header-popover"
-					aria-label="Pub header theme options"
+					aria-label="Article header theme options"
 				>
 					<SmallHeaderButton label="Edit theme" labelPosition="left" icon="clean" />
 				</PopoverButton>

@@ -15,18 +15,29 @@ import {
 import { getCollectionPubsInCollection } from 'server/utils/collectionQueries';
 import { defer } from 'server/utils/deferred';
 import { syncPubToObraa } from 'server/utils/obraa';
+import { getScope } from 'server/utils/queryHelpers';
+import { stripAccessHashes } from 'server/utils/queryHelpers/stripAccessHashes';
 import { expect } from 'utils/assert';
 import { findRank } from 'utils/rank';
 
 export const getPubsInCollection = async ({
 	collectionId,
-	communityId,
 	userId,
 	limit,
 	offset,
-}: CollectionPubQueryInput & { userId?: string | null }) => {
+}: Omit<CollectionPubQueryInput, 'communityId'> & { userId?: string | null }) => {
+	const collection = collectionId && (await Collection.findByPk(collectionId));
+	if (!collection) {
+		return [];
+	}
+	const {
+		activePermissions: { canView, canViewCommunity },
+	} = await getScope({ collectionId, loginId: userId });
+	if (!canView && !collection.isPublic) {
+		return [];
+	}
 	const collectionPubsQuery = CollectionPub.findAll({
-		where: { collectionId: collectionId ?? null },
+		where: { collectionId },
 		order: [['rank', 'ASC']],
 		include: [
 			{
@@ -65,19 +76,23 @@ export const getPubsInCollection = async ({
 	});
 	const membersQuery = userId ? Member.findAll({ where: { userId } }) : [];
 	const [collectionPubs, members] = await Promise.all([collectionPubsQuery, membersQuery]);
-	const isCommunityMember = members.some((member) => member.communityId === communityId);
-	const isCollectionMember = members.some((member) => member.collectionId === collectionId);
 
 	return collectionPubs
-		.map((cp) => cp.pub?.toJSON())
+		.map((cp) => cp.pub && stripAccessHashes(cp.pub.toJSON()))
 		.filter(
 			(pub): pub is types.Pub =>
 				!!pub &&
-				(isCommunityMember ||
-					isCollectionMember ||
+				(canView ||
 					members.some((m) => m.pubId === pub.id) ||
 					expect(pub.releases).length > 0),
-		);
+		)
+		.map((pub) => ({
+			...pub,
+			collectionPubs: pub.collectionPubs?.filter(
+				(cp) =>
+					canViewCommunity || cp.collectionId === collectionId || cp.collection?.isPublic,
+			),
+		}));
 };
 
 const getRankInPeers = (requestedRank: string | null, ranks: string[], moveToTop = false) => {

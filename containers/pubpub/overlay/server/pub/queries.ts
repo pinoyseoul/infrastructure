@@ -9,7 +9,6 @@ import type { PubUpdateableFields } from './permissions';
 import unescape from 'lodash.unescape';
 import striptags from 'striptags';
 
-import { pingTask } from 'client/utils/pingTask';
 import { createCollectionPub } from 'server/collectionPub/queries';
 import { createDraft } from 'server/draft/queries';
 import { createImport } from 'server/import/queries';
@@ -24,14 +23,15 @@ import {
 	Release,
 } from 'server/models';
 import { defer } from 'server/utils/deferred';
-import { PubPubError } from 'server/utils/errors';
+import { BadRequestError, PubPubError } from 'server/utils/errors';
 import { writeDocumentToPubDraft } from 'server/utils/firebaseTools';
 import { syncPubToObraa, tombstoneInObraa } from 'server/utils/obraa';
 import { buildPubOptions } from 'server/utils/queryHelpers';
+import { waitForWorkerTask } from 'server/workerTask/queries';
 import { expect } from 'utils/assert';
 import { asyncForEach } from 'utils/async';
 import { getReadableDateInYear } from 'utils/dates';
-import { generateHash } from 'utils/hashes';
+import { generateAccessHash, generateHash } from 'utils/hashes';
 import { slugifyString } from 'utils/strings';
 
 export const createPub = async (
@@ -60,10 +60,10 @@ export const createPub = async (
 				title: title ?? `${titleKind} on ${dateString}`,
 				slug: newPubSlug,
 				communityId,
-				viewHash: generateHash(8),
-				editHash: generateHash(8),
-				reviewHash: generateHash(8),
-				commentHash: generateHash(8),
+				viewHash: generateAccessHash(),
+				editHash: generateAccessHash(),
+				reviewHash: generateAccessHash(),
+				commentHash: generateAccessHash(),
 				draftId: draft.id,
 				...restArgs,
 			},
@@ -266,22 +266,23 @@ export const findPub = (pubId: string) =>
 
 export const importToPub = async ({
 	pubId,
-	baseUrl,
+	userId,
 	importBody,
 	method,
 }: {
 	pubId: string;
-	baseUrl: string;
+	userId: string;
 	importBody: ImportBody;
 	method?: 'replace' | 'overwrite' | 'append' | 'prepend';
 }) => {
-	const taskData = await createImport(importBody);
-
-	const task = (await pingTask(taskData.id, 1000, 1000, baseUrl)) as {
-		doc: any;
-		pandocErrorOutput: string;
-	};
-
-	await writeDocumentToPubDraft(pubId, task.doc, { method });
-	return task;
+	const taskData = await createImport(importBody, userId);
+	const output = (await waitForWorkerTask(taskData.id)) as {
+		doc?: any;
+		error?: { message?: string };
+	} | null;
+	if (!output?.doc) {
+		throw new BadRequestError(new Error(output?.error?.message ?? 'The import failed.'));
+	}
+	await writeDocumentToPubDraft(pubId, output.doc, { method });
+	return output;
 };

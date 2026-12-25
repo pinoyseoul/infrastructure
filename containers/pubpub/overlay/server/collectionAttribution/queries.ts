@@ -4,6 +4,7 @@ import type { Permissions } from './permissions';
 
 import { CollectionAttribution, includeUserModel } from 'server/models';
 import { defer } from 'server/utils/deferred';
+import { NotFoundError } from 'server/utils/errors';
 import { syncCollectionToObraa } from 'server/utils/obraa';
 import { expect } from 'utils/assert';
 import ensureUserForAttribution from 'utils/ensureUserForAttribution';
@@ -41,7 +42,10 @@ export const createCollectionAttribution = async (
 };
 
 export const updateCollectionAttribution = async (
-	inputValues: UpdateParams<CollectionAttribution> & { collectionAttributionId: string },
+	inputValues: UpdateParams<CollectionAttribution> & {
+		collectionAttributionId: string;
+		collectionId: string;
+	},
 	updatePermissions: Permissions['update'],
 ) => {
 	// Filter to only allow certain fields to be updated
@@ -52,33 +56,29 @@ export const updateCollectionAttribution = async (
 		}
 	});
 
-	const existing = await CollectionAttribution.findByPk(inputValues.collectionAttributionId, {
-		attributes: ['id', 'collectionId'],
-	});
-	await CollectionAttribution.update(filteredValues, {
-		where: { id: inputValues.collectionAttributionId },
-	});
-	if (existing?.collectionId) {
-		defer(async () => {
-			await syncCollectionToObraa(existing.collectionId);
-		});
+	const where = {
+		id: inputValues.collectionAttributionId,
+		collectionId: inputValues.collectionId,
+	};
+	if (!(await CollectionAttribution.findOne({ where, attributes: ['id'] }))) {
+		throw new NotFoundError();
 	}
+	await CollectionAttribution.update(filteredValues, { where });
+	defer(async () => {
+		await syncCollectionToObraa(inputValues.collectionId);
+	});
 	return filteredValues;
 };
 
 export const destroyCollectionAttribution = async (inputValues: {
 	collectionAttributionId: string;
+	collectionId: string;
 }) => {
-	const existing = await CollectionAttribution.findByPk(inputValues.collectionAttributionId, {
-		attributes: ['id', 'collectionId'],
-	});
 	const result = await CollectionAttribution.destroy({
-		where: { id: inputValues.collectionAttributionId },
+		where: { id: inputValues.collectionAttributionId, collectionId: inputValues.collectionId },
 	});
-	if (existing?.collectionId) {
-		defer(async () => {
-			await syncCollectionToObraa(existing.collectionId);
-		});
-	}
+	defer(async () => {
+		await syncCollectionToObraa(inputValues.collectionId);
+	});
 	return result;
 };

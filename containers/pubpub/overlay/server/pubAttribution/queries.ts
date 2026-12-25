@@ -6,6 +6,7 @@ import assert from 'assert';
 
 import { includeUserModel, PubAttribution } from 'server/models';
 import { defer } from 'server/utils/deferred';
+import { NotFoundError } from 'server/utils/errors';
 import { syncPubToObraa } from 'server/utils/obraa';
 import { expect } from 'utils/assert';
 import ensureUserForAttribution from 'utils/ensureUserForAttribution';
@@ -61,7 +62,7 @@ export const createPubAttribution = async ({
 };
 
 export const updatePubAttribution = async (
-	inputValues: UpdateParams<PubAttribution> & { pubAttributionId: string },
+	inputValues: UpdateParams<PubAttribution> & { pubAttributionId: string; pubId: string },
 	updatePermissions: Permissions['update'],
 ) => {
 	// Filter to only allow certain fields to be updated
@@ -75,31 +76,26 @@ export const updatePubAttribution = async (
 		}
 	});
 
-	const existing = await PubAttribution.findByPk(inputValues.pubAttributionId, {
-		attributes: ['id', 'pubId'],
-	});
-	await PubAttribution.update(filteredValues, {
-		where: { id: inputValues.pubAttributionId },
-	});
-	if (existing?.pubId) {
-		defer(async () => {
-			await syncPubToObraa(existing.pubId);
-		});
+	const where = { id: inputValues.pubAttributionId, pubId: inputValues.pubId };
+	if (!(await PubAttribution.findOne({ where, attributes: ['id'] }))) {
+		throw new NotFoundError();
 	}
+	await PubAttribution.update(filteredValues, { where });
+	defer(async () => {
+		await syncPubToObraa(inputValues.pubId);
+	});
 	return filteredValues;
 };
 
-export const destroyPubAttribution = async (inputValues: { pubAttributionId: string }) => {
-	const existing = await PubAttribution.findByPk(inputValues.pubAttributionId, {
-		attributes: ['id', 'pubId'],
-	});
+export const destroyPubAttribution = async (inputValues: {
+	pubAttributionId: string;
+	pubId: string;
+}) => {
 	const result = await PubAttribution.destroy({
-		where: { id: inputValues.pubAttributionId },
+		where: { id: inputValues.pubAttributionId, pubId: inputValues.pubId },
 	});
-	if (existing?.pubId) {
-		defer(async () => {
-			await syncPubToObraa(existing.pubId);
-		});
-	}
+	defer(async () => {
+		await syncPubToObraa(inputValues.pubId);
+	});
 	return result;
 };

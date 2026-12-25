@@ -26,9 +26,15 @@ const getCollectionLevelData = (collection) => {
 	const { kind, title } = collection;
 	const metadata = collection.metadata || {};
 	const useCollectionTitle = collection.kind !== 'issue';
+	// An issue can belong to a different journal than the community's.
+	const issueJournalTitle: string | undefined =
+		kind === 'issue' && typeof metadata.journalTitle === 'string'
+			? metadata.journalTitle.trim() || undefined
+			: undefined;
 	return {
 		type: collectionKindToCitationJSPart(kind),
 		...(useCollectionTitle && { 'container-title': title }),
+		...(issueJournalTitle ? { 'container-title': issueJournalTitle } : {}),
 		containerDoi: getCollectionDoi(collection),
 		ISBN: metadata.isbn,
 		ISSN: metadata.issn || metadata.printIssn || metadata.electronicIssn,
@@ -135,7 +141,14 @@ export const generateCitationHtml = async (
 	const pubCiteObject = await Cite.async({
 		...commonData,
 		DOI: isDoi ? cleanDoi : (!isArk && isContainerCrossrefDoi ? cleanContainerDoi : null),
-		ISSN: communityData.issn || (commonData as any).ISSN || null,
+		// An issue's own ISSN wins, as in Crossref deposits.
+		ISSN:
+			primaryCollection?.metadata?.electronicIssn ||
+			primaryCollection?.metadata?.printIssn ||
+			communityData.electronicIssn ||
+			communityData.printIssn ||
+			(commonData as any).ISSN ||
+			null,
 		issued: pubIssuedDate && [getDatePartsObject(pubIssuedDate)],
 		note: isArk ? `Archival Identifier: ${cleanArk}` : (isDoi ? `DOI: ${cleanDoi}` : (isHttpUrl ? `Identifier: ${rawIdentifier}` : pubLink)),
 		URL: citationUrl,

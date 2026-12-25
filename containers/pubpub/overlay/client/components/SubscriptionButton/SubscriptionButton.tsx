@@ -22,7 +22,7 @@ const pubItems = [
 
 const threadItems = [
 	{ value: 'active', label: <>Enabled</> },
-	{ value: 'inactive', label: <>Only if subscribed to Pub</> },
+	{ value: 'inactive', label: <>Only if subscribed to Article</> },
 	{ value: 'muted', label: <>Muted</> },
 ] as const;
 

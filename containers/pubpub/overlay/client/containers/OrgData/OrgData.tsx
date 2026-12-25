@@ -22,7 +22,7 @@ import {
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { apiFetch } from 'client/utils/apiFetch';
-import { ColorInput, ImageUpload } from 'components';
+import { ColorInput, ImageUpload, SearchSnippet } from 'components';
 import UserMenu from 'components/GlobalControls/UserMenu';
 import { usePageContext } from 'utils/hooks';
 
@@ -341,12 +341,12 @@ const OverviewTab = ({
 	return (
 		<div className="tab-overview">
 			<div className="stat-grid">
-				<StatCard label="Communities" value={summary.communityCount} accent={accent} />
+				<StatCard label="Journals" value={summary.communityCount} accent={accent} />
 				<StatCard label="Publications" value={summary.pubCount} accent={accent} />
 				<StatCard label="Releases" value={summary.releaseCount} accent={accent} />
-				<StatCard label="Collections" value={summary.collectionCount} accent={accent} />
+				<StatCard label="Issues" value={summary.collectionCount} accent={accent} />
 				<StatCard label="Authors" value={summary.authorCount} accent={accent} />
-				<StatCard label="Pubs This Year" value={summary.pubsThisYear} accent={accent} />
+				<StatCard label="Articles This Year" value={summary.pubsThisYear} accent={accent} />
 				{hasAnalytics && summary.totalPageViews > 0 && (
 					<StatCard
 						label="Page Views"
@@ -475,7 +475,7 @@ const OverviewTab = ({
 			)}
 
 			<div className="section">
-				<h3 className="section-title">Community Breakdown</h3>
+				<h3 className="section-title">Journal Breakdown</h3>
 				<div className="data-table-wrapper">
 					<table className="data-table">
 						<thead>
@@ -602,7 +602,7 @@ const PubsTab = ({ orgData }: Props) => {
 						<tr>
 							<th>Title</th>
 							<th>Authors</th>
-							<th>Community</th>
+							<th>Journal</th>
 							{hasAnySparkline && <th className="sparkline-col">Activity</th>}
 							<th>Created</th>
 							<th>Published</th>
@@ -727,7 +727,7 @@ const AuthorsTab = ({ orgData }: Props) => {
 							<th>#</th>
 							<th>Author</th>
 							<th className="num">Publications</th>
-							<th>Communities</th>
+							<th>Journals</th>
 							<th>ORCID</th>
 						</tr>
 					</thead>
@@ -841,7 +841,7 @@ const CommunityCard = ({
 			<div className="community-detail-stats">
 				<div className="cds">
 					<span className="cds-val">{c.pubCount.toLocaleString()}</span>
-					<span className="cds-label">Pubs</span>
+					<span className="cds-label">Articles</span>
 				</div>
 				<div className="cds">
 					<span className="cds-val">{c.releaseCount.toLocaleString()}</span>
@@ -853,7 +853,7 @@ const CommunityCard = ({
 				</div>
 				<div className="cds">
 					<span className="cds-val">{c.collectionCount.toLocaleString()}</span>
-					<span className="cds-label">Collections</span>
+					<span className="cds-label">Issues</span>
 				</div>
 				{c.pageViews > 0 && (
 					<div className="cds">
@@ -949,10 +949,10 @@ const CollectionsTab = ({ orgData }: Props) => {
 					<thead>
 						<tr>
 							<th>#</th>
-							<th>Collection</th>
+							<th>Issue</th>
 							<th>Type</th>
-							<th>Community</th>
-							<th className="num">Pubs</th>
+							<th>Journal</th>
+							<th className="num">Articles</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -989,6 +989,19 @@ type SettingsMember = {
 		email: string;
 	} | null;
 };
+
+type KfAccounts = {
+	current: string;
+	accounts: { id: string; name: string; slug: string }[];
+};
+
+type PendingInvite = {
+	id: string;
+	community?: { id: string; title: string; subdomain: string };
+	requestedBy?: { fullName: string };
+};
+
+type PendingInvites = { invites: PendingInvite[]; requests: PendingInvite[] };
 
 const memberPermissionOptions = [
 	{ value: 'view', label: 'View' },
@@ -1353,7 +1366,7 @@ const PubAutocomplete = ({
 const SettingsTab = ({ orgData }: Props) => {
 	const org = orgData.org;
 	const { loginData } = usePageContext();
-	const isSuperAdmin = loginData.isSuperAdmin;
+	const _isSuperAdmin = loginData.isSuperAdmin;
 
 	// Org info form
 	const [title, setTitle] = useState(org.title || '');
@@ -1384,10 +1397,20 @@ const SettingsTab = ({ orgData }: Props) => {
 	const [memberError, setMemberError] = useState('');
 	const [memberSaved, setMemberSaved] = useState(false);
 
+	// KF Account
+	const [kfAccounts, setKfAccounts] = useState<KfAccounts | null>(null);
+	const [nextKfOrgId, setNextKfOrgId] = useState('');
+	const [kfError, setKfError] = useState('');
+	const [kfSaved, setKfSaved] = useState(false);
+
 	// Communities
 	const [communities, setCommunities] = useState<any[]>([]);
 	const [communityLoading, setCommunityLoading] = useState(false);
 	const [communityError, setCommunityError] = useState('');
+	const [pendingInvites, setPendingInvites] = useState<PendingInvites>({
+		invites: [],
+		requests: [],
+	});
 	const [communitySaved, setCommunitySaved] = useState(false);
 
 	// Curated Pubs
@@ -1406,10 +1429,12 @@ const SettingsTab = ({ orgData }: Props) => {
 			apiFetch.get(`/api/orgs/${org.id}/members`),
 			apiFetch.get(`/api/orgs/${org.id}/communities`),
 			apiFetch.get(`/api/orgs/${org.id}/pubs`),
-		]).then(([mems, comms, pubs]) => {
+			apiFetch.get(`/api/orgs/${org.id}/invites`),
+		]).then(([mems, comms, pubs, pending]) => {
 			setMembers(mems as any);
 			setCommunities(comms as any);
 			setCuratedPubs(pubs as any);
+			setPendingInvites(pending as any);
 		});
 	}, [org.id]);
 
@@ -1441,6 +1466,28 @@ const SettingsTab = ({ orgData }: Props) => {
 	const flashMemberSaved = () => {
 		setMemberSaved(true);
 		setTimeout(() => setMemberSaved(false), 2000);
+	};
+
+	const loadKfAccounts = useCallback(async () => {
+		const result = (await apiFetch.get(`/api/orgs/${org.id}/kf-accounts`)) as KfAccounts;
+		setKfAccounts(result);
+		setNextKfOrgId(result.current);
+	}, [org.id]);
+
+	useEffect(() => {
+		loadKfAccounts().catch(() => setKfError('Could not load your KF Accounts'));
+	}, [loadKfAccounts]);
+
+	const handleSaveKfAccount = async () => {
+		setKfError('');
+		try {
+			await apiFetch.put(`/api/orgs/${org.id}`, { kfOrgId: nextKfOrgId });
+			await loadKfAccounts();
+			setKfSaved(true);
+			setTimeout(() => setKfSaved(false), 2000);
+		} catch (e: any) {
+			setKfError(e?.message || 'Failed to change the KF Account');
+		}
 	};
 
 	const reloadMembers = async () => {
@@ -1494,20 +1541,43 @@ const SettingsTab = ({ orgData }: Props) => {
 		setTimeout(() => setCommunitySaved(false), 2000);
 	};
 
-	const handleAddCommunity = async (community: CommunitySearchResult) => {
+	const reloadCommunities = async () => {
+		const [comms, pending] = await Promise.all([
+			apiFetch.get(`/api/orgs/${org.id}/communities`),
+			apiFetch.get(`/api/orgs/${org.id}/invites`),
+		]);
+		setCommunities(comms as any);
+		setPendingInvites(pending as any);
+	};
+
+	/** Invites the community, or moves it in directly if the user also admins it */
+	const handleInviteCommunity = async (community: CommunitySearchResult) => {
 		setCommunityLoading(true);
 		setCommunityError('');
 		try {
-			await apiFetch.post(`/api/orgs/${org.id}/communities`, {
+			await apiFetch.post(`/api/orgs/${org.id}/invites`, {
 				subdomain: community.subdomain,
 			});
-			const comms = await apiFetch.get(`/api/orgs/${org.id}/communities`);
-			setCommunities(comms as any);
+			await reloadCommunities();
 			flashCommunitySaved();
 		} catch (e: any) {
-			setCommunityError(e?.message || 'Failed to add community');
+			setCommunityError(e?.message || 'Failed to invite community');
 		} finally {
 			setCommunityLoading(false);
+		}
+	};
+
+	const handleInviteAction = async (
+		inviteId: string,
+		action: 'accept' | 'decline' | 'cancel',
+	) => {
+		setCommunityError('');
+		try {
+			await apiFetch.post(`/api/orgInvites/${inviteId}/${action}`, {});
+			await reloadCommunities();
+			flashCommunitySaved();
+		} catch (e: any) {
+			setCommunityError(e?.message || `Failed to ${action}`);
 		}
 	};
 
@@ -1674,11 +1744,11 @@ const SettingsTab = ({ orgData }: Props) => {
 					<div className="settings-row" style={{ marginBottom: 12 }}>
 						<Switch
 							checked={communityCreationEnabled}
-							label='Show "Create Community" button on Org landing page'
+							label='Show "Create Journal" button on Org landing page'
 							onChange={() => setCommunityCreationEnabled(!communityCreationEnabled)}
 						/>
 						<FormGroup
-							label='"Clone from Community" option'
+							label='"Clone from Journal" option'
 							style={{ marginBottom: 0, marginTop: 8 }}
 							disabled={!communityCreationEnabled}
 						>
@@ -1709,14 +1779,53 @@ const SettingsTab = ({ orgData }: Props) => {
 				</div>
 			</div>
 
+			{/* ─── KF Account ─── */}
+			<div className="settings-section">
+				<h3 className="settings-section-title">
+					KF Account{kfSaved && <span className="settings-saved-msg">Saved!</span>}
+				</h3>
+				<p className="settings-help">
+					The Knowledge Futures account this org bills to. You can move it to another KF
+					Account you belong to.
+				</p>
+				{kfError && (
+					<Callout intent="danger" className="settings-error">
+						{kfError}
+					</Callout>
+				)}
+				{kfAccounts && (
+					<div className="settings-row">
+						<HTMLSelect
+							value={nextKfOrgId}
+							onChange={(e) => setNextKfOrgId(e.target.value)}
+							options={[
+								...(kfAccounts.accounts.some((a) => a.id === kfAccounts.current)
+									? []
+									: [{ value: kfAccounts.current, label: kfAccounts.current }]),
+								...kfAccounts.accounts.map((a) => ({
+									value: a.id,
+									label: a.name,
+								})),
+							]}
+						/>
+						<Button
+							text="Save"
+							disabled={nextKfOrgId === kfAccounts.current}
+							onClick={handleSaveKfAccount}
+						/>
+					</div>
+				)}
+			</div>
+
 			{/* ─── Members ─── */}
 			<div className="settings-section">
 				<h3 className="settings-section-title">
 					Members{memberSaved && <span className="settings-saved-msg">Saved!</span>}
 				</h3>
 				<p className="settings-help">
-					Admins manage this org: its members, communities, featured pubs, templates and
-					settings. Every member can see the dashboard.
+					Each member gets their level in every community this org owns. Admins also
+					manage the org itself: its members, communities, featured pubs, templates and
+					settings.
 				</p>
 				<div className="settings-row">
 					<UserAutocomplete onSelect={handleAddMember} disabled={memberLoading} />
@@ -1788,16 +1897,67 @@ const SettingsTab = ({ orgData }: Props) => {
 					{communitySaved && <span className="settings-saved-msg">Saved!</span>}
 				</h3>
 				<p className="settings-help">
-					Communities this org owns. Its dashboard and analytics cover them.
-					{isSuperAdmin
-						? ' As an OpenScience.ph admin, you can add any community.'
-						: ' To add a community, ask OpenScience.ph support.'}
+					Journals this org owns. Org members get their level in each of them, and the
+					dashboard and analytics cover them. Inviting a journal asks its admins to
+					join; if you admin it too, it moves in right away.
 				</p>
-				{isSuperAdmin && (
-					<CommunityAutocomplete
-						onSelect={handleAddCommunity}
-						disabled={communityLoading}
-					/>
+				<CommunityAutocomplete
+					onSelect={handleInviteCommunity}
+					disabled={communityLoading}
+				/>
+				{pendingInvites.requests.length > 0 && (
+					<div className="settings-list">
+						<div className="settings-list-heading">Asking to join</div>
+						{pendingInvites.requests.map((r) => (
+							<div className="settings-list-item" key={r.id}>
+								<span className="settings-list-name">
+									{r.community?.title}
+									<span className="settings-list-slug">
+										asked by {r.requestedBy?.fullName ?? 'a community admin'}
+									</span>
+								</span>
+								<span>
+									<Button
+										small
+										minimal
+										intent="success"
+										icon="tick"
+										text="Accept"
+										onClick={() => handleInviteAction(r.id, 'accept')}
+									/>
+									<Button
+										small
+										minimal
+										icon="cross"
+										text="Decline"
+										onClick={() => handleInviteAction(r.id, 'decline')}
+									/>
+								</span>
+							</div>
+						))}
+					</div>
+				)}
+				{pendingInvites.invites.length > 0 && (
+					<div className="settings-list">
+						<div className="settings-list-heading">Invited</div>
+						{pendingInvites.invites.map((i) => (
+							<div className="settings-list-item" key={i.id}>
+								<span className="settings-list-name">
+									{i.community?.title}
+									<span className="settings-list-slug">
+										waiting for a community admin
+									</span>
+								</span>
+								<Button
+									small
+									minimal
+									icon="cross"
+									text="Cancel"
+									onClick={() => handleInviteAction(i.id, 'cancel')}
+								/>
+							</div>
+						))}
+					</div>
 				)}
 				{communityError && (
 					<Callout intent="danger" className="settings-error">
@@ -1808,7 +1968,7 @@ const SettingsTab = ({ orgData }: Props) => {
 					<table>
 						<thead>
 							<tr>
-								<th>Community</th>
+								<th>Journal</th>
 								<th className="col-actions" />
 							</tr>
 						</thead>
@@ -1855,12 +2015,12 @@ const SettingsTab = ({ orgData }: Props) => {
 			{/* ─── Featured Pubs ─── */}
 			<div className="settings-section">
 				<h3 className="settings-section-title">
-					Featured Pubs
+					Featured Articles
 					{pubSaved && <span className="settings-saved-msg">Saved!</span>}
 				</h3>
 				<p className="settings-help">
-					Pubs from this org&rsquo;s communities to feature on its landing page. Use the
-					Suggested Pubs tab to find them.
+					Articles from this org&rsquo;s journals to feature on its landing page. Use the
+					Suggested Articles tab to find them.
 				</p>
 				<PubAutocomplete onSelect={handleAddPub} />
 				{pubError && (
@@ -1872,8 +2032,8 @@ const SettingsTab = ({ orgData }: Props) => {
 					<table>
 						<thead>
 							<tr>
-								<th>Pub</th>
-								<th>Community</th>
+								<th>Article</th>
+								<th>Journal</th>
 								<th className="col-toggle">Landing Page</th>
 								<th className="col-actions" />
 							</tr>
@@ -1947,7 +2107,7 @@ const SettingsTab = ({ orgData }: Props) => {
 					</table>
 					{curatedPubs.length === 0 && (
 						<div className="settings-empty">
-							No featured pubs yet. Use the Suggested Pubs tab to find pubs from this
+							No featured articles yet. Use the Suggested Articles tab to find articles from this
 							org&rsquo;s communities.
 						</div>
 					)}
@@ -1975,9 +2135,9 @@ const SettingsTab = ({ orgData }: Props) => {
 
 			{/* ─── Pub Search Terms (read-only) ─── */}
 			<div className="settings-section">
-				<h3 className="settings-section-title">Pub Search Terms</h3>
+				<h3 className="settings-section-title">Article Search Terms</h3>
 				<p className="settings-help">
-					Pub search terms are managed by OpenScience.ph administrators and are used to discover
+					Article search terms are managed by OpenScience.ph administrators and are used to discover
 					suggested pubs via full-text search.
 				</p>
 				<div className="settings-tag-list">
@@ -2018,6 +2178,7 @@ type SuggestedCommunity = {
 	managerCount: number;
 	authorCount: number;
 	alreadyAdded: boolean;
+	pendingDirection: 'invite' | 'request' | null;
 };
 
 type SuggestedSortKey = 'title' | 'managers' | 'authors' | 'pubs' | 'created' | 'status';
@@ -2052,9 +2213,9 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 			.finally(() => setLoading(false));
 	}, [orgId]);
 
-	const handleAdd = useCallback(
+	const handleInvite = useCallback(
 		async (communityId: string) => {
-			await apiFetch.post(`/api/orgs/${orgId}/communities`, { communityId });
+			await apiFetch.post(`/api/orgs/${orgId}/invites`, { communityId });
 			const data = await apiFetch.get(`/api/orgs/${orgId}/suggested-communities`);
 			setSuggestions(data as any);
 		},
@@ -2151,9 +2312,9 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 			</div>
 			<div className="sg-help">
 				Based on your org&rsquo;s email domains. Counts reflect only managers, authors, and
-				pubs associated with users whose email matches your configured domains. Communities
-				another org owns aren&rsquo;t listed, and only OpenScience.ph admins can add a community for
-				now.
+				articles associated with users whose email matches your configured domains. Journals
+				another org owns aren&rsquo;t listed. Inviting a journal asks its admins to join;
+				answer requests to join in Settings.
 			</div>
 			<div className="data-table-wrapper">
 				<table className="data-table sg-table">
@@ -2207,9 +2368,19 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 											Owned
 										</Tag>
 									)}
+									{!s.alreadyAdded && s.pendingDirection === 'invite' && (
+										<Tag minimal intent="primary">
+											Invited
+										</Tag>
+									)}
+									{!s.alreadyAdded && s.pendingDirection === 'request' && (
+										<Tag minimal intent="warning">
+											Asked to join
+										</Tag>
+									)}
 								</td>
 								<td className="sg-td-action">
-									{s.alreadyAdded ? (
+									{s.alreadyAdded && (
 										<Button
 											small
 											minimal
@@ -2218,17 +2389,16 @@ const SuggestedCommunitiesTab = ({ orgId }: { orgId: string }) => {
 											text="Remove"
 											onClick={() => handleRemove(s.communityId)}
 										/>
-									) : (
-										loginData.isSuperAdmin && (
-											<Button
-												small
-												minimal
-												intent="primary"
-												icon="plus"
-												text="Add"
-												onClick={() => handleAdd(s.communityId)}
-											/>
-										)
+									)}
+									{!s.alreadyAdded && !s.pendingDirection && (
+										<Button
+											small
+											minimal
+											intent="primary"
+											icon="plus"
+											text={loginData.isSuperAdmin ? 'Add' : 'Invite'}
+											onClick={() => handleInvite(s.communityId)}
+										/>
 									)}
 								</td>
 							</tr>
@@ -2470,9 +2640,9 @@ const SuggestedPubsTab = ({ orgId }: { orgId: string }) => {
 													});
 												}
 											}}
-											// biome-ignore lint/security: snippet HTML is server-generated by ts_headline with safe <mark> tags only
-											dangerouslySetInnerHTML={{ __html: s.snippet }}
-										/>
+										>
+											<SearchSnippet snippet={s.snippet} matchTag="mark" />
+										</span>
 									)}
 								</td>
 								<td>
@@ -2718,7 +2888,7 @@ const OrgData = (props: Props) => {
 						/>
 						<Tab
 							id="communities"
-							title="Communities"
+							title="Journals"
 							panel={<CommunitiesTab orgData={orgData} />}
 						/>
 						<Tab id="pubs" title="Publications" panel={<PubsTab orgData={orgData} />} />
@@ -2729,21 +2899,21 @@ const OrgData = (props: Props) => {
 						/>
 						<Tab
 							id="collections"
-							title="Collections"
+							title="Issues"
 							panel={<CollectionsTab orgData={orgData} />}
 						/>
 						<Tab id="graph" title="Graphs" panel={<OrgGraphTab orgData={orgData} />} />
 						{isOrgAdmin && (
 							<Tab
 								id="suggested"
-								title="Suggested Communities"
+								title="Suggested Journals"
 								panel={<SuggestedCommunitiesTab orgId={org.id} />}
 							/>
 						)}
 						{isOrgAdmin && (
 							<Tab
 								id="suggested-pubs"
-								title="Suggested Pubs"
+								title="Suggested Articles"
 								panel={<SuggestedPubsTab orgId={org.id} />}
 							/>
 						)}

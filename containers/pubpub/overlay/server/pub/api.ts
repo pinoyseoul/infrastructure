@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 import type * as types from 'types';
 
@@ -9,8 +9,11 @@ import { z } from 'zod';
 import { prepareResource, submitResource } from 'deposit/datacite/deposit';
 import { transformPubToResource } from 'deposit/transform/pub';
 import { assertValidResource } from 'deposit/validate';
+import { canViewCollection } from 'server/collection/permissions';
 import { assertCommunityApprovedForDoi } from 'server/doi/permissions';
 import { generateDoi } from 'server/doi/queries';
+import { assertOwnUploads } from 'server/import/queries';
+import { canViewPubEdge } from 'server/pubEdge/permissions';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
 import { BadRequestError, ForbiddenError, NotFoundError } from 'server/utils/errors';
 import { getPubDraftDoc } from 'server/utils/firebaseAdmin';
@@ -21,7 +24,6 @@ import { contract } from 'utils/api/contract';
 import { indexByProperty } from 'utils/arrays';
 import { assert, expect } from 'utils/assert';
 import { ensureUserIsCommunityAdmin } from 'utils/ensureUserIsCommunityAdmin';
-import { isDuqDuq, isProd } from 'utils/environment';
 import { createGetRequestIds } from 'utils/getRequestIds';
 import { omitKeys } from 'utils/objects';
 import { queryMany } from 'utils/query/queryMany';
@@ -29,11 +31,60 @@ import { queryOne } from 'utils/query/queryOne';
 
 import { convertFiles, createUploadMiddleware, handleImport } from './import';
 import { Pub } from './model';
-import { canCreatePub, canDestroyPub, getUpdatablePubFields } from './permissions';
+import { canCreatePub, canDestroyPub, canViewPub, getUpdatablePubFields } from './permissions';
 import { createPub, destroyPub, findPub, importToPub, updatePub } from './queries';
-import { getPubsById, queryPubIds } from './queryMany';
+import { canViewAllMembers, canViewAllPubs, getPubsById, queryPubIds } from './queryMany';
 
 extendZodWithOpenApi(z);
+
+/** The community admin the request is for, provided the pub belongs to that community */
+const ensureUserIsAdminOfPubCommunity = async (
+	req: Parameters<typeof ensureUserIsCommunityAdmin>[0],
+	pubId: string,
+) => {
+	const community = await ensureUserIsCommunityAdmin(req);
+	const pub = await Pub.findOne({
+		where: { id: pubId, communityId: community.id },
+		attributes: ['id'],
+	});
+	if (!pub) {
+		throw new NotFoundError();
+	}
+	return community;
+};
+
+const filterAsync = async <T>(items: T[] = [], predicate: (item: T) => Promise<boolean>) => {
+	const results = await Promise.all(items.map(predicate));
+	return items.filter((_, index) => results[index]);
+};
+
+/** Leaves out connected pubs and collections the user can't see */
+const withVisibleRelations = async <T extends types.Pub>(
+	pub: T,
+	userId?: string | null,
+): Promise<T> => {
+	const [outboundEdges, inboundEdges, collectionPubs] = await Promise.all([
+		filterAsync(pub.outboundEdges, (edge) => canViewPubEdge({ edge, userId })),
+		filterAsync(pub.inboundEdges, (edge) => canViewPubEdge({ edge, userId })),
+		filterAsync(
+			pub.collectionPubs,
+			async ({ collection }) => !!collection && canViewCollection({ userId, collection }),
+		),
+	]);
+	return { ...pub, outboundEdges, inboundEdges, collectionPubs };
+};
+
+/** Upload middleware that only accepts files after `authorize` passes */
+const uploadFilesFor =
+	(authorize: (req: Request) => Promise<unknown>) =>
+	async (req: Request, res: Response, next: NextFunction) => {
+		try {
+			await authorize(req);
+		} catch (err) {
+			return next(err);
+		}
+		return (await createUploadMiddleware())(req, res, next);
+	};
 
 type ManyRequestParams = {
 	query: Omit<types.PubsQuery, 'communityId'>;
@@ -182,6 +233,12 @@ export const pubServer = s.router(contract.pub, {
 		const pubIds = await queryPubIds({
 			...queryPartial,
 			communityId: initialData.communityData.id,
+			...(!canViewAllPubs(initialData, queryPartial.scopedCollectionId) && {
+				visibleToUserId: initialData.loginData.id,
+			}),
+			...(!canViewAllMembers(initialData, queryPartial.scopedCollectionId) && {
+				relatedMemberUserId: initialData.loginData.id,
+			}),
 		});
 		const loadedAllPubs = limit && limit > pubIds.length;
 		const idsToFetch = pubIds.filter((id) => !alreadyFetchedPubIds.includes(id));
@@ -265,24 +322,26 @@ export const pubServer = s.router(contract.pub, {
 			}
 		},
 	},
-	getResource: async ({ params }) => {
+	getResource: async ({ req, params }) => {
 		const { pubId } = params;
 		const pub = await findPub(pubId);
-		if (!pub) {
+		if (!pub || !(await canViewPub({ userId: req.user?.id, pubId }))) {
 			throw new NotFoundError();
 		}
-		const jsonedPub = pub.toJSON();
+		const jsonedPub = await withVisibleRelations(pub.toJSON(), req.user?.id);
 		const resource = await transformPubToResource(jsonedPub, expect(jsonedPub.community));
 		return { status: 200, body: resource };
 	},
 	text: {
-		get: async ({ params }) => {
+		get: async ({ req, params }) => {
+			await ensureUserIsAdminOfPubCommunity(req, params.pubId);
+
 			const doc = await getPubDraftDoc(params.pubId);
 
 			return { status: 200, body: doc.doc };
 		},
 		update: async ({ req, params, body }) => {
-			await ensureUserIsCommunityAdmin(req);
+			await ensureUserIsAdminOfPubCommunity(req, params.pubId);
 
 			await writeDocumentToPubDraft(params.pubId, body.doc, { method: body.method });
 
@@ -292,12 +351,9 @@ export const pubServer = s.router(contract.pub, {
 		},
 		importOld: async ({ req, body }) => {
 			const community = await ensureUserIsCommunityAdmin(req);
+			assertOwnUploads(body.sourceFiles, req.user.id);
 
 			const { collectionId, ...createPubArgs } = body.pub ?? {};
-
-			const baseUrl = `${req.protocol}://${req.get(
-				isProd() || isDuqDuq() ? 'host' : 'localhost',
-			)}`;
 
 			const pub = await createPub({
 				communityId: community.id,
@@ -307,7 +363,7 @@ export const pubServer = s.router(contract.pub, {
 
 			const task = await importToPub({
 				pubId: pub.id,
-				baseUrl,
+				userId: req.user.id,
 				importBody: {
 					sourceFiles: body.sourceFiles,
 				},
@@ -316,11 +372,7 @@ export const pubServer = s.router(contract.pub, {
 			return { status: 201, body: { doc: task.doc, pub: pub.toJSON() } };
 		},
 		import: {
-			middleware: [
-				async (req, res, next) => {
-					return (await createUploadMiddleware())(req, res, next);
-				},
-			],
+			middleware: [uploadFilesFor((req) => ensureUserIsCommunityAdmin(req))],
 			handler: async ({ req, body, files }) => {
 				const community = await ensureUserIsCommunityAdmin(req);
 
@@ -347,12 +399,10 @@ export const pubServer = s.router(contract.pub, {
 		},
 		importToPub: {
 			middleware: [
-				async (req, res, next) => {
-					return (await createUploadMiddleware())(req, res, next);
-				},
+				uploadFilesFor((req) => ensureUserIsAdminOfPubCommunity(req, req.params.pubId)),
 			],
 			handler: async ({ req, body, files, params }) => {
-				await ensureUserIsCommunityAdmin(req);
+				await ensureUserIsAdminOfPubCommunity(req, params.pubId);
 
 				return handleImport({
 					// @ts-expect-error shh
@@ -369,11 +419,7 @@ export const pubServer = s.router(contract.pub, {
 			},
 		},
 		convert: {
-			middleware: [
-				async (req, res, next) => {
-					return (await createUploadMiddleware())(req, res, next);
-				},
-			],
+			middleware: [uploadFilesFor((req) => ensureUserIsCommunityAdmin(req))],
 			handler: async ({ req, files }) => {
 				const result = await convertFiles({
 					// @ts-expect-error shh

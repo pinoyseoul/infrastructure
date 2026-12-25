@@ -2,6 +2,7 @@ import type { SpamStatus } from 'types';
 
 import { env } from 'server/env';
 import { isDangerousSpamScore } from 'server/spamTag/communityScore';
+import { mrkdwn } from 'server/utils/mrkdwn';
 import { isProd } from 'utils/environment';
 import { getSuperAdminTabUrl } from 'utils/superAdmin';
 
@@ -69,7 +70,7 @@ type NewCommunitySlackOptions = {
 	accentColorDark?: string | null;
 };
 
-const buildNewCommunityBlocks = (
+export const buildNewCommunityBlocks = (
 	opts: NewCommunitySlackOptions & { url: string; spamDashUrl: string },
 ) => {
 	const { title, url, adminName, adminEmail, spamScore, description, heroLogo, spamDashUrl } =
@@ -82,7 +83,7 @@ const buildNewCommunityBlocks = (
 		type: 'section',
 		text: {
 			type: 'mrkdwn',
-			text: `*<${url}|${title}>*\n${url}`,
+			text: mrkdwn`*<${url}|${title}>*\n${url}`,
 		},
 	};
 	if (heroLogo) {
@@ -99,7 +100,7 @@ const buildNewCommunityBlocks = (
 			type: 'section',
 			text: {
 				type: 'mrkdwn',
-				text: `> ${description}`,
+				text: mrkdwn`> ${description}`,
 			},
 		});
 	}
@@ -111,7 +112,7 @@ const buildNewCommunityBlocks = (
 		elements: [
 			{
 				type: 'mrkdwn',
-				text: `Created by *${adminName}* (${adminEmail})${spamScorePart}`,
+				text: mrkdwn`Created by *${adminName}* (${adminEmail})${spamScorePart}`,
 			},
 		],
 	});
@@ -158,7 +159,7 @@ export const postToSlackAboutCommunityStatusChange = async (opts: CommunityStatu
 	const emoji = status === 'confirmed-not-spam' ? ':white_check_mark:' : ':no_entry:';
 	const verb = status === 'confirmed-not-spam' ? 'approved' : 'rejected';
 	const color = status === 'confirmed-not-spam' ? '#5cb85c' : '#d9534f';
-	const notificationText = `Community ${verb}: ${title}`;
+	const notificationText = mrkdwn`Community ${verb}: ${title}`;
 
 	await postToSlack({
 		icon_emoji: emoji,
@@ -172,7 +173,7 @@ export const postToSlackAboutCommunityStatusChange = async (opts: CommunityStatu
 						type: 'section',
 						text: {
 							type: 'mrkdwn',
-							text: `*<${url}|${title}>* has been *${verb}*`,
+							text: mrkdwn`*<${url}|${title}>* has been *${verb}*`,
 						},
 					},
 					{
@@ -208,7 +209,7 @@ export const postToSlackAboutNewCommunity = async (opts: NewCommunitySlackOption
 	const isDangerous = typeof spamScore === 'number' && isDangerousSpamScore(spamScore);
 
 	const envSuffix = isProd() ? '' : ' _(dev, ignore)_';
-	const notificationText = `New Community: ${title} by ${adminName} (${adminEmail})${envSuffix}`;
+	const notificationText = mrkdwn`New Community: ${title} by ${adminName} (${adminEmail})${envSuffix}`;
 
 	const sidebarColor = isDangerous ? '#d9534f' : accentColorDark || '#2D2E2F';
 

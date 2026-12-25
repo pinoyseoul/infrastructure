@@ -15,6 +15,7 @@ import {
 	MobileAware,
 	type MobileAwareRenderProps,
 } from 'components';
+import { accountPageUrl } from 'utils/canonicalUrls';
 import { usePageContext } from 'utils/hooks';
 
 type Props = {
@@ -174,7 +175,7 @@ const YourCommunitiesSection = ({ communities }: { communities: UserCommunity[] 
 					communities.map((community) => (
 						<MenuItem
 							key={community.id}
-							href={getCommunityUrl(community, locationData)}
+							href={`${getCommunityUrl(community, locationData)}/login?redirect=/`}
 							icon={<CommunityAvatar community={community} />}
 							className="community-menu-item"
 							menuStyle={{
@@ -252,7 +253,10 @@ const UserMenu = (props: Props) => {
 					</React.Fragment>
 				}
 			/>
-			<MenuItem href="/legal/settings" text="Privacy &amp; Account Settings" />
+			<MenuItem
+				href={accountPageUrl('/legal/settings')}
+				text="Privacy &amp; Account Settings"
+			/>
 			<MenuItem onClick={handleLogout} text="Logout" />
 			<YourCommunitiesSection communities={communities} />
 		</Menu>

@@ -20,11 +20,20 @@ import {
 	getEduDomainSummaries,
 } from 'server/community/eduQueries';
 import { getAllTemplates } from 'server/communityTemplate/queries';
+import { getRedepositPlan, RedepositError, type RedepositResult } from 'server/doi/redeposit';
 import { env } from 'server/env';
 import { getExploreCommunities } from 'server/exploreFeatured/queries';
+import {
+	clearedFtpTargetCredentials,
+	encryptFtpTargetSecret,
+	getFtpTargetAuthMethod,
+	getFtpTargetSecrets,
+} from 'server/ftpTarget/secrets';
 import Html from 'server/Html';
+import { APP_URL } from 'server/kf/oidc.server';
+import { isAppHost } from 'server/kf/sessionTransfer';
 import { getLandingPageFeatures } from 'server/landingPageFeature/queries';
-import { Community, DepositTarget, FtpTarget } from 'server/models';
+import { Community, DepositTarget, FtpTarget, SpamTag, User, WorkerTask } from 'server/models';
 // NOTE: Suggested Orgs SSR returns an empty shell; summaries are fetched client-side on mount.
 import { getAllOrgsWithCommunityCounts } from 'server/org/queries';
 import { queryCommunitiesForSpamManagement } from 'server/spamTag/communityDashboard';
@@ -42,8 +51,19 @@ import {
 	NotFoundError,
 } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
-import { testSftpConnection } from 'server/utils/sftp';
+import { redirectUncached } from 'server/utils/redirectUncached';
+import { assetsClient, scamClient } from 'server/utils/s3';
+import { normalizePrivateKey, testSftpConnection } from 'server/utils/sftp';
 import { generateMetaComponents, renderToNodeStream } from 'server/utils/ssr';
+import { addWorkerTask } from 'server/utils/workers';
+import {
+	purgeFastlyUrl as fastlyPurgeByUrl,
+	getCloudFrontInvalidationStatus,
+	invalidateCloudFrontUrl,
+	isCachePurgeConfigured,
+	isCloudFrontConfigured,
+	purgeCloudflarePrefixes,
+} from 'utils/caching/purge';
 import { aes256Decrypt, aes256Encrypt } from 'utils/crypto';
 import {
 	getSuperAdminTabUrl,
@@ -151,6 +171,12 @@ const getTabProps = async (tabKind: SuperAdminTabKind, locationData: types.Locat
 			totalCount,
 		};
 	}
+	if (tabKind === 'scamFiles') {
+		return {
+			cachePurgeConfigured: isCachePurgeConfigured(),
+			cloudFrontConfigured: isCloudFrontConfigured(),
+		};
+	}
 	if (tabKind === 'spamUsers') {
 		const searchTerm = locationData.query.q ?? null;
 		const filterId = (locationData.query.filter as string) ?? 'all';
@@ -207,6 +233,15 @@ const getTabProps = async (tabKind: SuperAdminTabKind, locationData: types.Locat
 	}
 	return {};
 };
+
+router.use('/superadmin', (req, res, next) => {
+	if (isAppHost(req)) {
+		return next();
+	}
+	return redirectUncached(res, `${APP_URL}${req.originalUrl}`);
+});
+
+router.use('/api/superadmin', (req, _res, next) => next(isAppHost(req) ? undefined : 'router'));
 
 router.get('/superadmin', async (_, res) => {
 	const [firstTab] = superAdminTabKinds;
@@ -329,9 +364,22 @@ const sanitizeFtpTarget = (t: FtpTarget) => ({
 	host: t.host,
 	filePath: t.filePath,
 	hasCredentials: Boolean(t.username),
+	authMethod: getFtpTargetAuthMethod(t),
 	communityTitle: t.community?.title ?? '(unknown)',
 	communitySubdomain: t.community?.subdomain ?? '(unknown)',
 });
+
+const parsePrivateKeyOrThrow = (raw: unknown) => {
+	const key = normalizePrivateKey(String(raw));
+	if (!key) {
+		throw new BadRequestError(
+			new Error(
+				'The private key must be a PEM or OpenSSH key ("-----BEGIN ... PRIVATE KEY-----")',
+			),
+		);
+	}
+	return key;
+};
 
 const sanitizeDepositTarget = (t: DepositTarget) => ({
 	id: t.id,
@@ -604,7 +652,8 @@ router.post('/api/superadmin/ftp-targets', async (req, res, next) => {
 			throw new ForbiddenError();
 		}
 
-		const { communityId, name, ftpType, port, host, filePath, username, password } = req.body;
+		const { communityId, name, ftpType, port, host, filePath, username, password, privateKey } =
+			req.body;
 		if (!communityId || !host) {
 			throw new BadRequestError(new Error('communityId and host are required'));
 		}
@@ -623,17 +672,27 @@ router.post('/api/superadmin/ftp-targets', async (req, res, next) => {
 			filePath: filePath ? String(filePath).trim() : null,
 		};
 
-		if (username && password) {
+		const key = privateKey ? parsePrivateKeyOrThrow(privateKey) : null;
+		if (username && (key || password)) {
 			await testSftpConnection(
-				{ host: createData.host, port: createData.port, username, password },
+				{
+					host: createData.host,
+					port: createData.port,
+					username,
+					password: key ? null : password,
+					privateKey: key,
+				},
 				createData.filePath,
 			).catch((err) => {
 				throw new BadRequestError(new Error(err.message));
 			});
-			const { encryptedText, initVec } = aes256Encrypt(password, env.AES_ENCRYPTION_KEY!);
 			createData.username = username;
-			createData.password = encryptedText;
-			createData.passwordInitVec = initVec;
+			Object.assign(
+				createData,
+				key
+					? encryptFtpTargetSecret('privateKey', key)
+					: encryptFtpTargetSecret('password', password),
+			);
 		}
 
 		const target = await FtpTarget.create(createData as any);
@@ -664,7 +723,7 @@ router.put('/api/superadmin/ftp-targets/:id', async (req, res, next) => {
 			throw new NotFoundError(new Error('FTP target not found'));
 		}
 
-		const { name, ftpType, port, host, filePath, username, password } = req.body;
+		const { name, ftpType, port, host, filePath, username, password, privateKey } = req.body;
 		const updates: Record<string, any> = {};
 
 		if (name !== undefined) {
@@ -686,63 +745,51 @@ router.put('/api/superadmin/ftp-targets/:id', async (req, res, next) => {
 			updates.filePath = filePath ? String(filePath).trim() : null;
 		}
 
-		if (username !== undefined) {
-			if (username === '') {
-				updates.username = null;
-				updates.password = null;
-				updates.passwordInitVec = null;
+		if (username === '') {
+			Object.assign(updates, clearedFtpTargetCredentials);
+		} else {
+			if (username !== undefined) {
+				updates.username = String(username).trim();
+			}
+			// A new key or password replaces whichever secret the target had.
+			const key = privateKey ? parsePrivateKeyOrThrow(privateKey) : null;
+			let secrets: { password: string | null; privateKey: string | null };
+			if (key) {
+				Object.assign(updates, encryptFtpTargetSecret('privateKey', key));
+				secrets = { password: null, privateKey: key };
+			} else if (password) {
+				Object.assign(updates, encryptFtpTargetSecret('password', password));
+				secrets = { password, privateKey: null };
 			} else {
-				// Encrypt any new password first (before the connection test).
-				if (password) {
-					const { encryptedText, initVec } = aes256Encrypt(
-						password,
-						env.AES_ENCRYPTION_KEY!,
-					);
-					updates.password = encryptedText;
-					updates.passwordInitVec = initVec;
-				}
-				if (username !== undefined) {
-					updates.username = username;
-				}
+				secrets = getFtpTargetSecrets(target);
+			}
 
-				// Test connection if any connection-relevant field changed and credentials exist.
-				const connectionFieldChanged =
-					host !== undefined ||
-					port !== undefined ||
-					filePath !== undefined ||
-					ftpType !== undefined ||
-					username !== undefined ||
-					password !== undefined;
+			const effective = <K extends 'host' | 'port' | 'filePath' | 'ftpType' | 'username'>(
+				field: K,
+			) => (updates[field] !== undefined ? updates[field] : target[field]);
+			const connectionChanged =
+				Boolean(key || password) ||
+				(['host', 'port', 'filePath', 'ftpType', 'username'] as const).some(
+					(field) => effective(field) !== target[field],
+				);
+			const effectiveUsername = effective('username');
 
-				const effectiveUsername = username ?? target.username;
-				const hasCredentials =
-					Boolean(effectiveUsername) && Boolean(password ?? target.password);
-
-				if (connectionFieldChanged && hasCredentials) {
-					const effectiveHost = updates.host ?? target.host;
-					const effectivePort = updates.port !== undefined ? updates.port : target.port;
-					const effectivePath =
-						updates.filePath !== undefined ? updates.filePath : target.filePath;
-					const effectivePassword = password
-						? password
-						: aes256Decrypt(
-								target.password!,
-								env.AES_ENCRYPTION_KEY!,
-								target.passwordInitVec!,
-							);
-
-					await testSftpConnection(
-						{
-							host: effectiveHost,
-							port: effectivePort,
-							username: effectiveUsername,
-							password: effectivePassword,
-						},
-						effectivePath,
-					).catch((err) => {
-						throw new BadRequestError(new Error(err.message));
-					});
-				}
+			if (
+				connectionChanged &&
+				effectiveUsername &&
+				(secrets.password || secrets.privateKey)
+			) {
+				await testSftpConnection(
+					{
+						host: effective('host'),
+						port: effective('port'),
+						username: effectiveUsername,
+						...secrets,
+					},
+					effective('filePath'),
+				).catch((err) => {
+					throw new BadRequestError(new Error(err.message));
+				});
 			}
 		}
 
@@ -812,16 +859,17 @@ router.post('/api/superadmin/ftp-targets/:id/copy', async (req, res, next) => {
 			filePath: source.filePath,
 		};
 
-		if (copyCredentials && source.username && source.password && source.passwordInitVec) {
-			const plaintext = aes256Decrypt(
-				source.password,
-				env.AES_ENCRYPTION_KEY!,
-				source.passwordInitVec,
-			);
-			const { encryptedText, initVec } = aes256Encrypt(plaintext, env.AES_ENCRYPTION_KEY!);
-			createData.username = source.username;
-			createData.password = encryptedText;
-			createData.passwordInitVec = initVec;
+		if (copyCredentials && source.username) {
+			const { password, privateKey } = getFtpTargetSecrets(source);
+			if (privateKey || password) {
+				createData.username = source.username;
+				Object.assign(
+					createData,
+					privateKey
+						? encryptFtpTargetSecret('privateKey', privateKey)
+						: encryptFtpTargetSecret('password', password!),
+				);
+			}
 		}
 
 		const newTarget = await FtpTarget.create(createData as any);
@@ -915,6 +963,229 @@ router.get('/api/superadmin/suggested-orgs/:domain/content-mentions', async (req
 	}
 });
 
+// ── Scam Files API ────────────────────────────────────────────────────────
+
+const parseAssetKey = (rawUrl: unknown): string => {
+	if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+		throw new BadRequestError(new Error('Missing URL'));
+	}
+	let url = rawUrl.trim();
+	url = url.replace(/hxxps?/gi, 'https').replace(/\[\.\]/g, '.');
+	if (!/^https?:\/\//i.test(url)) {
+		url = `https://${url}`;
+	}
+
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		throw new BadRequestError(new Error('Invalid URL'));
+	}
+	if (parsed.hostname !== 'assets.pubpub.org') {
+		throw new BadRequestError(new Error('URL must be on assets.pubpub.org'));
+	}
+
+	let key: string;
+	try {
+		key = decodeURIComponent(parsed.pathname.replace(/^\/+/, ''));
+	} catch {
+		throw new BadRequestError(new Error('Could not decode asset key from URL'));
+	}
+	if (!key) {
+		throw new BadRequestError(new Error('Could not parse asset key from URL'));
+	}
+	return key;
+};
+
+router.post('/api/superadmin/scam-files/copy', async (req, res, next) => {
+	try {
+		const initialData = await getInitialData(req);
+		if (!initialData.loginData.isSuperAdmin) {
+			throw new ForbiddenError();
+		}
+		const key = parseAssetKey(req.body.url);
+		const exists = await assetsClient.checkIfFileExists(key);
+		if (!exists) {
+			throw new BadRequestError(new Error(`File not found in assets bucket: ${key}`));
+		}
+		await assetsClient.copyObjectTo(key, scamClient.bucket);
+		const copiedExists = await scamClient.checkIfFileExists(key);
+		return res.json({ key, copied: copiedExists });
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+router.post('/api/superadmin/scam-files/delete', async (req, res, next) => {
+	try {
+		const initialData = await getInitialData(req);
+		if (!initialData.loginData.isSuperAdmin) {
+			throw new ForbiddenError();
+		}
+		const key = parseAssetKey(req.body.url);
+		await assetsClient.deleteObject(key);
+		const stillExists = await assetsClient.checkIfFileExists(key);
+		return res.json({ key, deleted: !stillExists });
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+router.post('/api/superadmin/scam-files/invalidate-cloudfront', async (req, res, next) => {
+	try {
+		const initialData = await getInitialData(req);
+		if (!initialData.loginData.isSuperAdmin) {
+			throw new ForbiddenError();
+		}
+		const key = parseAssetKey(req.body.url);
+		const { invalidationId } = req.body;
+		const result =
+			typeof invalidationId === 'string' && invalidationId
+				? await getCloudFrontInvalidationStatus(invalidationId)
+				: await invalidateCloudFrontUrl(`https://assets.pubpub.org/${key}`);
+		return res.json({ key, ...result });
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+router.post('/api/superadmin/scam-files/purge-fastly', async (req, res, next) => {
+	try {
+		const initialData = await getInitialData(req);
+		if (!initialData.loginData.isSuperAdmin) {
+			throw new ForbiddenError();
+		}
+		const key = parseAssetKey(req.body.url);
+		const fullUrl = `https://assets.pubpub.org/${key}`;
+		const result = await fastlyPurgeByUrl(fullUrl);
+		return res.json({ key, purged: true, fastlyId: result.id });
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+router.post('/api/superadmin/scam-files/purge-cloudflare', async (req, res, next) => {
+	try {
+		const initialData = await getInitialData(req);
+		if (!initialData.loginData.isSuperAdmin) {
+			throw new ForbiddenError();
+		}
+		const key = parseAssetKey(req.body.url);
+		const fullUrl = `https://assets.pubpub.org/${key}`;
+		await purgeCloudflarePrefixes([fullUrl]);
+		return res.json({ key, purged: true });
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+// Keys follow the pattern: c{communityId}/p{pubId}/u{userId}/filename
+// The /p{pubId} segment is optional.
+const parseIdsFromKey = (key: string) => {
+	const communityMatch = key.match(/^(?:_testing\/)?c([0-9a-f-]{36})\//i);
+	const userMatch = key.match(/\/u([0-9a-f-]{36})\//i);
+	const pubMatch = key.match(/\/p([0-9a-f-]{36})\//i);
+	return {
+		communityId: communityMatch?.[1] ?? null,
+		userId: userMatch?.[1] ?? null,
+		pubId: pubMatch?.[1] ?? null,
+	};
+};
+
+router.post('/api/superadmin/scam-files/check', async (req, res, next) => {
+	try {
+		const initialData = await getInitialData(req);
+		if (!initialData.loginData.isSuperAdmin) {
+			throw new ForbiddenError();
+		}
+		const key = parseAssetKey(req.body.url);
+		const fullUrl = `https://assets.pubpub.org/${key}`;
+		const { communityId, userId } = parseIdsFromKey(key);
+
+		const lookups: Promise<any>[] = [
+			assetsClient.checkIfFileExists(key),
+			scamClient.checkIfFileExists(key),
+		];
+
+		if (userId) {
+			lookups.push(
+				User.findByPk(userId, {
+					attributes: ['id', 'fullName', 'slug', 'email', 'spamTagId'],
+					include: [{ model: SpamTag, as: 'spamTag', required: false }],
+				}),
+			);
+		} else {
+			lookups.push(Promise.resolve(null));
+		}
+
+		if (communityId) {
+			lookups.push(
+				Community.findByPk(communityId, {
+					attributes: ['id', 'title', 'subdomain', 'spamTagId'],
+					include: [{ model: SpamTag, as: 'spamTag', required: false }],
+				}),
+			);
+		} else {
+			lookups.push(Promise.resolve(null));
+		}
+
+		const [s3Assets, s3Scam, user, community] = await Promise.all(lookups);
+
+		let cdnStatus: {
+			httpStatus: number;
+			cfCacheStatus: string | null;
+			fastlyCacheStatus: string | null;
+			servedBy: string | null;
+			age: string | null;
+		} | null = null;
+
+		try {
+			const cdnRes = await fetch(fullUrl, { method: 'HEAD', redirect: 'follow' });
+			cdnStatus = {
+				httpStatus: cdnRes.status,
+				cfCacheStatus: cdnRes.headers.get('cf-cache-status'),
+				fastlyCacheStatus: cdnRes.headers.get('x-cache'),
+				servedBy: cdnRes.headers.get('x-served-by'),
+				age: cdnRes.headers.get('age'),
+			};
+		} catch {
+			cdnStatus = null;
+		}
+
+		return res.json({
+			key,
+			s3Assets,
+			s3Scam,
+			cdn: cdnStatus,
+			associations: {
+				users: user
+					? [
+							{
+								id: user.id,
+								fullName: user.fullName,
+								slug: user.slug,
+								email: user.email,
+								spamStatus: user.spamTag?.status ?? null,
+							},
+						]
+					: [],
+				communities: community
+					? [
+							{
+								id: community.id,
+								title: community.title,
+								subdomain: community.subdomain,
+								spamStatus: community.spamTag?.status ?? null,
+							},
+						]
+					: [],
+			},
+		});
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
 // ── Content Search APIs ─────────────────────────────────────────────────────
 
 const CONTENT_SEARCH_CACHE_TTL_MS = 60 * 60 * 1000;
@@ -982,6 +1253,158 @@ router.get('/api/superadmin/content-search/adhoc/pubs', async (req, res, next) =
 
 		const result = await getContentSearchPubsByPhrase(phrase, { limit, offset });
 		return res.json(result);
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+// ── DOI Redeposit API ───────────────────────────────────────────────────────
+
+const assertSuperAdmin = async (req) => {
+	const initialData = await getInitialData(req);
+	if (!initialData.loginData.isSuperAdmin) {
+		throw new ForbiddenError();
+	}
+};
+
+const summarizeRedepositTask = (task: WorkerTask) => {
+	const output = (task.output ?? {}) as any;
+	const { results = [], ...rest } = output as { results?: RedepositResult[] };
+	const counts: Record<string, number> = {};
+	results.forEach((result) => {
+		counts[result.status] = (counts[result.status] ?? 0) + 1;
+	});
+	return {
+		id: task.id,
+		createdAt: task.createdAt,
+		isProcessing: Boolean(task.isProcessing),
+		error: task.error,
+		input: task.input,
+		output: {
+			...rest,
+			counts,
+			// The dashboard lists every item that needs attention, and a sample of the rest.
+			needsAttention: results.filter(
+				(result) => !['succeeded', 'submitted', 'ready'].includes(result.status),
+			),
+			succeeded: results.filter((result) => result.status === 'succeeded').slice(0, 5),
+			changed: results.filter((result) => result.changes?.length).slice(0, 20),
+		},
+	};
+};
+
+const sendRedepositError = (res, err) => {
+	if (err instanceof RedepositError) {
+		res.status(400).json({ message: err.message });
+		return true;
+	}
+	return false;
+};
+
+const getRedepositTasks = (communityId: string) =>
+	WorkerTask.findAll({
+		where: { type: 'redepositDois', input: { communityId } },
+		order: [['createdAt', 'DESC']],
+		limit: 5,
+	});
+
+router.get('/api/superadmin/doi-redeposit', async (req, res, next) => {
+	try {
+		await assertSuperAdmin(req);
+		const communityId = String(req.query.communityId ?? '');
+		if (!communityId) {
+			return res.status(400).json({ message: 'communityId is required' });
+		}
+		const [plan, tasks] = await Promise.all([
+			getRedepositPlan(communityId),
+			getRedepositTasks(communityId),
+		]);
+		const { items, ...rest } = plan;
+		return res.json({
+			...rest,
+			collectionCount: items.filter((item) => item.kind === 'collection').length,
+			pubCount: items.filter((item) => item.kind === 'pub').length,
+			firstPub: items.find((item) => item.kind === 'pub') ?? null,
+			tasks: tasks.map(summarizeRedepositTask),
+		});
+	} catch (err) {
+		if (sendRedepositError(res, err)) return undefined;
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+router.post('/api/superadmin/doi-redeposit', async (req, res, next) => {
+	try {
+		await assertSuperAdmin(req);
+		const { communityId, pubSlug, limit, checkOnly } = req.body;
+		if (!communityId) {
+			return res.status(400).json({ message: 'communityId is required' });
+		}
+		const running = await WorkerTask.findOne({
+			where: { type: 'redepositDois', input: { communityId }, isProcessing: true },
+		});
+		if (running) {
+			return res
+				.status(409)
+				.json({ message: 'A redeposit is already running for this community.' });
+		}
+		// Surface plan-level problems (no such community, a DataCite community) before queueing.
+		const options = {
+			pubSlug: pubSlug ? String(pubSlug) : undefined,
+			limit: limit ? Number(limit) : undefined,
+		};
+		const plan = await getRedepositPlan(communityId, options);
+		if (!plan.items.length) {
+			return res.status(400).json({
+				message: pubSlug
+					? `No pub with slug "${pubSlug}" has a DOI that PubPub deposited.`
+					: 'Nothing to redeposit for this community.',
+			});
+		}
+		const task = await addWorkerTask({
+			type: 'redepositDois',
+			input: {
+				communityId,
+				...(options.pubSlug && { pubSlug: options.pubSlug }),
+				...(options.limit && { limit: options.limit }),
+				...(checkOnly && { checkOnly: true }),
+			},
+			userId: req.user?.id,
+		});
+		return res.json(summarizeRedepositTask(task));
+	} catch (err) {
+		if (sendRedepositError(res, err)) return undefined;
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+router.get('/api/superadmin/doi-redeposit/tasks/:taskId', async (req, res, next) => {
+	try {
+		await assertSuperAdmin(req);
+		const task = await WorkerTask.findOne({
+			where: { id: req.params.taskId, type: 'redepositDois' },
+		});
+		if (!task) {
+			throw new NotFoundError();
+		}
+		return res.json(summarizeRedepositTask(task));
+	} catch (err) {
+		return handleErrors(req, res, next)(err);
+	}
+});
+
+router.post('/api/superadmin/doi-redeposit/tasks/:taskId/stop', async (req, res, next) => {
+	try {
+		await assertSuperAdmin(req);
+		const task = await WorkerTask.findOne({
+			where: { id: req.params.taskId, type: 'redepositDois' },
+		});
+		if (!task) {
+			throw new NotFoundError();
+		}
+		// The task checks this between deposits and between rounds of log reads.
+		await task.update({ input: { ...(task.input as object), stopRequested: true } });
+		return res.json(summarizeRedepositTask(task));
 	} catch (err) {
 		return handleErrors(req, res, next)(err);
 	}

@@ -9,6 +9,9 @@ import noSlash from 'no-slash';
 import passport from 'passport';
 import path from 'path';
 
+import { scrubbedReportOptions } from 'utils/scrubErrorReport';
+import { sentryDsn } from 'utils/sentryDsn';
+
 import { env } from './env';
 import { resolveAppCommit } from './utils/appCommit';
 
@@ -32,14 +35,30 @@ if (appCommit) {
 }
 
 import { errorMiddleware, HTTPStatusError } from 'server/utils/errors';
+import { redirectUncached } from 'server/utils/redirectUncached';
 
 if (env.NODE_ENV !== 'test') {
 	require('server/utils/serverModuleOverwrite');
 }
 
+import { RAW_BODY_PATHS } from './kf/consoleToken';
+import { accountRoutes } from './middleware/accountRoutes';
 import { communityBanGuard } from './middleware/communityBanGuard';
 import { deduplicateSlash } from './middleware/deduplicateSlash';
+import { frameHeadersMiddleware } from './middleware/frameHeaders';
+import { hostHeadersMiddleware } from './middleware/hostHeaders';
+import { importExportPauseGuard } from './middleware/importExportPause';
 import { kfSessionCheckMiddleware } from './middleware/kfSessionCheck';
+import { rateLimitMiddleware } from './middleware/rateLimits';
+import {
+	expireOldSessionCookie,
+	newSessionOnLogin,
+	SESSION_COOKIE,
+	sameHostGuard,
+	sessionHostMiddleware,
+} from './middleware/sessionGuards';
+import { singleIdGuard } from './middleware/singleIdGuard';
+import { staffRightsMiddleware } from './middleware/staffRights';
 import { blocklistMiddleware } from './utils/blocklist';
 
 import './hooks';
@@ -55,7 +74,7 @@ const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
 
 	if (err.message.indexOf('UseCustomDomain:') === 0) {
 		const customDomain = err.message.split(':')[1];
-		return res.redirect(`https://${customDomain}${req.originalUrl}`);
+		return redirectUncached(res, `https://${customDomain}${req.originalUrl}`);
 	}
 	// Log the error if we're testing. Normally this is handled in the error middleware, but
 	// that isn't active while handling individual requests in a test environment.
@@ -70,6 +89,8 @@ import { createExpressEndpoints, RequestValidationError } from '@ts-rest/express
 
 import { contract } from 'utils/api/contract';
 import { server } from 'utils/api/server';
+
+appRouter.use(hostHeadersMiddleware({ isProduction: env.NODE_ENV === 'production' }));
 
 // just hardcoded blocking, very bad, but we really need it
 // set BLOCKLIST_IP_ADDRESSES to comma separated list of ips (or partial ips) to block
@@ -99,11 +120,11 @@ if (env.NODE_ENV === 'production') {
 			environment: isProd() ? 'prod' : 'dev',
 			release: getAppCommit(),
 			tracesSampleRate: 0.05,
-			integrations: [
+			...scrubbedReportOptions([
 				new Sentry.Integrations.Http({ tracing: true }),
 				new Sentry.Integrations.Postgres(),
 				new Sentry.Integrations.Express({ app }),
-			],
+			]),
 		});
 		// The Sentry request handler must be the first middleware on the app
 		appRouter.use(Sentry.Handlers.requestHandler({ user: ['id', 'slug'] }));
@@ -115,8 +136,17 @@ if (env.NODE_ENV === 'production') {
 }
 appRouter.use(deduplicateSlash());
 appRouter.use(noSlash());
-appRouter.use(express.json({ limit: '50mb' }));
-appRouter.use(express.urlencoded({ limit: '50mb', extended: true }));
+appRouter.use(
+	express.json({
+		limit: '50mb',
+		inflate: false,
+		// The console signs a hash of the raw body; keep it where that is checked.
+		verify: (req: any, _res, buf) => {
+			if (RAW_BODY_PATHS.has(req.originalUrl.split('?')[0])) req.rawBody = buf;
+		},
+	}),
+);
+appRouter.use(express.urlencoded({ limit: '1mb', extended: true, inflate: false }));
 appRouter.use(cookieParser());
 
 /* --------------------- */
@@ -127,6 +157,7 @@ import { fromZodError } from 'zod-validation-error';
 
 import { purgeMiddleware } from 'utils/caching/purgeMiddleware';
 import { readOnlyMiddleware } from 'utils/caching/readOnlyMiddleware';
+import { refreshCacheCookie } from 'utils/caching/refreshCacheCookie';
 import { schedulePurge } from 'utils/caching/schedulePurgeWithSentry';
 
 import { abortStorage } from './abort';
@@ -166,10 +197,11 @@ appRouter.use(
 		// global `app.set('trust proxy')`, it leaves req.hostname untouched
 		// so community routing keeps working.
 		proxy: true,
-		store: env.NODE_ENV !== 'test' ? new SequelizeStore({ db: sequelize }) : undefined,
+		store: new SequelizeStore({ db: sequelize }),
 		cookie: {
 			path: '/',
 			httpOnly: true,
+			sameSite: 'lax',
 			secure: env.NODE_ENV === 'production',
 			domain: env.NODE_ENV === 'production' ? `.${process.env.BASE_DOMAIN || 'openscience.ph'}` : undefined,
 			sameSite: 'lax',
@@ -208,6 +240,7 @@ appRouter.use((req, res, next) => {
 /* ------------------- */
 appRouter.use(passport.initialize());
 appRouter.use(passport.session());
+appRouter.use(newSessionOnLogin());
 
 passport.use(User.createStrategy());
 if (env.ZOTERO_CLIENT_KEY && env.ZOTERO_CLIENT_SECRET) {
@@ -306,12 +339,20 @@ appRouter.use((req, res, next) => {
 	next();
 });
 
+appRouter.use(frameHeadersMiddleware());
+appRouter.use(expireOldSessionCookie());
+// Note: sessionHostMiddleware() is intentionally omitted for OpenScience.ph so
+// cross-subdomain os_session SSO works seamlessly across *.openscience.ph journals.
+appRouter.use(sameHostGuard());
+appRouter.use(staffRightsMiddleware());
 appRouter.use(authTokenMiddleware);
 
 /** Set up purge middleware before api routes are initialized and after hostname is set */
 appRouter.use(purgeMiddleware(schedulePurge));
+appRouter.use(refreshCacheCookie());
 
 appRouter.use(readOnlyMiddleware());
+appRouter.use(importExportPauseGuard());
 appRouter.use(kfSessionCheckMiddleware());
 appRouter.use(communityBanGuard());
 
@@ -344,6 +385,9 @@ appRouter.use((req, res, next) => {
 	next();
 });
 import { resolveSafeDestination } from './routes/authenticate';
+
+appRouter.use(rateLimitMiddleware());
+appRouter.use(accountRoutes);
 
 /* Unified cross-subdomain logout ahead of upstream handlers */
 appRouter.get('/api/logout', async (req: any, res: any) => {
@@ -402,7 +446,6 @@ appRouter.get('/api/logout', async (req: any, res: any) => {
 	}
 	return doDestroy();
 });
-
 /* ------------------------- */
 /* Create ts-rest api routes */
 /* ------------------------- */
@@ -438,6 +481,7 @@ createExpressEndpoints(contractWithoutCustomScript, server, appRouter, {
 import { apiRouter } from './apiRoutes';
 import { rootRouter } from './routes';
 
+appRouter.use('/api', singleIdGuard());
 appRouter.use(apiRouter);
 appRouter.use(rootRouter);
 

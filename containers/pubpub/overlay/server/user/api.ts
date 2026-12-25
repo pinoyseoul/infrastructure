@@ -2,12 +2,13 @@ import { Router } from 'express';
 import passport from 'passport';
 import { z } from 'zod';
 
+import { getCommunityIdsFromOrgMemberships } from 'server/orgMember/queries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
+import { DISPOSABLE_EMAIL_MESSAGE, isDisposableEmail } from 'server/utils/disposableEmail';
 import { BadRequestError, NotFoundError } from 'server/utils/errors';
 import { handleHoneypotTriggered, isHoneypotFilled } from 'server/utils/honeypot';
 import { wrap } from 'server/wrap';
-import { getHashedUserId } from 'utils/caching/getHashedUserId';
-import { isDuqDuq, isProd } from 'utils/environment';
+import { setCacheCookie } from 'utils/caching/cacheCookie';
 
 import { Op } from 'sequelize';
 
@@ -95,6 +96,9 @@ router.post('/api/users', async (req, res) => {
 		if (!ok) {
 			return res.status(400).json('Please complete the verification and try again.');
 		}
+		if (isDisposableEmail(req.body.email)) {
+			return res.status(400).json(DISPOSABLE_EMAIL_MESSAGE);
+		}
 		const { altcha, _honeypot, _passwordHoneypot, _formStartedAtMs, ...body } = { ...req.body };
 		const normalizedOrcid = normalizeOrcidInput(body.orcid);
 		if (normalizedOrcid !== undefined) {
@@ -120,21 +124,19 @@ router.post('/api/users', async (req, res) => {
 			return res.status(403).json(ACCOUNT_RESTRICTED_MESSAGE);
 		}
 		passport.authenticate('local')(req, res, () => {
-			const hashedUserId = getHashedUserId(newUser);
+			setCacheCookie(req, res, newUser);
 			const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+			const isProdEnv = process.env.NODE_ENV === 'production';
 			const cookieOpts = {
-				domain: isProd() ? `.${baseDomain}` : undefined,
+				domain: isProdEnv ? `.${baseDomain}` : undefined,
 				path: '/',
 				sameSite: 'lax' as const,
-				secure: isProd(),
+				secure: isProdEnv,
 			};
-			res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
-				...cookieOpts,
-				maxAge: 30 * 24 * 60 * 60 * 1000, // 30 days to match login cookies
-			});
 			res.clearCookie('os_sso_pause', cookieOpts);
 			res.clearCookie('os_sso_pause', { path: '/' });
-			return res.status(201).json(newUser);
+			const { hash, salt, ...userData } = newUser.toJSON();
+			return res.status(201).json(userData);
 		});
 	} catch (err) {
 		console.error('Error in postUser: ', err);
@@ -173,9 +175,15 @@ router.get(
 				},
 			],
 		});
+		const orgCommunityIds = await getCommunityIdsFromOrgMemberships(req.user.id);
+		const orgCommunities = orgCommunityIds.length
+			? await Community.findAll({ where: { id: orgCommunityIds } })
+			: [];
 		const seen = new Set<string>();
-		const communities = members
-			.map((m) => m.community ?? m.pub?.community ?? m.collection?.community)
+		const communities = [
+			...members.map((m) => m.community ?? m.pub?.community ?? m.collection?.community),
+			...orgCommunities,
+		]
 			.filter((c): c is Community => {
 				if (!c || seen.has(c.id)) return false;
 				seen.add(c.id);

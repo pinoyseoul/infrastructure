@@ -16,7 +16,7 @@ import { queryMany } from 'utils/query/queryMany';
 import { queryOne } from 'utils/query/queryOne';
 
 import { Collection } from './model';
-import { getPermissions } from './permissions';
+import { canViewCollection, getPermissions } from './permissions';
 import { createCollection, destroyCollection, findCollection, updateCollection } from './queries';
 
 extendZodWithOpenApi(z);
@@ -133,6 +133,7 @@ export const collectionServer = s.router(contract.collection, {
 				communityId: collection.communityId,
 				ftpTargetIds: ftpTargetIds ?? [],
 			},
+			userId: req.user.id,
 		});
 		return { status: 200, body: { workerTaskId: workerTask.id } };
 	},
@@ -212,10 +213,10 @@ export const collectionServer = s.router(contract.collection, {
 			}
 		},
 	},
-	getResource: async ({ params }) => {
+	getResource: async ({ req, params }) => {
 		const { collectionId } = params;
 		const collection = await findCollection(collectionId);
-		if (!collection) {
+		if (!collection || !(await canViewCollection({ userId: req.user?.id, collection }))) {
 			throw new NotFoundError();
 		}
 		const resource = await transformCollectionToResource(

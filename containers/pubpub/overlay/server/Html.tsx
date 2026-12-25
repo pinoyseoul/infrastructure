@@ -6,6 +6,7 @@ import classNames from 'classnames';
 import path from 'path';
 
 import App from 'containers/App/App';
+import { escapeStyleContent } from 'utils/escapeStyle';
 
 const manifest = require(
 	path.join(
@@ -104,7 +105,7 @@ const Html = (props: Props) => {
 				{customScripts?.css && (
 					<style
 						type="text/css"
-						dangerouslySetInnerHTML={{ __html: customScripts.css }}
+						dangerouslySetInnerHTML={{ __html: escapeStyleContent(customScripts.css) }}
 					/>
 				)}
 				<link

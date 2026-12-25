@@ -8,10 +8,15 @@ import { Worker } from 'worker_threads';
 import { env } from 'server/env';
 import { WorkerTask } from 'server/models';
 import { failPushLogForWorkerTask } from 'server/underlayPushLog/queries';
+import { importExportPausedMessage, isTaskTypePaused } from 'server/utils/importExportPause';
 import { expect } from 'utils/assert';
 import { createCachePurgeDebouncer } from 'utils/caching/createCachePurgeDebouncer';
 import { getAppCommit, isProd } from 'utils/environment';
+import { scrubbedReportOptions } from 'utils/scrubErrorReport';
+import { sentryDsn } from 'utils/sentryDsn';
 import { TaskPriority, taskQueueName } from 'utils/workers';
+
+import { storedTaskError } from './taskErrors';
 
 const maxWorkerTimeSeconds = 120;
 const maxWorkerThreads = 5;
@@ -22,15 +27,16 @@ const customTimeouts = {
 	communityExport: 14_400, // 4 hours
 	import: 300, // 5 minutes
 	pushToUnderlay: 14_400, // 4 hours
+	redepositDois: 21_600, // 6 hours: sends, then reads Crossref's logs for up to 2 hours
 } satisfies Partial<Record<TaskType, number>>;
 
 if (env.NODE_ENV === 'production' && process.env.SENTRY_DSN) {
 	Sentry.init({
-		dsn: 'https://abe1c84bbb3045bd982f9fea7407efaa@sentry.io/1505439',
+		dsn: sentryDsn(),
 		environment: isProd() ? 'prod' : 'dev',
 		release: getAppCommit(),
 		tracesSampleRate: 1,
-		integrations: [new Sentry.Integrations.Postgres()],
+		...scrubbedReportOptions([new Sentry.Integrations.Postgres()]),
 	});
 }
 
@@ -54,9 +60,26 @@ const incrementAttemptCount = async (taskId, maxAttemptCount = 2) => {
 	await WorkerTask.update({ attemptCount: newAttemptCount }, { where: { id: taskId } });
 };
 
+const refusePausedTask = async (channel, message, taskId: string) => {
+	console.log(`Refusing ${taskId}: import and export are paused`);
+	try {
+		await WorkerTask.update(
+			{ isProcessing: false, error: importExportPausedMessage },
+			{ where: { id: taskId } },
+		);
+	} catch (err) {
+		console.error(`Failed to update WorkerTask ${taskId}:`, err);
+	}
+	channel.ack(message);
+};
+
 const processTask = (channel) => async (message) => {
-	currentWorkerThreads += 1;
 	const taskData = JSON.parse(message.content.toString());
+	if (isTaskTypePaused(taskData.type)) {
+		await refusePausedTask(channel, message, taskData.id);
+		return;
+	}
+	currentWorkerThreads += 1;
 	let hasFinished = false;
 	let taskTimeout;
 	const startTime = Date.now();
@@ -132,7 +155,7 @@ const processTask = (channel) => async (message) => {
 		if (env.NODE_ENV === 'production') {
 			Sentry.captureException(error);
 		}
-		const message = error.message ? error.message : error;
+		const message = error?.message ? error.message : error;
 
 		// A task that throws finalizes its own bookkeeping, but a task whose *process* dies (OOM,
 		// container replacement, the watchdog below terminating the thread) never gets the chance.
@@ -147,10 +170,22 @@ const processTask = (channel) => async (message) => {
 			}
 		}
 
+		// A redeposit writes its results as it goes. Keep them, so a run that dies still shows what
+		// was sent to Crossref.
+		let output: object | null = null;
+		if (taskData.type === 'redepositDois') {
+			try {
+				const task = await WorkerTask.findByPk(taskData.id, { attributes: ['output'] });
+				output = task?.output ?? null;
+			} catch (err) {
+				console.error(`Failed to read redeposit progress for ${taskData.id}:`, err);
+			}
+		}
+
 		await onWorkerFinished({
 			isProcessing: false,
-			error: message,
-			output: null,
+			error: storedTaskError(taskData.type, error),
+			output,
 		});
 	};
 

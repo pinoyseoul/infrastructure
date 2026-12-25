@@ -80,6 +80,8 @@ type RunOptions = {
 	onProgress?: (progress: RedepositProgress) => void | Promise<void>;
 	shouldStop?: () => boolean | Promise<boolean>;
 	checkOnly?: boolean;
+	verifyForMs?: number;
+	verifyIntervalMs?: number;
 };
 
 const getLocalIssnWarnings = (community: Community): string[] => {

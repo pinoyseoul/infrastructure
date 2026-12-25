@@ -68,7 +68,7 @@ const PubReleaseDialog = (props: Props) => {
 		setIsCreatingRelease(true);
 		createRelease({
 			communityId: communityData.id,
-			pubId: article.id,
+			pubId: pub.id,
 			noteContent: noteData.content,
 			noteText: noteData.text,
 			historyKey,

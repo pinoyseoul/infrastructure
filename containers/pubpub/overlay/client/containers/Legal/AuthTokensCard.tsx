@@ -150,11 +150,11 @@ const AuthTokensCard = ({ adminCommunities = [] }: Props) => {
 					communityId: created.communityId,
 					expiresAt: created.expiresAt,
 					createdAt: new Date().toISOString(),
-					journal: journal
+					community: community
 						? {
-								id: journal.id,
-								title: journal.title,
-								subdomain: journal.subdomain,
+								id: community.id,
+								title: community.title,
+								subdomain: community.subdomain,
 							}
 						: null,
 				},

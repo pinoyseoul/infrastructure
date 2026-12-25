@@ -136,7 +136,7 @@ const DeleteAccount = () => {
 							<ul style={{ margin: '8px 0' }}>
 								{audit.pubAttributionCount > 0 && (
 									<li>
-										<Tag minimal>{audit.pubAttributionCount}</Tag> article
+										<Tag minimal>{audit.pubAttributionCount}</Tag> pub
 										attribution
 										{audit.pubAttributionCount !== 1 ? 's' : ''} will be{' '}
 										<b>preserved with your name</b> but unlinked from your

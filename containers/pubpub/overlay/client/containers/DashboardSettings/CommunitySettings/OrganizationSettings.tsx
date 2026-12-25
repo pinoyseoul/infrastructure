@@ -92,13 +92,13 @@ const OrganizationSettings = (props: Props) => {
 
 			{org ? (
 				<p>
-					This journal belongs to <OrgLink org={org} />. Members of {org.title} get
+					This community belongs to <OrgLink org={org} />. Members of {org.title} get
 					their org level here, and its dashboard and analytics include this journal.
 					{!canLeave &&
 						` Admins of ${org.title} can release it from the org's dashboard.`}
 				</p>
 			) : (
-				<p>This journal doesn&rsquo;t belong to an organization.</p>
+				<p>This community doesn&rsquo;t belong to an organization.</p>
 			)}
 
 			{org && canLeave && (
@@ -192,7 +192,7 @@ const OrganizationSettings = (props: Props) => {
 
 			{!org && requests.length === 0 && (
 				<div>
-					<p>To ask an org to take this journal, enter the org&rsquo;s slug.</p>
+					<p>To ask an org to take this community, enter the org&rsquo;s slug.</p>
 					<InputGroup
 						leftIcon="office"
 						value={requestSlug}

@@ -88,7 +88,7 @@ const SpamBanner = (props: Props) => {
 								<p>
 									New journals must be approved before they are publicly
 									visible. Requesting approval will notify our team to review your
-									journal.
+									community.
 								</p>
 								<p>
 									To help us approve your journal quickly, you can include a

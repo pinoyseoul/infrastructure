@@ -36,7 +36,7 @@ const Terms = function (props) {
 			</p>
 			<h3>Journals</h3>
 			<p>
-				OpenScience.ph allows registered users to create a Journal. A Journal may reside on the
+				OpenScience.ph allows registered users to create a Community. A Community may reside on the
 				OpenScience.ph domain or on a domain of the Community administrator&#x27;s choice but
 				displayed from an OpenScience.ph server. You may submit your Content for inclusion in a
 				Journal, but it is up to the discretion of the Journal’s administrator to decide
@@ -181,7 +181,7 @@ const Terms = function (props) {
 				Terms of Service, to the extent their interests may appear, and the administrators
 				of the Third-Party Publishers and Journals may, by working together with PubPub,
 				enforce the provisions of these Terms of Service only as related to such Third-Party
-				Content or Journals. OpenScience.ph will reasonably cooperate with such administrators in
+				Content or Communities. OpenScience.ph will reasonably cooperate with such administrators in
 				enforcing the provisions of these Terms of Service. Third-Party Publishers and
 				Journals may assign or transfer these Terms of Service, as applicable to their
 				relationship with you, without restriction, as part of any assignment of any

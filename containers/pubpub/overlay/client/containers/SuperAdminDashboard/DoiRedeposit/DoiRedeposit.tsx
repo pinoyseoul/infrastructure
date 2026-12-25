@@ -371,7 +371,7 @@ const DoiRedeposit = () => {
 		setError(null);
 		try {
 			await apiFetch.post('/api/superadmin/doi-redeposit', {
-				communityId: journal.id,
+				communityId: community.id,
 				...body,
 			});
 			await loadPlan(community.id);

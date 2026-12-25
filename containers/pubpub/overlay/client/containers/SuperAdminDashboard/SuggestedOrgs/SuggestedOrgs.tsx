@@ -824,7 +824,7 @@ const ActivityTab = ({ domain }: { domain: string }) => {
 	// Compute counts by kind
 	const counts: Record<ActivityKind, number> = {
 		release: 0,
-		journal: 0,
+		community: 0,
 		discussion: 0,
 		review: 0,
 	};
@@ -1280,7 +1280,7 @@ const SuggestedOrgs = (props: Props) => {
 											</Tag>
 											<Tag minimal>
 												{plural(
-													activeGroup.journals.length,
+													activeGroup.communities.length,
 													'community',
 													'communities',
 												)}

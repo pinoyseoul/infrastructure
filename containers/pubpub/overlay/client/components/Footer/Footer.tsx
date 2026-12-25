@@ -52,8 +52,8 @@ const baseSocialItems = [
 		id: 'si-3',
 		icon: 'envelope',
 		title: 'Contact by email',
-		value: 'hello@pubpub.org',
-		url: 'mailto:hello@pubpub.org?subject=Contact',
+		value: 'support@openscience.ph',
+		url: 'mailto:support@openscience.ph?subject=Contact',
 	},
 ] satisfies SocialItem[];
 
@@ -152,8 +152,8 @@ const Footer = (props: Props) => {
 					{isBasePubPub && (
 						<React.Fragment>
 							<div className="title">
-								<a href="https://pubpub.org" aria-label="Website">
-									<img className="logo" src={pubpubLogo} alt="PubPub logo" />
+								<a href="https://journals.openscience.ph" aria-label="Website">
+									<img className="logo" src={pubpubLogo} alt="OpenScience.ph logo" />
 								</a>
 								<ul className="social-list">
 									<li>
@@ -173,7 +173,7 @@ const Footer = (props: Props) => {
 							</div>
 							<ul className="separated">
 								<li>
-									<a href="https://help.pubpub.org">Help</a>
+									<a href="https://openscience.ph/guides.xhtml">Guide</a>
 								</li>
 								<li>
 									<a href="https://github.com/pubpub/pubpub/discussions">Forum</a>

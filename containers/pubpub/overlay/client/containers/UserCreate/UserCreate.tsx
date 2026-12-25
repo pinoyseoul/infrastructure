@@ -20,7 +20,7 @@ const uploadAvatar = (file: Blob, userId: string) =>
 		s3Upload(
 			file as File,
 			() => {},
-			(_evt, _index, _type, key) => resolve(`https://assets.pubpub.org/${key}`),
+			(_evt, _index, _type, key) => resolve(`https://storage.openscience.ph/journal-assets/${key}`),
 			0,
 			reject,
 			userId,

@@ -441,7 +441,7 @@ const OrgLanding = (props: Props) => {
 					</div>
 					<div className="org-footer-powered">
 						Powered by{' '}
-						<a href="https://www.pubpub.org" style={{ color: accentLight }}>
+						<a href="https://journals.openscience.ph" style={{ color: accentLight }}>
 							MIT PubPub
 						</a>
 					</div>

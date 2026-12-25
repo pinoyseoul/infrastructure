@@ -18,7 +18,11 @@ import {
 	Submission,
 	SubmissionWorkflow,
 } from 'server/models';
-import { isUserSuperAdmin } from 'server/user/queries';
+import { getInheritedCommunityMember } from 'server/orgMember/queries';
+import { assertRequestCanUseCommunity } from 'server/requestLimits';
+import { canActAsSuperAdminInCommunity } from 'server/user/queries';
+import { withAccessHashes } from 'server/utils/accessHashes';
+import { BadRequestError } from 'server/utils/errors';
 import { expect } from 'utils/assert';
 
 import { getCollection } from './collectionGet';
@@ -166,6 +170,10 @@ const getScopeElements = async (scopeInputs: {
 	pubSlug?: string | null;
 }): Promise<types.ScopeData['elements']> => {
 	const { communityId, collectionId, collectionSlug, pubId, pubSlug } = scopeInputs;
+	const identifiers = [communityId, collectionId, collectionSlug, pubId, pubSlug];
+	if (identifiers.some((identifier) => identifier && typeof identifier !== 'string')) {
+		throw new BadRequestError(new Error('Ids and slugs must be strings'));
+	}
 	let activeTarget: Pub | Collection | Community | null = null;
 	let activePub: Pub | null = null;
 	let activeCollection: Collection | null = null;
@@ -182,7 +190,7 @@ const getScopeElements = async (scopeInputs: {
 		activeCommunity = expect(
 			await Community.findOne({
 				where: { id: communityId },
-				attributes: ['id'],
+				attributes: ['id', 'orgId'],
 				raw: true,
 			}),
 		);
@@ -195,6 +203,7 @@ const getScopeElements = async (scopeInputs: {
 				slug: pubSlug,
 				id: pubId,
 			}),
+			attributes: withAccessHashes(Pub),
 			include: [
 				{
 					model: PubAttribution,
@@ -237,6 +246,7 @@ const getScopeElements = async (scopeInputs: {
 				},
 			},
 			raw: true,
+			attributes: withAccessHashes(Collection),
 			include: [
 				{
 					model: CollectionAttribution,
@@ -338,26 +348,33 @@ const getScopeMemberData = async (
 		return [];
 	}
 	const orQuery = buildOrQuery(scopeElements);
-	const members = await Member.findAll({
-		where: {
-			userId: loginId,
-			[Op.or]: orQuery,
-		},
-	});
-	return members.map((member) => member.toJSON());
+	const [members, inheritedMember] = await Promise.all([
+		Member.findAll({
+			where: {
+				userId: loginId,
+				[Op.or]: orQuery,
+			},
+		}),
+		getInheritedCommunityMember(loginId, scopeElements.activeCommunity),
+	]);
+	const memberData: types.ScopeMember[] = members.map((member) => member.toJSON());
+	return inheritedMember ? [...memberData, inheritedMember] : memberData;
 };
 
 const getActivePermissions = async (
 	scopeInputs: ScopeInputs,
 	scopeElements: types.ScopeData['elements'],
 	publicPermissionsData: PublicPermissions[],
-	scopeMemberData: types.Member[],
+	scopeMemberData: types.ScopeMember[],
 ) => {
-	const { activePub, activeCollection, activeCommunity, inactiveCollections } = scopeElements;
-	const isSuperAdmin = await isUserSuperAdmin({ userId: scopeInputs.loginId });
+	const { activePub, activeCollection, inactiveCollections } = scopeElements;
+	const isSuperAdmin = await canActAsSuperAdminInCommunity({
+		userId: scopeInputs.loginId,
+		communityId: scopeElements.activeCommunity.id,
+	});
 	const permissionLevels = ['view', 'edit', 'manage', 'admin'] as const;
 	let defaultPermissionIndex = -1;
-	[activePub, activeCollection, activeCommunity, ...inactiveCollections]
+	[activePub, activeCollection, ...inactiveCollections]
 		.filter((elem): elem is NonNullable<typeof elem> => !!elem)
 		.forEach((elem) => {
 			if (elem.viewHash && elem.viewHash === scopeInputs.accessHash) {
@@ -525,6 +542,7 @@ const scopeGet = async (scopeInputs: ScopeInputs): Promise<types.ScopeData> => {
 	const { log, end } = createLogger('scopeGet');
 
 	const scopeElements = await log('getScopeElements', getScopeElements(scopeInputs));
+	await assertRequestCanUseCommunity(scopeInputs.loginId, scopeElements.activeCommunity.id);
 
 	const [facets, publicPermissionsData, scopeMemberData, activeCounts] = await Promise.all([
 		log('getFacets', getFacets(!!scopeInputs.includeFacets, scopeElements)),

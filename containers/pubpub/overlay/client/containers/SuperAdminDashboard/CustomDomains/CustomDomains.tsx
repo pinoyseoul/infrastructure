@@ -13,6 +13,8 @@ import {
 
 import { apiFetch } from 'client/utils/apiFetch';
 
+import { StaffVisitButton } from '../StaffVisit';
+
 import './customDomains.scss';
 
 const CNAME_TARGET = 'custom-domain.openscience.ph';
@@ -221,6 +223,7 @@ const CustomDomains = (props: Props) => {
 										<code>{c.subdomain}</code>
 									</td>
 									<td>
+										<StaffVisitButton subdomain={c.subdomain} />
 										<Button
 											small
 											minimal

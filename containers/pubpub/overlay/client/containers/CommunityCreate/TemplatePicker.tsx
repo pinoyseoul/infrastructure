@@ -51,7 +51,7 @@ const TemplatePicker = ({
 	const options: TemplateOption[] = [
 		{
 			id: null,
-			title: 'Blank Community',
+			title: 'Blank Journal',
 			description: 'Start from scratch with a single welcome page.',
 			avatar: null,
 		},
@@ -117,9 +117,9 @@ const TemplatePicker = ({
 							<Icon icon="duplicate" iconSize={24} />
 						</div>
 						<div className="template-card-body">
-							<div className="template-card-title">Clone from Community</div>
+							<div className="template-card-title">Clone from Journal</div>
 							<div className="template-card-desc">
-								Copy the layout and branding from an existing community in this org.
+								Copy the layout and branding from an existing journal in this org.
 							</div>
 						</div>
 						<div className="template-card-radio">

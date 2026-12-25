@@ -1,6 +1,8 @@
 import type { Readable, Stream } from 'stream';
 
 import {
+	CopyObjectCommand,
+	DeleteObjectCommand,
 	GetObjectCommand,
 	HeadObjectCommand,
 	type HeadObjectCommandOutput,
@@ -26,10 +28,18 @@ type PubPubS3ClientConfig = {
 	secretAccessKey: string;
 	bucket: string;
 	ACL?: ObjectCannedACL;
+	/** Keep S3's own host in presigned URLs instead of the bucket name. */
+	keepS3Host?: boolean;
+};
+
+type UploadOptions = {
+	bufferStream?: boolean;
+	contentType?: string;
+	contentDisposition?: string;
 };
 
 type PubPubS3Client = {
-	uploadFile: (key: string, file: UploadInput, bufferStream?: boolean) => Promise<UploadResult>;
+	uploadFile: (key: string, file: UploadInput, options?: UploadOptions) => Promise<UploadResult>;
 	uploadFileSplit: (
 		key: string,
 		file: UploadInput,
@@ -55,6 +65,9 @@ type PubPubS3Client = {
 	checkIfFileExists: (key: string) => Promise<boolean>;
 	waitForFileToExist: (key: string, maxWaitTimeSeconds?: number) => Promise<void>;
 	getPresignedUrl: (key: string, expiresInSeconds?: number) => Promise<string>;
+	deleteObject: (key: string) => Promise<void>;
+	copyObjectTo: (key: string, destBucket: string) => Promise<void>;
+	bucket: string;
 };
 
 const bufferStream = async (stream: Stream): Promise<Buffer> => {
@@ -67,7 +80,7 @@ const bufferStream = async (stream: Stream): Promise<Buffer> => {
 };
 
 export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Client => {
-	const { accessKeyId, secretAccessKey, bucket, ACL } = config;
+	const { accessKeyId, secretAccessKey, bucket, ACL, keepS3Host } = config;
 
 	const s3Client = new S3Client({
 		region: 'us-east-1',
@@ -79,19 +92,15 @@ export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Clie
 		},
 	});
 
-	const uploadFile = async (
-		key: string,
-		file: UploadInput,
-		buffer?: boolean,
-		contentLength?: number,
-	): Promise<UploadResult> => {
-		const body = buffer ? await bufferStream(file as Stream) : file;
+	const uploadFile: PubPubS3Client['uploadFile'] = async (key, file, options = {}) => {
+		const body = options.bufferStream ? await bufferStream(file as Stream) : file;
 		const putObjectCommand = new PutObjectCommand({
 			Bucket: bucket,
 			Key: key,
 			Body: body,
 			ACL,
-			...(!buffer && { ContentLength: contentLength }),
+			ContentType: options.contentType,
+			ContentDisposition: options.contentDisposition,
 		});
 		await s3Client.send(putObjectCommand);
 		return { url: `https://${bucket}/${key}` };
@@ -167,6 +176,9 @@ export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Clie
 		const url = await getSignedUrl(s3Client as any, command as any, {
 			expiresIn: expiresInSeconds,
 		});
+		if (keepS3Host) {
+			return url;
+		}
 		// Rewrite S3 hostname to custom domain so download URLs are consistent.
 		// Virtual-hosted: https://bucket.s3.region.amazonaws.com/key
 		// Path-style:     https://s3.region.amazonaws.com/bucket/key
@@ -182,6 +194,21 @@ export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Clie
 			);
 	};
 
+	const deleteObject = async (key: string) => {
+		await s3Client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+	};
+
+	const copyObjectTo = async (key: string, destBucket: string) => {
+		const encodedKey = encodeURIComponent(key).replace(/%2F/g, '/');
+		await s3Client.send(
+			new CopyObjectCommand({
+				Bucket: destBucket,
+				Key: key,
+				CopySource: `${bucket}/${encodedKey}`,
+			}),
+		);
+	};
+
 	return {
 		uploadFile,
 		uploadFileSplit,
@@ -190,6 +217,9 @@ export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Clie
 		waitForFileToExist,
 		retrieveFileHead,
 		getPresignedUrl,
+		deleteObject,
+		copyObjectTo,
+		bucket,
 	};
 };
 
@@ -209,4 +239,29 @@ export const exportsClient = createPubPubS3Client({
 	accessKeyId: env.AWS_ACCESS_KEY_ID,
 	secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
 	bucket: env.S3_BUCKET || 'journal-assets',
+});
+
+let privateExportsClient: PubPubS3Client | null = null;
+
+/** Client for PRIVATE_EXPORTS_BUCKET, or null when it is unset. */
+export const getPrivateExportsClient = () => {
+	const bucket = env.PRIVATE_EXPORTS_BUCKET;
+	if (!bucket) {
+		return null;
+	}
+	if (privateExportsClient?.bucket !== bucket) {
+		privateExportsClient = createPubPubS3Client({
+			accessKeyId: env.AWS_ACCESS_KEY_ID,
+			secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+			bucket,
+			keepS3Host: true,
+		});
+	}
+	return privateExportsClient;
+};
+
+export const scamClient = createPubPubS3Client({
+	accessKeyId: env.AWS_ACCESS_KEY_ID,
+	secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
+	bucket: 'reported-scams',
 });

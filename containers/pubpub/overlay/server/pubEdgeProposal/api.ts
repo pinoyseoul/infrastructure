@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { ForbiddenError } from 'server/utils/errors';
 import { wrap } from 'server/wrap';
 import { extractDoiFromUrl, isDoi } from 'utils/crossref/parseDoi';
 import { parseUrl } from 'utils/urls';
@@ -19,6 +20,9 @@ const ARK_IN_URL_REGEX = /\/(ark:\/?[0-9]+\/[a-zA-Z0-9_.\-]+)/i;
 router.get(
 	'/api/pubEdgeProposal',
 	wrap(async (req, res) => {
+		if (!req.user?.id) {
+			throw new ForbiddenError();
+		}
 		const { object } = req.query;
 		const objectStr = typeof object === 'string' ? object.trim() : '';
 		const url = parseUrl(objectStr);
@@ -38,8 +42,8 @@ router.get(
 		} else if (url) {
 			const arkMatch = url.pathname.match(ARK_IN_URL_REGEX);
 			const pub = arkMatch
-				? (await getPubDataFromArk(arkMatch[1])) || (await getPubDataFromUrl(url))
-				: await getPubDataFromUrl(url);
+				? (await getPubDataFromArk(arkMatch[1])) || (await getPubDataFromUrl(url, req.user.id))
+				: await getPubDataFromUrl(url, req.user.id);
 
 			if (pub) {
 				// @ts-expect-error ts-migrate(2322) FIXME: Type '{ targetPub: any; }' is not assignable to ty... Remove this comment to see the full error message

@@ -14,6 +14,7 @@ if (process.env.NODE_ENV !== "production") {
 		dsn: "https://abe1c84bbb3045bd982f9fea7407efaa@sentry.io/1505439",
 		environment: "prod",
 		tracesSampleRate: 1.0,
+		...require("utils/scrubErrorReport").scrubbedReportOptions(),
 	});
 }
 
@@ -35,7 +36,8 @@ if (noDatabaseTools.includes(process.argv[2])) {
 	if (!process.env.DATABASE_URL || process.env.DATABASE_URL.includes("@db:")) {
 		process.env.DATABASE_URL = "postgres://localhost:5432/unused";
 	}
-} else {
+} else if (process.argv[2] !== "backupDb") {
+	// Loading this also syncs the schema, whose locks block reads during a dump.
 	require("server/hooks");
 }
 
@@ -45,7 +47,9 @@ const commandFiles = {
 	backfillActivity: "./activityItem/allCommunities",
 	backfillCommunityActivity: "./activityItem/singleCommunityCli",
 	backfillCheckpoints: "./backfillCheckpoints",
+	backfillCommunityIssns: "./backfillCommunityIssns",
 	backfillDepositTargets: "./backfillDepositTargets",
+	backfillKfUsers: "./backfillKfUsers",
 	backup: "./backup/backup",
 	backupDb: "./backup-db",
 	bootstrapCheckpoints: "./bootstrapCheckpoints",
@@ -76,11 +80,13 @@ const commandFiles = {
 	migrate: "./migrate",
 	migrateRedshift: "./migrateRedshift",
 	refreshAnalyticsSummary: "./refreshAnalyticsSummary",
+	redepositDois: "./redepositDois",
+	rotateAccessHashes: "./rotateAccessHashes",
+	rotateAesKey: "./rotateAesKey",
 	migrateDash: "./dashboardMigrations/runMigrations",
 	migrateFirebasePaths: "./migrateFirebasePaths",
 	migration2020_05_06: "./migration2020_05_06",
 	migration2020_06_24: "./migration2020_06_24",
-	migrationCommunityTemplates: "./migrationCommunityTemplates",
 	migrationsDeprecated: "./migrationsDeprecated",
 	movePubs: "./movePubs",
 	pubCrawl: "./pubCrawl",

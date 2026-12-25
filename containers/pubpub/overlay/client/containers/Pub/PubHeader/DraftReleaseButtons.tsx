@@ -74,7 +74,7 @@ const DraftReleaseButtons = (props: DraftReleaseButtonsProps) => {
 				{!isReviewingPub && (
 					<Menu
 						className="releases-menu"
-						aria-label="Choose a historical release of this Pub"
+						aria-label="Choose a historical release of this Article"
 						disclosure={
 							<ResponsiveHeaderButton
 								icon="history"

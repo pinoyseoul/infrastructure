@@ -8,13 +8,14 @@ import crypto from 'crypto';
 import passport from 'passport';
 import { promisify } from 'util';
 
+import { kfClientAuthorization } from 'server/kf/oidc.server';
 import { provisionLocalUser } from 'server/kf/provisionLocalUser';
 import { User } from 'server/models';
 import { getSpamTagForUser } from 'server/spamTag/userQueries';
 import { verifyCaptchaPayload } from 'server/utils/captcha';
+import { DisposableEmailError } from 'server/utils/disposableEmail';
 import { assert } from 'utils/assert';
-import { getHashedUserId } from 'utils/caching/getHashedUserId';
-import { isDuqDuq, isProd } from 'utils/environment';
+import { setCacheCookie } from 'utils/caching/cacheCookie';
 
 type SetPasswordData = { hash: string; salt: string };
 type Step1Result = [types.UserWithPrivateFields, null] | [null, types.UserWithPrivateFields];
@@ -52,19 +53,15 @@ async function establishPubPubSession(req: any, res: any, user: types.UserWithPr
 
 	const logIn = promisify(req.logIn.bind(req));
 	await logIn(user);
-	const hashedUserId = getHashedUserId(user);
-
+	setCacheCookie(req, res, user);
 	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+	const isProdEnv = process.env.NODE_ENV === 'production';
 	const cookieOpts = {
-		domain: isProd() ? `.${baseDomain}` : undefined,
+		domain: isProdEnv ? `.${baseDomain}` : undefined,
 		path: '/',
 		sameSite: 'lax' as const,
-		secure: isProd(),
+		secure: isProdEnv,
 	};
-	res.cookie('pp-lic', `pp-li-${hashedUserId}`, {
-		...cookieOpts,
-		maxAge: 30 * 24 * 60 * 60 * 1000,
-	});
 	res.clearCookie('os_sso_pause', cookieOpts);
 	res.clearCookie('os_sso_pause', { path: '/' });
 }
@@ -85,7 +82,7 @@ function mapEstablishError(err: Error): LoginResult | null {
 
 /**
  * Verify the SDK's sha3-prehashed password against kf-auth's source-of-truth
- * via the Bearer-authenticated internal route. We don't use Better Auth's
+ * via the internal route, as PubPub's own OAuth client (HTTP Basic). We don't use Better Auth's
  * public `/api/auth/sign-in/email` because (a) it enforces an Origin check
  * (`MISSING_OR_NULL_ORIGIN`) intended for browsers, and (b) it would mint a
  * kf-auth session we'd only have to clean up. The internal route just
@@ -98,9 +95,9 @@ async function performKfAuthLogin(req: any, res: any): Promise<LoginResult> {
 		process.env.OIDC_ISSUER_INTERNAL_URL ??
 		process.env.OIDC_ISSUER_URL ??
 		'';
-	const apiKey = process.env.AUTH_INTERNAL_API_KEY ?? '';
-	if (!apiUrl || !apiKey) {
-		console.error('Legacy /api/login: AUTH_INTERNAL_API_URL/KEY not configured');
+	const authorization = kfClientAuthorization();
+	if (!apiUrl || !authorization) {
+		console.error('Legacy /api/login: KF Auth URL or client credentials not configured');
 		return { status: 500, body: 'Authentication service not configured' } as const;
 	}
 
@@ -110,7 +107,7 @@ async function performKfAuthLogin(req: any, res: any): Promise<LoginResult> {
 			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
-				Authorization: `Bearer ${apiKey}`,
+				Authorization: authorization,
 			},
 			body: JSON.stringify({
 				email: req.body.email,
@@ -147,7 +144,15 @@ async function performKfAuthLogin(req: any, res: any): Promise<LoginResult> {
 		return { status: 401, body: 'Login attempt failed' } as const;
 	}
 
-	const user = await provisionLocalUser(payload.userId, { email: req.body.email });
+	let user: Awaited<ReturnType<typeof provisionLocalUser>>;
+	try {
+		user = await provisionLocalUser(payload.userId, { email: req.body.email });
+	} catch (err) {
+		if (err instanceof DisposableEmailError) {
+			return { status: 403, body: err.message } as const;
+		}
+		throw err;
+	}
 
 	try {
 		await establishPubPubSession(req, res, user);
@@ -263,9 +268,9 @@ function performLegacyLocalLogin(req: any, res: any): Promise<LoginResult> {
 
 const performLogin = async (req: any, res: any): Promise<LoginResult> => {
 	applyDeprecationHeaders(res);
-	// Production sets both — the key is the discriminator since AUTH_INTERNAL_API_URL
-	// falls back to OIDC_* defaults. Tests omit the key and take the legacy path.
-	if (process.env.AUTH_INTERNAL_API_KEY) {
+	// Production sets the client secret; the URL can't decide, since it falls back to
+	// OIDC_* defaults. Tests omit the secret and take the legacy path.
+	if (kfClientAuthorization()) {
 		return performKfAuthLogin(req, res);
 	}
 	return performLegacyLocalLogin(req, res);

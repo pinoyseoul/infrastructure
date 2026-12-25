@@ -17,7 +17,7 @@ import { communityUrl } from 'utils/canonicalUrls';
 // Donorbox widget removed in compliance with Diamond Open Access policy
 
 const CommunityCreatedView = ({ subdomain, orgName }: { subdomain: string; orgName?: string }) => {
-	const url = communityUrl({ subdomain });
+	const url = `${communityUrl({ subdomain })}/auth/login?return_to=/`;
 
 	return (
 		<div className="community-created-layout">
@@ -136,7 +136,7 @@ const CommunityCreate = (props: Props) => {
 			} else if (typeof error === 'string') {
 				setCreateError(error);
 			} else {
-				setCreateError('Error Creating Community');
+				setCreateError('Error Creating Journal');
 			}
 			return;
 		}
@@ -163,7 +163,7 @@ const CommunityCreate = (props: Props) => {
 			<GridWrapper containerClassName={isCreated ? undefined : hasOrg ? 'wide' : 'small'}>
 				{!loginData.id && (
 					<NonIdealState
-						title="To create your community, create an account or login."
+						title="To create your journal, create an account or login."
 						// @ts-expect-error ts-migrate(2322) FIXME: Type '{ title: string; visual: string; action: Ele... Remove this comment to see the full error message
 						visual="error"
 						action={
@@ -182,7 +182,7 @@ const CommunityCreate = (props: Props) => {
 				{loginData.id && !isCreated && (
 					<div className={hasOrg ? 'org-create-layout' : ''}>
 						<div className={hasOrg ? 'org-create-left' : ''}>
-							<h1>{hasOrg ? <>Create a New Community</> : 'Create Community'}</h1>
+							<h1>{hasOrg ? <>Create a New Journal</> : 'Create Journal'}</h1>
 							{hasOrg && (
 								<div
 									className="org-context-banner"
@@ -205,22 +205,22 @@ const CommunityCreate = (props: Props) => {
 							)}
 							{hasOrg ? (
 								<p>
-									Communities created within an org are automatically approved and
-									publicly visible. Metadata about your community will be visible
-									to org managers. You can disconnect your community from the org
-									at any time. By creating this community, you agree to our{' '}
+									Journals created within an org are automatically approved and
+									publicly visible. Metadata about your journal will be visible
+									to org managers. You can disconnect your journal from the org
+									at any time. By creating this journal, you agree to our{' '}
 									<a href="/legal/terms">Terms of Service</a> and{' '}
 									<a href="/legal/aup">Acceptable Use Policy</a>.
 								</p>
 							) : (
 								<p>
-									New communities are currently subject to approval for compliance
+									New journals are currently subject to approval for compliance
 									with our <a href="/legal/terms">Terms of Service</a> and{' '}
 									<a href="/legal/aup">Acceptable Use Policy</a>. Before approval,
 									all features and functionality are available, but only logged in
-									Members will be able to view the community. When you're ready
-									for your community to be publicly visible, you can request
-									approval from within the community.
+									Members will be able to view the journal. When you're ready
+									for your journal to be publicly visible, you can request
+									approval from within the journal.
 								</p>
 							)}
 							{hasOrg && (
@@ -240,7 +240,7 @@ const CommunityCreate = (props: Props) => {
 						</div>
 						<div className={hasOrg ? 'org-create-right' : ''}>
 							{hasOrg && (
-								<h2 className="org-create-form-heading">Community Details</h2>
+								<h2 className="org-create-form-heading">Journal Details</h2>
 							)}
 							<form onSubmit={onCreateSubmit}>
 								<Honeypot name="website" />
@@ -253,8 +253,8 @@ const CommunityCreate = (props: Props) => {
 									error={
 										createError
 											? createError === 'URL already used'
-												? 'URL already in use by another community'
-												: 'Error Creating Community'
+												? 'URL already in use by another journal'
+												: 'Error Creating Journal'
 											: undefined
 									}
 								/>
@@ -278,14 +278,14 @@ const CommunityCreate = (props: Props) => {
 										style={{ marginBottom: 16 }}
 									>
 										{selectedTemplateId === CLONE_MARKER
-											? 'The community logo and accent colors will be copied from the selected community.'
-											: 'The community logo and accent colors will be set by the selected template.'}
+											? 'The journal logo and accent colors will be copied from the selected journal.'
+											: 'The journal logo and accent colors will be set by the selected template.'}
 									</Callout>
 								) : (
 									<>
 										<ImageUpload
 											htmlFor="large-header-logo-upload"
-											label="Community Logo"
+											label="Journal Logo"
 											defaultImage={heroLogo}
 											height={60}
 											width={150}
@@ -333,7 +333,7 @@ const CommunityCreate = (props: Props) => {
 									name="create"
 									type="submit"
 									className={`${Classes.BUTTON} ${Classes.INTENT_PRIMARY} create-account-button`}
-									text="Create Community"
+									text="Create Journal"
 									disabled={
 										!subdomain ||
 										!title ||

@@ -609,13 +609,16 @@ export const fetchPubContent = async (pubUrl: string) => {
 	return { content: release.doc.content, title: pub.title, slug: pub.slug };
 };
 
+/** With orgId, the URL must point into a community that org owns */
+type SourceOptions = { orgId?: string | null };
+
 /**
  * Given a page URL, resolve the community and fetch the page data (title, slug, layout, etc.).
  * Page URLs look like: https://community.pubpub.org/page-slug
  * The slug is the first path segment (pages are top-level routes, not under /page/).
  */
-export const fetchPageByUrl = async (pageUrl: string) => {
-	const { communityId, slug } = await resolveUrlToCommunityAndSlug(pageUrl);
+export const fetchPageByUrl = async (pageUrl: string, options: SourceOptions = {}) => {
+	const { communityId, slug } = await resolveUrlToCommunityAndSlug(pageUrl, options);
 
 	const page = await Page.findOne({
 		where: { communityId, slug },
@@ -639,8 +642,8 @@ export const fetchPageByUrl = async (pageUrl: string) => {
  * Given a collection URL, resolve the community and fetch the collection data.
  * Collection URLs look like: https://community.pubpub.org/collection-slug
  */
-export const fetchCollectionByUrl = async (collectionUrl: string) => {
-	const { communityId, slug } = await resolveUrlToCommunityAndSlug(collectionUrl);
+export const fetchCollectionByUrl = async (collectionUrl: string, options: SourceOptions = {}) => {
+	const { communityId, slug } = await resolveUrlToCommunityAndSlug(collectionUrl, options);
 
 	const collection = await Collection.findOne({
 		where: { communityId, slug },
@@ -676,6 +679,7 @@ export const fetchCollectionByUrl = async (collectionUrl: string) => {
  */
 async function resolveUrlToCommunityAndSlug(
 	input: string,
+	options: SourceOptions = {},
 ): Promise<{ communityId: string; slug: string }> {
 	const trimmed = input.trim();
 	const normalized = trimmed.includes('://') ? trimmed : `https://${trimmed}`;
@@ -695,16 +699,19 @@ async function resolveUrlToCommunityAndSlug(
 	if (pubpubMatch) {
 		community = await Community.findOne({
 			where: { subdomain: pubpubMatch[1] },
-			attributes: ['id'],
+			attributes: ['id', 'orgId'],
 		});
 	} else {
 		community = await Community.findOne({
 			where: { domain: hostname },
-			attributes: ['id'],
+			attributes: ['id', 'orgId'],
 		});
 	}
 	if (!community) {
 		throw new Error(`No community found for "${hostname}"`);
+	}
+	if (options.orgId && community.orgId !== options.orgId) {
+		throw new Error(`"${hostname}" is not a community this org owns`);
 	}
 
 	// Extract slug — first non-empty path segment

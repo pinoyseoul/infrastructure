@@ -68,6 +68,7 @@ const commandFiles = {
 	figurelist: "./figurelist",
 	discoverBrokenDois: "./fix-dois/discover",
 	fixDois: "./fix-dois/fix",
+	obraaSync: "./obraaSync",
 	firebaseDownload: "./firebaseDownload",
 	verifyDois: "./fix-dois/verify",
 	flattenBranchHistory: "./flattenBranchHistory",

@@ -193,6 +193,25 @@ export const envSchema = z.object({
 		.optional()
 		.describe('Base URL for the Underlay API (defaults to https://underlay.org/api)'),
 
+	// ── OBRAA (Open Bond for Rights & Asset Authenticity) ────────────────
+	OBRAA_API_URL: z
+		.string()
+		.url()
+		.optional()
+		.describe('OBRAA resolver API base URL (defaults to https://dx.obraa.org)'),
+	OBRAA_API_TOKEN: z
+		.string()
+		.optional()
+		.describe('OBRAA organization partner bearer token (ob_partner_...)'),
+	OBRAA_TDM_RESERVATION: booleanish.describe(
+		'Default TDM/AI scraping reservation flag for published works (default: true)',
+	),
+	OBRAA_AI_DISCLOSURE: z
+		.enum(['none', 'editorial_assist', 'computational_tool', 'synthetic'])
+		.optional()
+		.describe('Default AI disclosure value for OBRAA metadata records'),
+	OBRAA_TIMEOUT_MS: optionalInt.describe('OBRAA HTTP request timeout in ms (default: 6000)'),
+
 	// ── Backup / Misc ───────────────────────────────────────────────────
 	BACKUPS_SECRET: z.string().optional().describe('GPG passphrase for encrypting backups'),
 	DEBUG_LOG: z.string().optional().describe('Enable verbose debug logging'),

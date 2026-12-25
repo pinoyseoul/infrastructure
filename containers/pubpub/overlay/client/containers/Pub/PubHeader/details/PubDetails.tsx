@@ -5,7 +5,7 @@ import React from 'react';
 import dateFormat from 'dateformat';
 
 import { ClickToCopyButton, ContributorsList } from 'components';
-import { collectionUrl } from 'utils/canonicalUrls';
+import { collectionUrl, doiUrl } from 'utils/canonicalUrls';
 import { getAllPubContributors } from 'utils/contributors';
 import { usePageContext } from 'utils/hooks';
 import {
@@ -82,9 +82,7 @@ const PubDetails = (props: Props) => {
 								{pubData.doi.startsWith('ark:') ? 'ARK' : (pubData.doi.startsWith('10.') ? 'DOI' : 'Identifier')}
 							</h6>{' '}
 							<ClickToCopyButton
-								copyString={
-									pubData.doi.startsWith('ark:') ? `https://n2t.net/${pubData.doi}` : `https://doi.org/${pubData.doi}`
-								}
+								copyString={doiUrl(pubData.doi)}
 								className="click-to-copy"
 								beforeCopyPrompt="Copy identifier link"
 							>

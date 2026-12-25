@@ -84,13 +84,23 @@ router.get('/pub/:slug', async (req, res, next) => {
 	}
 });
 
-/* Resolve Archival Resource Keys (e.g. /ark:14373/j1ykzenf63 or /ark:/14373/c1preprints) */
+/* Resolve Archival Resource Keys (e.g. /ark:14373/j1ykzenf63 or /ark:/14373/c1preprints)
+ * Supports RFC 9043 inflections:
+ *   ?info or ?   -> ERC (Electronic Resource Citation) brief metadata (text/plain)
+ *   ??           -> Persistence commitment statement for NAAN 14373 (text/plain)
+ */
 router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) => {
 	try {
 		const naan = req.params[1];
 		const name = req.params[2];
 		const modernArk = `ark:${naan}/${name}`.toLowerCase();
 		const legacyArk = `ark:/${naan}/${name}`.toLowerCase();
+
+		// Detect RFC 9043 ? (ERC metadata) or ?? (commitment statement) inflections from raw URL
+		const rawQueryIndex = req.originalUrl.indexOf('?');
+		const rawQuery = rawQueryIndex >= 0 ? req.originalUrl.slice(rawQueryIndex) : '';
+		const isCommitmentInflection = rawQuery === '??';
+		const isErcInflection = rawQuery === '?' || rawQuery === '?info';
 
 		/* 1. Try resolving an Article (Pub) */
 		const pubData = (await Pub.findOne({
@@ -100,8 +110,8 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 					{ doi: { [Op.iLike]: legacyArk } },
 				],
 			},
-			attributes: ['id', 'slug'],
-			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain'] }],
+			attributes: ['id', 'slug', 'title', 'customPublishedAt', 'createdAt'],
+			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain', 'title'] }],
 		})) as DefinitelyHas<Pub, 'community'>;
 
 		const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
@@ -110,7 +120,40 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 			const targetDomain = pubData.community.domain
 				? pubData.community.domain
 				: `${pubData.community.subdomain}.${baseDomain}`;
-			return res.redirect(301, `https://${targetDomain}/pub/${pubData.slug}`);
+			const targetUrl = `https://${targetDomain}/pub/${pubData.slug}`;
+
+			if (isCommitmentInflection) {
+				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+				return res.status(200).send(
+					[
+						'erc-support:',
+						'who: OBRA Incorporated (OpenScience.ph) | NAAN 14373',
+						'what: Permanent scholarly article archival and open resolution commitment',
+						'when: 2026',
+						`where: ${targetUrl}`,
+						'policy: OpenScience.ph commits to long-term persistence and open resolution of works assigned under NAAN 14373.',
+					].join('\n'),
+				);
+			}
+
+			if (isErcInflection) {
+				const whenDate = (pubData.customPublishedAt || pubData.createdAt)
+					? new Date(pubData.customPublishedAt || pubData.createdAt).toISOString().slice(0, 10)
+					: '(:unav)';
+				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+				return res.status(200).send(
+					[
+						'erc:',
+						`who: ${pubData.community.title || 'OpenScience.ph'}`,
+						`what: ${pubData.title || 'Untitled Article'}`,
+						`when: ${whenDate}`,
+						`where: ${targetUrl}`,
+						`ark: ${modernArk}`,
+					].join('\n'),
+				);
+			}
+
+			return res.redirect(301, targetUrl);
 		}
 
 		/* 2. Try resolving a Collection / Issue */
@@ -123,15 +166,48 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 					{ 'metadata.doi': { [Op.iLike]: legacyArk } },
 				],
 			},
-			attributes: ['id', 'slug'],
-			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain'] }],
+			attributes: ['id', 'slug', 'title', 'createdAt'],
+			include: [{ model: Community, as: 'community', attributes: ['subdomain', 'domain', 'title'] }],
 		})) as DefinitelyHas<Collection, 'community'>;
 
 		if (collectionData) {
 			const targetDomain = collectionData.community.domain
 				? collectionData.community.domain
 				: `${collectionData.community.subdomain}.${baseDomain}`;
-			return res.redirect(301, `https://${targetDomain}/${collectionData.slug}`);
+			const targetUrl = `https://${targetDomain}/${collectionData.slug}`;
+
+			if (isCommitmentInflection) {
+				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+				return res.status(200).send(
+					[
+						'erc-support:',
+						'who: OBRA Incorporated (OpenScience.ph) | NAAN 14373',
+						'what: Permanent scholarly issue/collection archival and open resolution commitment',
+						'when: 2026',
+						`where: ${targetUrl}`,
+						'policy: OpenScience.ph commits to long-term persistence and open resolution of collections assigned under NAAN 14373.',
+					].join('\n'),
+				);
+			}
+
+			if (isErcInflection) {
+				const whenDate = collectionData.createdAt
+					? new Date(collectionData.createdAt).toISOString().slice(0, 10)
+					: '(:unav)';
+				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+				return res.status(200).send(
+					[
+						'erc:',
+						`who: ${collectionData.community.title || 'OpenScience.ph'}`,
+						`what: ${collectionData.title || 'Untitled Collection'}`,
+						`when: ${whenDate}`,
+						`where: ${targetUrl}`,
+						`ark: ${modernArk}`,
+					].join('\n'),
+				);
+			}
+
+			return res.redirect(301, targetUrl);
 		}
 
 		return next();

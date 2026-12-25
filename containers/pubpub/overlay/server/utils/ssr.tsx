@@ -5,6 +5,7 @@ import React from 'react';
 import * as ReactBeautifulDnD from 'react-beautiful-dnd';
 import ReactDOMServer from 'react-dom/server';
 
+import { doiUrl } from 'utils/canonicalUrls';
 import { isProd } from 'utils/environment';
 
 export const renderToNodeStream = (res, reactElement) => {
@@ -413,15 +414,15 @@ export const generateMetaComponents = (metaProps: MetaProps) => {
 			description: textAbstract || description || undefined,
 			datePublished: publishedAt ? publishedAt.toISOString() : undefined,
 			url: url || undefined,
-			sameAs: finalDoi
-				? finalDoi.startsWith('ark:')
-					? `https://n2t.net/${finalDoi}`
-					: `https://doi.org/${finalDoi}`
-				: undefined,
+			sameAs: finalDoi ? doiUrl(finalDoi) : undefined,
 			identifier: finalDoi
 				? {
 						'@type': 'PropertyValue',
-						propertyID: finalDoi.startsWith('ark:') ? 'ARK' : 'DOI',
+						propertyID: finalDoi.startsWith('ark:')
+							? 'ARK'
+							: finalDoi.startsWith('10.')
+								? 'DOI'
+								: 'Identifier',
 						value: finalDoi,
 				  }
 				: undefined,

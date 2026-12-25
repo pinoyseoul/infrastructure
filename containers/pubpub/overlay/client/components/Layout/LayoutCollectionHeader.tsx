@@ -6,6 +6,7 @@ import React from 'react';
 import { Button } from 'reakit/Button';
 
 import { ClickToCopyButton, ContributorAvatars, GridWrapper, Icon } from 'components';
+import { doiUrl } from 'utils/canonicalUrls';
 import getCollectionDoi from 'utils/collections/getCollectionDoi';
 import {
 	formattedMetadata,
@@ -84,8 +85,8 @@ const LayoutCollectionHeader = (props: Props) => {
 		doi && !hiddenMetadataFields?.includes('doi') && (
 			<ClickToCopyButton
 				className="click-to-copy"
-				copyString={doi.startsWith('ark:') ? `https://n2t.net/${doi}` : `https://doi.org/${doi}`}
-				beforeCopyPrompt={doi.startsWith('ark:') ? 'Copy ARK link' : 'Copy doi.org link'}
+				copyString={doiUrl(doi)}
+				beforeCopyPrompt={doi.startsWith('ark:') ? 'Copy ARK link' : 'Copy identifier link'}
 				icon={null}
 				small
 				key={2}

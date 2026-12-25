@@ -1,14 +1,9 @@
 import type { RelationTypeName } from 'utils/pubEdge/relations';
 
-import cheerio from 'cheerio';
+import { Op } from 'sequelize';
 
-import { env } from 'server/env';
-import { type ExternalPublication, type Pub, PubEdge } from 'server/models';
+import { Collection, type ExternalPublication, Pub, PubEdge } from 'server/models';
 import { getPubEdgeIncludes } from 'server/utils/queryHelpers/pubEdgeOptions';
-import { pubEdgeQueries, runQueries } from 'server/utils/scrape';
-import { extractDoiFromUrl } from 'utils/crossref/parseDoi';
-import { assignNotNull } from 'utils/objects';
-import { parseUrl } from 'utils/urls';
 
 export type RelationshipIssue = {
 	type:
@@ -33,89 +28,30 @@ type PubEdgeWithRelations = PubEdge & {
 	externalPublication?: ExternalPublication;
 };
 
-const REVIEW_RELATION_TYPES: RelationTypeName[] = ['review', 'rejoinder'];
+const ARK_PATTERN = /^ark:\/?\d+\/[a-zA-Z0-9_.\-/]+$/i;
+const DOI_PATTERN = /^10\.\d{4,9}\/[-._;()/:a-zA-Z0-9]+$/i;
+const HANDLE_PATTERN = /^hdl:[^\s]+$/i;
+const HTTP_PATTERN = /^https?:\/\/[^\s]+$/i;
 
-const isReviewRelationType = (relationType: RelationTypeName) =>
-	REVIEW_RELATION_TYPES.includes(relationType);
-
-const isTestEnvironment = () => {
-	const submissionUrl = env.DOI_SUBMISSION_URL ?? '';
-	return submissionUrl.includes('test') || submissionUrl.includes('sandbox');
+export const isValidArkOrExternalIdentifier = (value: string): boolean => {
+	const trimmed = value.trim();
+	return (
+		ARK_PATTERN.test(trimmed) ||
+		DOI_PATTERN.test(trimmed) ||
+		HANDLE_PATTERN.test(trimmed) ||
+		HTTP_PATTERN.test(trimmed)
+	);
 };
 
-const checkDoiRegistrar = async (doi: string): Promise<'crossref' | 'other' | 'unknown'> => {
-	try {
-		const response = await fetch(`https://doi.org/ra/${doi}`);
-		if (!response.ok) {
-			return 'unknown';
-		}
-		const data = (await response.json()) as Array<{ RA?: string }>;
-		if (data[0]?.RA?.toLowerCase() === 'crossref') {
-			return 'crossref';
-		}
-		return 'other';
-	} catch {
-		return 'unknown';
+export const normalizeArkIdentifier = (value: string): string => {
+	const trimmed = value.trim();
+	if (/^ark:\//i.test(trimmed)) {
+		return `ark:${trimmed.slice(5)}`.toLowerCase();
 	}
-};
-
-// useTestApi: for internal dois, use the test api in test environment
-const checkDoiExistsInCrossref = async (doi: string): Promise<boolean> => {
-	try {
-		if (isTestEnvironment()) {
-			const response = await fetch(
-				`https://test.crossref.org/search/doi?usr=admin@openscience.ph&doi=${encodeURIComponent(doi)}`,
-			);
-			if (!response.ok) {
-				return false;
-			}
-			const xml = await response.text();
-			console.log('response for test api', doi, xml);
-
-			return xml.includes('status="resolved"');
-		}
-
-		const response = await fetch(`https://api.crossref.org/works/${doi}?mailto=admin@openscience.ph`);
-		return response.ok;
-	} catch {
-		return false;
+	if (/^ark:/i.test(trimmed)) {
+		return trimmed.toLowerCase();
 	}
-};
-
-const createExternalPublicationFromMicrodata = ($: ReturnType<typeof cheerio.load>) => {
-	const script = $('script[type="application/ld+json"]').get(0);
-	if (!script) {
-		return {};
-	}
-
-	try {
-		const parsed = JSON.parse($(script as any).html() || '');
-		return {
-			title: parsed.headline || parsed.alternativeHeadline || null,
-			description: parsed.description || null,
-			contributors: parsed.author ? parsed.author.map((p: { name: string }) => p.name) : [],
-			publicationDate: parsed.datePublished ? new Date(parsed.datePublished) : null,
-		};
-	} catch {
-		return {};
-	}
-};
-
-const extractDoiFromWebPage = async (url: string): Promise<string | null> => {
-	try {
-		const response = await fetch(url);
-		if (!response.ok) {
-			return null;
-		}
-
-		const $ = cheerio.load(await response.text());
-		const fromSelectors = runQueries($, pubEdgeQueries);
-		const fromMicrodata = createExternalPublicationFromMicrodata($);
-		const combined = assignNotNull({}, fromMicrodata, fromSelectors);
-		return combined.doi || null;
-	} catch {
-		return null;
-	}
+	return trimmed;
 };
 
 const getEdgeTarget = (edge: PubEdgeWithRelations, isInbound: boolean) => {
@@ -140,115 +76,100 @@ const checkEdgeForIssues = async (
 		return null;
 	}
 
+	// ARK-native validation: verify internal linked articles have valid ARK or external PID syntax
 	if (target.type === 'internal') {
 		const { pub } = target;
 		if (!pub.doi) {
 			return null;
 		}
-
-		const existsInCrossref = await checkDoiExistsInCrossref(pub.doi);
-		if (existsInCrossref) {
-			return null;
+		if (!isValidArkOrExternalIdentifier(pub.doi)) {
+			return {
+				type: 'internal_not_deposited',
+				message: `"${pub.title}" has an invalid persistent identifier format (${pub.doi}). Expected an ARK (ark:14373/...), external DOI (10.xxxx/...), Handle, or permanent URL.`,
+				edgeId: edge.id,
+				targetTitle: pub.title,
+				targetDoi: pub.doi,
+				relationType: edge.relationType,
+				targetPubId: pub.id,
+				targetPubSlug: pub.slug,
+				targetCommunitySubdomain: pub.community?.subdomain,
+			};
 		}
-
-		return {
-			type: 'internal_not_deposited',
-			message: `"${pub.title}" has DOI ${pub.doi} assigned but it does not exist in Crossref. Deposit "${pub.title}" first, or disconnect it and deposit this Pub first.`,
-			edgeId: edge.id,
-			targetTitle: pub.title,
-			targetDoi: pub.doi,
-			relationType: edge.relationType,
-			targetPubId: pub.id,
-			targetPubSlug: pub.slug,
-			targetCommunitySubdomain: pub.community?.subdomain,
-		};
-	}
-
-	// strict doi validation only for reviews
-	const isReview = isReviewRelationType(edge.relationType);
-	if (!isReview) {
 		return null;
 	}
 
-	const { externalPublication } = target;
-	const doi = externalPublication.doi ?? extractDoiFromUrl(parseUrl(externalPublication.url));
-
-	if (doi) {
-		const registrar = await checkDoiRegistrar(doi);
-		if (registrar === 'other') {
-			return {
-				type: 'external_doi_not_crossref_registrar',
-				message: `DOI ${doi} for "${externalPublication.title}" is not a Crossref DOI. Peer reviews can only link to Crossref DOIs.`,
-				edgeId: edge.id,
-				targetTitle: externalPublication.title,
-				targetDoi: doi,
-				relationType: edge.relationType,
-			};
-		}
-
-		const existsInCrossref = await checkDoiExistsInCrossref(doi);
-		if (!existsInCrossref) {
-			return {
-				type: 'external_doi_not_in_crossref',
-				message: `DOI ${doi} for "${externalPublication.title}" was not found in Crossref.`,
-				edgeId: edge.id,
-				targetTitle: externalPublication.title,
-				targetDoi: doi,
-				relationType: edge.relationType,
-			};
-		}
-
-		return null;
-	}
-
-	if (externalPublication.url) {
-		const foundDoi = await extractDoiFromWebPage(externalPublication.url);
-		if (foundDoi) {
-			const registrar = await checkDoiRegistrar(foundDoi);
-			if (registrar === 'other') {
-				return {
-					type: 'external_doi_not_crossref_registrar',
-					message: `DOI ${foundDoi} for "${externalPublication.title}" is not a Crossref DOI. Peer reviews can only link to Crossref DOIs.`,
-					edgeId: edge.id,
-					targetTitle: externalPublication.title,
-					targetDoi: foundDoi,
-					targetUrl: externalPublication.url,
-					relationType: edge.relationType,
-				};
-			}
-
-			const existsInCrossref = await checkDoiExistsInCrossref(foundDoi);
-			if (!existsInCrossref) {
-				return {
-					type: 'external_doi_not_in_crossref',
-					message: `DOI ${foundDoi} for "${externalPublication.title}" was not found in Crossref.`,
-					edgeId: edge.id,
-					targetTitle: externalPublication.title,
-					targetDoi: foundDoi,
-					targetUrl: externalPublication.url,
-					relationType: edge.relationType,
-				};
-			}
-
-			return null;
-		}
-
-		return {
-			type: 'external_url_no_doi_found',
-			message: `Could not find a DOI for "${externalPublication.title}". Please add a DOI manually to the connection.`,
-			edgeId: edge.id,
-			targetTitle: externalPublication.title,
-			targetUrl: externalPublication.url,
-			relationType: edge.relationType,
-		};
-	}
-
+	// External publications are optional links (DOI, ARK, Handle, or URL) — never block on Crossref registrar checks
 	return null;
 };
 
 export const validatePubRelationshipsForDeposit = async (
 	pubId: string,
 ): Promise<RelationshipIssue[]> => {
+	const pub = await Pub.findByPk(pubId, { attributes: ['id', 'title', 'slug', 'doi'] });
+	const issues: RelationshipIssue[] = [];
+
+	// Validate the article's own identifier syntax and uniqueness if already assigned
+	if (pub?.doi) {
+		const trimmed = pub.doi.trim();
+		if (!isValidArkOrExternalIdentifier(trimmed)) {
+			issues.push({
+				type: 'internal_not_deposited',
+				message: `Assigned identifier "${trimmed}" is not a valid ARK, DOI, Handle, or URL.`,
+				edgeId: `self-format-${pub.id}`,
+				targetTitle: pub.title,
+				targetDoi: trimmed,
+				relationType: 'supplement',
+				targetPubId: pub.id,
+				targetPubSlug: pub.slug,
+			});
+		} else if (/^ark:/i.test(trimmed)) {
+			const modernArk = normalizeArkIdentifier(trimmed);
+			const legacyArk = modernArk.replace(/^ark:/i, 'ark:/');
+			const [duplicatePub, duplicateCollection] = await Promise.all([
+				Pub.findOne({
+					where: {
+						id: { [Op.ne]: pub.id },
+						[Op.or]: [
+							{ doi: { [Op.iLike]: modernArk } },
+							{ doi: { [Op.iLike]: legacyArk } },
+						],
+					},
+					attributes: ['id', 'title', 'slug'],
+				}),
+				Collection.findOne({
+					where: {
+						[Op.or]: [
+							{ doi: { [Op.iLike]: modernArk } },
+							{ doi: { [Op.iLike]: legacyArk } },
+						],
+					},
+					attributes: ['id', 'title', 'slug'],
+				}),
+			]);
+			if (duplicatePub) {
+				issues.push({
+					type: 'internal_not_deposited',
+					message: `ARK "${trimmed}" is already assigned to another article ("${duplicatePub.title}").`,
+					edgeId: `self-dup-pub-${pub.id}`,
+					targetTitle: duplicatePub.title,
+					targetDoi: trimmed,
+					relationType: 'supplement',
+					targetPubId: duplicatePub.id,
+					targetPubSlug: duplicatePub.slug,
+				});
+			} else if (duplicateCollection) {
+				issues.push({
+					type: 'internal_not_deposited',
+					message: `ARK "${trimmed}" is already assigned to a collection/issue ("${duplicateCollection.title}").`,
+					edgeId: `self-dup-col-${pub.id}`,
+					targetTitle: duplicateCollection.title,
+					targetDoi: trimmed,
+					relationType: 'supplement',
+				});
+			}
+		}
+	}
+
 	const [edges, inboundEdges] = await Promise.all([
 		PubEdge.findAll({
 			where: { pubId },
@@ -269,7 +190,9 @@ export const validatePubRelationshipsForDeposit = async (
 		),
 	]);
 
-	return [...edgeIssues, ...inboundIssues].filter(
-		(issue): issue is RelationshipIssue => issue !== null,
-	);
+	return [
+		...issues,
+		...edgeIssues.filter((issue): issue is RelationshipIssue => issue !== null),
+		...inboundIssues.filter((issue): issue is RelationshipIssue => issue !== null),
+	];
 };

@@ -5,7 +5,7 @@ import { Collection, CollectionPub, Community, Pub, PubAttribution, Release, Use
 import { getInitialData } from 'server/utils/initData';
 import { hostIsValid } from 'server/utils/routes';
 import { wrap } from 'server/wrap';
-import { communityUrl, pubUrl } from 'utils/canonicalUrls';
+import { communityUrl, doiUrl, pubUrl } from 'utils/canonicalUrls';
 
 export const router = Router();
 
@@ -230,11 +230,7 @@ const handleOaiRequest = async (req: any, res: any) => {
 
 					const finalDoi = (pub as any).doi;
 					if (finalDoi) {
-						if (finalDoi.startsWith('ark:')) {
-							dc.ele('dc:identifier', `https://n2t.net/${finalDoi}`);
-						} else {
-							dc.ele('dc:identifier', `https://doi.org/${finalDoi}`);
-						}
+						dc.ele('dc:identifier', doiUrl(finalDoi));
 					}
 
 					dc.ele('dc:identifier', pubCanonicalUrl);
@@ -349,11 +345,7 @@ const handleOaiRequest = async (req: any, res: any) => {
 
 			const finalDoi = (pub as any).doi;
 			if (finalDoi) {
-				if (finalDoi.startsWith('ark:')) {
-					dc.ele('dc:identifier', `https://n2t.net/${finalDoi}`);
-				} else {
-					dc.ele('dc:identifier', `https://doi.org/${finalDoi}`);
-				}
+				dc.ele('dc:identifier', doiUrl(finalDoi));
 			}
 
 			dc.ele('dc:identifier', pubCanonicalUrl);

@@ -1,0 +1,320 @@
+import type { DocJson } from 'types';
+
+import type { NotesData, PubMetadata } from './types';
+
+import React from 'react';
+
+import fs from 'fs';
+import path from 'path';
+import ReactDOMServer from 'react-dom/server';
+
+import { editorSchema, renderStatic } from 'components/Editor';
+import { intersperse, unique } from 'utils/arrays';
+import { doiUrl } from 'utils/canonicalUrls';
+
+import { renderNotesForListing } from '../../../utils/notes';
+import SimpleNotesList from './SimpleNotesList';
+import { digestCitation, getAffiliations, getDedupedAffliations } from './util';
+
+const nonExportableNodeTypes = ['discussion'];
+
+const fontsHref = 'https://assets.pubpub.org/_fonts/8da286c6/fonts.css';
+
+let cachedCss: string | null = null;
+
+const getStaticCss = (): string => {
+	if (cachedCss) {
+		return cachedCss;
+	}
+	const cssPath = path.join(__dirname, 'styles', 'printDocument.css');
+	if (!fs.existsSync(cssPath)) {
+		throw new Error(
+			`Export CSS not found at ${cssPath}. Run 'pnpm run build:export-css' to generate it.`,
+		);
+	}
+	cachedCss = fs.readFileSync(cssPath).toString();
+	return cachedCss;
+};
+
+export const filterNonExportableNodes = (nodes) =>
+	nodes.filter((n) => !nonExportableNodeTypes.includes(n.type));
+
+export const addAttrsToNodes = (newAttrs, matchNodeTypes, nodes) =>
+	nodes.map((node) => {
+		if (matchNodeTypes.includes(node.type)) {
+			return {
+				...node,
+				attrs: {
+					...node.attrs,
+					...(typeof newAttrs === 'function' ? newAttrs(node) || {} : newAttrs),
+				},
+			};
+		}
+		if (node.content) {
+			return {
+				...node,
+				content: addAttrsToNodes(newAttrs, matchNodeTypes, node.content),
+			};
+		}
+		return node;
+	});
+
+export const getCitationLinkage = (
+	unstructuredValue: string,
+	structuredValue: string,
+	nodeId: string | null,
+) => {
+	const digest = digestCitation(unstructuredValue, structuredValue);
+	return {
+		inlineElementId: `citation-${digest}${nodeId ? '-' + nodeId : ''}-inline`,
+		bottomElementId: `citation-${digest}-bottom`,
+	};
+};
+
+export const getFootnoteLinkage = (index: number) => {
+	return {
+		inlineElementId: `fn-${index}-inline`,
+		bottomElementId: `fn-${index}-bottom`,
+	};
+};
+
+export const addHrefsToNotes = (nodes) => {
+	let footnoteIndex = -1;
+	return addAttrsToNodes(
+		(node) => {
+			if (node.type === 'citation') {
+				const { inlineElementId, bottomElementId } = getCitationLinkage(
+					node.attrs.unstructuredValue,
+					node.attrs.value,
+					node.attrs.id,
+				);
+				return {
+					href: `#${bottomElementId}`,
+					id: inlineElementId,
+				};
+			}
+			if (node.type === 'footnote') {
+				footnoteIndex++;
+				const { inlineElementId, bottomElementId } = getFootnoteLinkage(footnoteIndex);
+				return {
+					href: `#${bottomElementId}`,
+					id: inlineElementId,
+				};
+			}
+			return {};
+		},
+		['citation', 'footnote'],
+		nodes,
+	);
+};
+
+const blankIframes = (nodes) =>
+	addAttrsToNodes(
+		{
+			url: 'data:text/html;charset=utf-8,%3Chtml%3E%3Cbody%20frameborder%3D%220%22%20style%3D%22background-color%3A%23ccc%3Bborder%3A0%3Btext-align%3Acenter%3B%22%3EVisit%20the%20web%20version%20of%20this%20article%20to%20view%20interactive%20content.%3C%2Fbody%3E%3C%2Fhtml%3E',
+			height: '50',
+		},
+		['iframe'],
+		nodes,
+	);
+
+const renderDetails = ({ updatedDateString, publishedDateString, doi, license, pubUrl }) => {
+	const showUpdatedDate = updatedDateString && updatedDateString !== publishedDateString;
+	return (
+		<>
+			{showUpdatedDate && (
+				<div>
+					<strong>Updated on:</strong> {updatedDateString}
+				</div>
+			)}
+			{doi ? (
+				<div>
+					<strong>
+						{doi.startsWith('ark:') ? 'ARK: ' : doi.startsWith('10.') ? 'DOI: ' : 'Identifier: '}
+					</strong>
+					<a href={doiUrl(doi)}>{doiUrl(doi)}</a>
+				</div>
+			) : (
+				<div>
+					<strong>URL: </strong>
+					<a href={pubUrl}>{pubUrl}</a>
+				</div>
+			)}
+			{license && (
+				<div>
+					<strong>License:</strong>&nbsp;
+					<a href={license.link}>
+						{license.full} {license.summary && `(${license.summary})`}
+					</a>
+				</div>
+			)}
+		</>
+	);
+};
+
+const getHeadingItems = (metadata: PubMetadata) => {
+	const { primaryCollectionKind, primaryCollectionTitle, publisher, communityTitle } = metadata;
+	if (primaryCollectionKind === 'book' || primaryCollectionKind === 'conference') {
+		// For books and conferences, prefer showing the publisher string to the Community title
+		return [publisher || communityTitle, primaryCollectionTitle];
+	}
+	return [communityTitle, primaryCollectionTitle];
+};
+
+const renderHeadingItems = (metadata: PubMetadata) => {
+	const items = unique(getHeadingItems(metadata).filter((x): x is string => !!x));
+	return intersperse(items, ' • ');
+};
+
+const renderFrontMatter = (metadata: PubMetadata) => {
+	const {
+		updatedDateString,
+		publishedDateString,
+		doi,
+		title,
+		pubUrl,
+		accentColor,
+		attributions,
+		publisher,
+		license,
+	} = metadata;
+
+	const affiliations = getDedupedAffliations(attributions);
+
+	return (
+		<section className="cover">
+			<h3 className="top-heading-items">{renderHeadingItems(metadata)}</h3>
+			<h1 className="title" style={{ color: accentColor }}>
+				{title}
+			</h1>
+			{attributions.length > 0 && (
+				<div className="byline">
+					<h3>
+						{attributions.map((attr, index) => {
+							const {
+								user: { fullName },
+							} = attr;
+							const affs = getAffiliations(attr);
+							return (
+								// biome-ignore lint/suspicious/noArrayIndexKey: shhhhhh
+								<span className="name" key={`name-${fullName}-${index}`}>
+									{fullName}
+									{affs?.length > 0 &&
+										affs.map((affiliation, affIndex) => (
+											// biome-ignore lint/suspicious/noArrayIndexKey: shhhhhh
+											<sup key={`affiliation-${affiliation}-${affIndex}`}>
+												{1 + affiliations.indexOf(affiliation)}
+												{affs.length > 1 &&
+													affIndex < affs.length - 1 &&
+													','}
+											</sup>
+										))}
+								</span>
+							);
+						})}
+					</h3>
+					{affiliations.length > 0 && (
+						<h5>
+							{affiliations.map((aff, index) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: shhhhhh
+								<span className="affiliation" key={`affiliation-${aff}-${index}`}>
+									<sup>{index + 1}</sup>
+									{aff}
+									{index < affiliations.length - 1 && ', '}
+								</span>
+							))}
+						</h5>
+					)}
+				</div>
+			)}
+			{publisher && <h4>{publisher}</h4>}
+			<div className="details">
+				{publishedDateString && (
+					<div>
+						<strong>Published on: </strong> {publishedDateString}
+					</div>
+				)}
+				{renderDetails({
+					updatedDateString,
+					publishedDateString,
+					doi,
+					pubUrl,
+					license,
+				})}
+			</div>
+		</section>
+	);
+};
+
+type RenderStaticHtmlOptions = {
+	pubDoc: DocJson;
+	pubMetadata: PubMetadata;
+	notesData: NotesData;
+	pagedTarget: boolean;
+};
+
+export const renderStaticHtml = async (options: RenderStaticHtmlOptions) => {
+	const { pubDoc, pubMetadata, notesData, pagedTarget } = options;
+	const { title, nodeLabels, citationInlineStyle } = pubMetadata;
+	const { footnotes, citations, noteManager, renderedStructuredValues } = notesData;
+
+	const renderedNotes = renderNotesForListing({
+		footnotes,
+		citations,
+		citationInlineStyle,
+		renderedStructuredValues,
+	});
+
+	const renderableNodes = pagedTarget
+		? [filterNonExportableNodes, addHrefsToNotes, blankIframes]
+				.filter((x): x is (nodes: any) => any => !!x)
+				.reduce((nodes, fn) => fn(nodes), pubDoc.content)
+		: [filterNonExportableNodes, addHrefsToNotes]
+				.filter((x): x is (nodes: any) => any => !!x)
+				.reduce((nodes, fn) => fn(nodes), pubDoc.content);
+
+	const docContent = renderStatic({
+		schema: editorSchema,
+		doc: { type: 'doc', content: renderableNodes },
+		noteManager,
+		nodeLabels,
+	});
+
+	return ReactDOMServer.renderToStaticMarkup(
+		<html lang="en">
+			<head>
+				<title>{title}</title>
+				<meta charSet="utf-8" />
+
+				<link rel="stylesheet" href={fontsHref} />
+				<style type="text/css" dangerouslySetInnerHTML={{ __html: getStaticCss() }} />
+			</head>
+			<body>
+				{renderFrontMatter(pubMetadata)}
+				<div className="pub-body-component">
+					<div className="editor Prosemirror">
+						{docContent}
+						<div className="pub-notes">
+							<SimpleNotesList
+								title="Footnotes"
+								notes={renderedNotes.footnotes}
+								getLinkage={(_, index) => getFootnoteLinkage(index)}
+							/>
+							<SimpleNotesList
+								title="References"
+								notes={renderedNotes.citations}
+								getLinkage={(note) =>
+									getCitationLinkage(
+										note.unstructuredValue,
+										note.structuredValue,
+										note.id,
+									)
+								}
+							/>
+						</div>
+					</div>
+				</div>
+			</body>
+		</html>,
+	);
+};

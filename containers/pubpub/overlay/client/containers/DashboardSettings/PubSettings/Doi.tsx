@@ -7,6 +7,7 @@ import { Button, Callout, Collapse, FormGroup, InputGroup } from '@blueprintjs/c
 
 import { apiFetch } from 'client/utils/apiFetch';
 import { AssignDoi } from 'components';
+import { doiUrl } from 'utils/canonicalUrls';
 import { getPrimaryCollection } from 'utils/collections/primary';
 import { getSchemaForKind } from 'utils/collections/schemas';
 import { PUBPUB_DOI_PREFIX } from 'utils/crossref/communities';
@@ -181,11 +182,7 @@ class Doi extends Component<Props, State> {
 	}
 
 	disabledDueToUnmanagedPrefix() {
-		const hasCrossref = !!(this.props.communityData?.crossrefUsername && this.props.communityData?.crossrefPassword);
-		if (!hasCrossref) {
-			return false;
-		}
-		return this.props.depositTarget && !this.props.depositTarget.isPubPubManaged;
+		return false;
 	}
 
 	handleDeposit(doi) {
@@ -353,16 +350,14 @@ class Doi extends Component<Props, State> {
 		const { justSetDoi } = this.state;
 
 		const isArk = pubData.doi?.startsWith('ark:');
-		const hasCrossref = !!(this.props.communityData?.crossrefUsername && this.props.communityData?.crossrefPassword);
 
 		if (justSetDoi) {
 			return (
-				<Callout intent="success" title="Success!">
-					<p>{isArk ? 'Successfully assigned persistent identifier for this Article.' : 'Successfully submitted a DOI registration for this Pub.'}</p>
+				<Callout intent="success" title="Persistent Identifier Assigned">
 					<p>
 						{isArk
 							? 'Archival Resource Key is active and resolving globally via N2T.net.'
-							: 'Registration may take a few hours to complete in Crossref&apos;s system. If DOI URLs do not work immediately, the registration is likely still processing.'}
+							: 'External persistent identifier saved successfully.'}
 					</p>
 				</Callout>
 			);
@@ -370,32 +365,12 @@ class Doi extends Component<Props, State> {
 
 		return (
 			<>
-				{!pubData.doi && <p>A persistent identifier can be set for each Article by admins of this Journal.</p>}
-				{!isArk && !hasCrossref && this.disabledDueToUnmanagedPrefix() && (
-					<Callout intent="warning">
-						This Article cannot be deposited to Crossref via OpenScience.ph because there is no
-						Crossref account connected to OpenScience.ph for this Journal.
-					</Callout>
-				)}
-				{pubData.doi &&
-					hasCrossref && !isArk &&
-					!pubData.crossrefDepositRecordId &&
-					!this.disabledDueToNoReleases() &&
-					!this.disabledDueToUnmanagedPrefix() && (
-						<Callout intent="warning">
-							A DOI has been assigned to this Article, but it has not yet been deposited
-							to Crossref.
-						</Callout>
-					)}
-				{pubData.crossrefDepositRecordId && <p>This Article has been deposited to Crossref.</p>}
-				{isArk && (
-					<Callout intent="success" title="Persistent Identifier Active">
-						<p>This Article has an active persistent identifier.</p>
-					</Callout>
+				{!pubData.doi && (
+					<p>A persistent identifier (ARK) can be assigned to each Article by admins of this Journal.</p>
 				)}
 				{this.isDoiEditableWithoutRelations() && this.findSupplementTo() && (
 					<Callout intent="warning">
-						The identifier for this Pub is not editable because it is a{' '}
+						The identifier for this Article is not editable because it is a{' '}
 						<strong>Supplement</strong> to another Article.
 					</Callout>
 				)}
@@ -415,23 +390,21 @@ class Doi extends Component<Props, State> {
 			<>
 				{validationIssues.map((issue: RelationshipIssue) => {
 					if (issue.type === 'internal_not_deposited') {
-						const pubUrl = issue.targetCommunitySubdomain
-							? `https://${issue.targetCommunitySubdomain}.pubpub.org/dash/pub/${issue.targetPubSlug}/settings`
-							: `/dash/pub/${issue.targetPubSlug}/settings`;
+						const pubUrl = `/dash/pub/${issue.targetPubSlug}/settings`;
 						return (
 							<Callout key={issue.edgeId} intent="danger">
-								<strong>
-									<a href={pubUrl} target="_blank" rel="noopener noreferrer">
-										{issue.targetTitle}
-									</a>
-								</strong>{' '}
-								has DOI {issue.targetDoi} assigned but it does not exist in
-								Crossref. Deposit{' '}
-								<a href={pubUrl} target="_blank" rel="noopener noreferrer">
-									{issue.targetTitle}
-								</a>{' '}
-								first, or disconnect it and deposit this Pub first.
-								<WhyAmISeeingThis>{issue.message}</WhyAmISeeingThis>
+								{issue.targetPubSlug ? (
+									<>
+										<strong>
+											<a href={pubUrl} target="_blank" rel="noopener noreferrer">
+												{issue.targetTitle}
+											</a>
+										</strong>
+										: {issue.message}
+									</>
+								) : (
+									issue.message
+								)}
 							</Callout>
 						);
 					}
@@ -488,102 +461,83 @@ class Doi extends Component<Props, State> {
 
 	renderCrossrefDeposit() {
 		const { pubData } = this.props;
-		const { justSetDoi } = this.state;
-		const hasCrossref = !!(this.props.communityData?.crossrefUsername && this.props.communityData?.crossrefPassword);
 
 		return (
-			<FormGroup
-				helperText={
-					hasCrossref && pubData.doi &&
-					!justSetDoi && (
-						<>
-							If you&apos;ve changed aspects of this pub and wish to update its DOI
-							deposit, you can do so here. In the future, PubPub will resubmit such
-							changes automatically.{' '}
-							{this.isDoiEditable() && (
-								<>
-									{' '}
-									OpenScience.ph will automatically assign a DOI if the suffix is left
-									blank. Please note that{' '}
-									<strong>
-										once submitted, the DOI will no longer be editable.
-									</strong>
-								</>
-							)}
-						</>
-					)
-				}
-			>
-				{hasCrossref && this.disabledDueToParentWithoutDoi() && (
-					<Callout intent="warning">
-						This Article cannot be deposited to Crossref because it is{' '}
-						{this.renderParentEdgeRelation()} its parent Article, and its parent Article does
-						not have a DOI.
-					</Callout>
-				)}
-				{hasCrossref && this.disabledDueToNoReleases() && (
-					<Callout intent="warning">
-						This Article cannot be deposited to Crossref because it has no published
-						releases.
-					</Callout>
-				)}
+			<FormGroup>
 				{this.renderValidationWarnings()}
-				<AssignDoi
-					communityData={this.props.communityData}
-					// @ts-expect-error ts-migrate(2322) FIXME: Type '(doi: any) => void' is not assignable to typ... Remove this comment to see the full error message
-					onDeposit={this.handleDeposit}
-					pubData={this.props.pubData}
-					target="pub"
-					disabled={
-						this.props.depositDisabled ||
-						(hasCrossref && (
-							this.disabledDueToParentWithoutDoi() ||
-							this.disabledDueToNoReleases() ||
-							this.disabledDueToUnmanagedPrefix() ||
-							this.hasBlockingValidationIssues()
-						))
-					}
-				/>
-				{!hasCrossref && (
-					<div style={{ marginTop: '16px', borderTop: '1px solid #e1e4e8', paddingTop: '12px' }}>
-						<Button
-							minimal={true}
-							small={true}
-							icon={this.state.isLinkingExternal ? 'chevron-down' : 'chevron-right'}
-							onClick={() => this.setState({ isLinkingExternal: !this.state.isLinkingExternal })}
-							text={pubData.doi ? "Change linked identifier (DOI, Handle, ARK, or repository URL)" : "Link an existing identifier (DOI, Handle, ARK, or repository URL)"}
-						/>
-						<Collapse isOpen={this.state.isLinkingExternal}>
-							<div style={{ marginTop: '10px', padding: '12px', background: 'rgba(0,0,0,0.02)', borderRadius: '6px' }}>
-								<FormGroup
-									label="Canonical Scholarly Identifier"
-									helperText="If this article was previously published or indexed elsewhere (e.g. SSRN, arXiv, DSpace Handle, or an institutional repository), enter its DOI, Handle, or permanent URL."
-								>
-									<InputGroup
-										placeholder="e.g. 10.xxxx/..., hdl:..., ark:..., or URL"
-										value={this.state.customIdentifier !== undefined ? this.state.customIdentifier : (pubData.doi || '')}
-										onChange={(e) => this.setState({ customIdentifier: e.target.value })}
-										style={{ marginBottom: '8px' }}
-									/>
-									<Button
-										intent="success"
-										text="Save Identifier"
-										loading={this.state.updating}
-										disabled={!(this.state.customIdentifier !== undefined ? this.state.customIdentifier : (pubData.doi || '')).trim()}
-										onClick={async () => {
-											const raw = (this.state.customIdentifier !== undefined ? this.state.customIdentifier : (pubData.doi || '')).trim();
-											if (raw) {
-												const clean = raw.replace(/^(https?:\/\/)?(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
-												await this.updateDoi(clean, 'updating', '');
-												this.setState({ isLinkingExternal: false });
-											}
-										}}
-									/>
-								</FormGroup>
-							</div>
-						</Collapse>
-					</div>
+				{!pubData.doi && (
+					<AssignDoi
+						communityData={this.props.communityData}
+						// @ts-expect-error ts-migrate(2322) FIXME: Type '(doi: any) => void' is not assignable to typ... Remove this comment to see the full error message
+						onDeposit={this.handleDeposit}
+						pubData={this.props.pubData}
+						target="pub"
+						disabled={this.props.depositDisabled || this.hasBlockingValidationIssues()}
+					/>
 				)}
+				<div style={{ marginTop: '14px' }}>
+					<Button
+						minimal={true}
+						small={true}
+						icon={this.state.isLinkingExternal ? 'chevron-down' : 'chevron-right'}
+						onClick={() => this.setState({ isLinkingExternal: !this.state.isLinkingExternal })}
+						text={
+							pubData.doi
+								? 'Replace with an external identifier (DOI, Handle, ARK, or URL)'
+								: 'Or link an existing external identifier (DOI, Handle, ARK, or URL)'
+						}
+					/>
+					<Collapse isOpen={this.state.isLinkingExternal}>
+						<Callout style={{ marginTop: '10px' }}>
+							<FormGroup
+								label="External Scholarly Identifier (Optional)"
+								helperText="If this article was previously published or indexed elsewhere (e.g. Crossref DOI, SSRN, arXiv, DSpace Handle, or institutional repository), enter its DOI, Handle, ARK, or permanent URL."
+							>
+								<InputGroup
+									placeholder="e.g. 10.xxxx/..., hdl:..., ark:..., or https://..."
+									value={
+										this.state.customIdentifier !== undefined
+											? this.state.customIdentifier
+											: pubData.doi || ''
+									}
+									onChange={(e) => this.setState({ customIdentifier: e.target.value })}
+									style={{ marginBottom: '8px' }}
+								/>
+								<Button
+									intent="success"
+									text="Save External Identifier"
+									loading={this.state.updating}
+									disabled={
+										!(
+											this.state.customIdentifier !== undefined
+												? this.state.customIdentifier
+												: pubData.doi || ''
+										).trim()
+									}
+									onClick={async () => {
+										const raw = (
+											this.state.customIdentifier !== undefined
+												? this.state.customIdentifier
+												: pubData.doi || ''
+										).trim();
+										if (raw) {
+											let clean = raw
+												.replace(/^(https?:\/\/)?(dx\.)?doi\.org\//i, '')
+												.replace(/^doi:\s*/i, '')
+												.replace(/^(https?:\/\/)?n2t\.net\//i, '')
+												.trim();
+											if (/^ark:\//i.test(clean)) {
+												clean = `ark:${clean.slice(5)}`;
+											}
+											await this.updateDoi(clean, 'updating', '');
+											this.setState({ isLinkingExternal: false });
+										}
+									}}
+								/>
+							</FormGroup>
+						</Callout>
+					</Collapse>
+				</div>
 			</FormGroup>
 		);
 	}
@@ -664,31 +618,40 @@ class Doi extends Component<Props, State> {
 		return (
 			<>
 				{pubData.doi && (
-					<div style={{ margin: '16px 0', padding: '14px', background: 'rgba(0,0,0,0.03)', borderRadius: '6px' }}>
+					<Callout
+						intent="success"
+						title={
+							pubData.doi.startsWith('ark:')
+								? 'Archival Resource Key (ARK) Active'
+								: pubData.doi.startsWith('10.')
+									? 'External DOI Linked'
+									: 'Persistent Identifier Active'
+						}
+					>
 						<p style={{ margin: '0 0 6px 0' }}>
-							<strong>{pubData.doi.startsWith('ark:') ? 'Article ARK:' : (pubData.doi.startsWith('10.') ? 'Article DOI:' : 'Article Identifier:')}</strong>{' '}
-							<code>{pubData.doi}</code>
+							<strong>Identifier:</strong> <code>{pubData.doi}</code>
 						</p>
-					<p style={{ margin: '0 0 10px 0', fontSize: '13px' }}>
+						<p style={{ margin: '0 0 10px 0' }}>
 							<strong>Permanent Link:</strong>{' '}
 							<a
 								className="doi-link"
 								target="_blank"
 								rel="noopener noreferrer"
-								href={pubData.doi.startsWith('ark:') ? `https://n2t.net/${pubData.doi}` : (pubData.doi.startsWith('http') ? pubData.doi : `https://doi.org/${pubData.doi}`)}
+								href={doiUrl(pubData.doi)}
 							>
-								{pubData.doi.startsWith('ark:') ? `https://n2t.net/${pubData.doi}` : (pubData.doi.startsWith('http') ? pubData.doi : `https://doi.org/${pubData.doi}`)}
+								{doiUrl(pubData.doi)}
 							</a>
 						</p>
 						<Button
 							minimal={true}
 							small={true}
 							intent="danger"
+							icon="trash"
 							text="Remove Identifier"
 							loading={this.state.deleting}
 							onClick={() => this.handleDeleteDoiClick()}
 						/>
-					</div>
+					</Callout>
 				)}
 			</>
 		);

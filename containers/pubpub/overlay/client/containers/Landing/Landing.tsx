@@ -20,7 +20,7 @@ const features = [
 	{
 		icon: 'comment',
 		title: 'Discussions & Annotations',
-		desc: 'Host public and private discussions with your readers and community, whether in your classroom or across the world.',
+		desc: 'Host public and private discussions with your readers and journal, whether in your classroom or across the world.',
 	},
 	{
 		icon: 'page-layout',
@@ -29,8 +29,8 @@ const features = [
 	},
 	{
 		icon: 'book',
-		title: 'Collection Metadata',
-		desc: 'Include article & collection-level metadata for easier organization of content and improved discovery.',
+		title: 'Issue Metadata',
+		desc: 'Include article & issue-level metadata for easier organization of content and improved discovery.',
 	},
 	{
 		icon: 'people',
@@ -40,7 +40,7 @@ const features = [
 	{
 		icon: 'grouped-bar-chart',
 		title: 'Impact Measurement',
-		desc: 'Learn about the people visiting your community with a full suite of privacy-respecting analytics.',
+		desc: 'Learn about the people visiting your journal with a full suite of privacy-respecting analytics.',
 	},
 	{
 		icon: 'graph',
@@ -74,7 +74,7 @@ const communities = [
 	},
 	{
 		name: 'Collective Wisdom',
-		description: "The British Library's early access and community review site.",
+		description: "The British Library's early access and journal review site.",
 		logo: '/static/landing/collective.png',
 		type: 'Resources',
 		category: 'Reports',
@@ -123,7 +123,7 @@ const communities = [
 	},
 	{
 		name: 'MIT Press Open Architecture',
-		description: 'An open collection of out-of-print humanities books.',
+		description: 'An open issue of out-of-print humanities books.',
 		logo: '/static/landing/arch.png',
 		type: 'Collections',
 		category: 'Open humanities',
@@ -184,18 +184,18 @@ const Landing = () => {
 						<div className="col-4">
 							<h1>PubPub</h1>
 							<p className="subtitle">
-								The open-source, community-led, end-to-end publishing platform for
-								knowledge communities.
+								The open-source, journal-led, end-to-end publishing platform for
+								knowledge journals.
 							</p>
 							<h2>Create knowledge. Share it with audiences who care.</h2>
 							{/* enable soon */}
 							<div className="buttons">
 								<a href="/community/create" className="custom-button black">
-									Create your community
+									Create your journal
 								</a>
 								<br />
 								<a href="/explore" className="explore-link">
-									Explore existing communities →
+									Explore existing journals →
 								</a>
 							</div>
 							{/* <div className="buttons">
@@ -226,7 +226,7 @@ const Landing = () => {
 							non-profit, sustainable business model.
 						</div>
 						<div>
-							<h3>Open & Community-Led</h3>
+							<h3>Open & Journal-Led</h3>
 						</div>
 						<div>
 							<a className="git" href="https://github.com/pubpub/pubpub">
@@ -286,7 +286,7 @@ const Landing = () => {
 							<h4>Embed rich multimedia in your publication</h4>
 							<img
 								src="/static/landing/multimedia.png"
-								alt="Examples of rich content embedded in Pubs, including an equation, a stem and tree chart, and an interactive song picker."
+								alt="Examples of rich content embedded in Articles, including an equation, a stem and tree chart, and an interactive song picker."
 								height="245"
 							/>
 						</div>
@@ -310,9 +310,9 @@ const Landing = () => {
 					<div className="container restricted-width reverse">
 						<div>
 							<p>
-								PubPub empowers knowledge communities to define their own community
+								PubPub empowers knowledge journals to define their own journal
 								engagement models and manage their publishing workflows. Use PubPub
-								to more closely align knowledge sharing with community building.
+								to more closely align knowledge sharing with journal building.
 							</p>
 						</div>
 					</div>
@@ -326,13 +326,13 @@ const Landing = () => {
 						</div>
 						<div>
 							<p>
-								Thousands of communities are tailoring PubPub to suit their
+								Thousands of journals are tailoring PubPub to suit their
 								publishing needs, goals, and content types.
 							</p>
 							<div className="community-grid">{communityGrid}</div>
 							<div className="buttons">
 								<a href="/explore" className="custom-button">
-									Explore Communities
+									Explore Journals
 								</a>
 							</div>
 						</div>
@@ -346,10 +346,10 @@ const Landing = () => {
 							<h3>Create</h3>
 						</div>
 						<div>
-							<h4>Anyone can start a PubPub Community, anytime, for free.</h4>
+							<h4>Anyone can start a PubPub Journal, anytime, for free.</h4>
 							<div className="buttons">
 								<a href="/community/create" className="custom-button">
-									Create your community
+									Create your journal
 								</a>
 							</div>
 							<p className="disclaimer">
@@ -366,9 +366,9 @@ const Landing = () => {
 					<div className="container restricted-width reverse">
 						<div>
 							{/* <p>
-								PubPub empowers knowledge communities to define their own community
+								PubPub empowers knowledge journals to define their own journal
 								engagement models and manage their publishing workflows. Use PubPub
-								to more closely align knowledge sharing with community building.
+								to more closely align knowledge sharing with journal building.
 							</p>
 						</div>
 					</div>

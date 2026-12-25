@@ -68,7 +68,7 @@ const PubReleaseDialog = (props: Props) => {
 		setIsCreatingRelease(true);
 		createRelease({
 			communityId: communityData.id,
-			pubId: pub.id,
+			pubId: article.id,
 			noteContent: noteData.content,
 			noteText: noteData.text,
 			historyKey,
@@ -140,11 +140,11 @@ const PubReleaseDialog = (props: Props) => {
 							<span className="release-date">{dateString}</span>
 						</Callout>
 						<p className="text-info">
-							Congratulations! You have just created the first Release of this pub
+							Congratulations! You have just created the first Release of this article
 							that is publicly viewable.
 						</p>
 						{renderURLForCopy(
-							'Link that always points to the latest Release for this pub:',
+							'Link that always points to the latest Release for this article:',
 							pubUrl(communityData, pub),
 						)}
 					</React.Fragment>
@@ -175,13 +175,13 @@ const PubReleaseDialog = (props: Props) => {
 							releaseUrl,
 						)}
 						{renderURLForCopy(
-							'Link that always points to the latest Release for this pub:',
+							'Link that always points to the latest Release for this article:',
 							pubUrl(communityData, pub),
 						)}
 						<p className="text-info">
 							Older Releases can be viewed using the{' '}
 							<Icon icon="history" iconSize={12} color="#888888" /> History button in
-							the Pub.
+							the Article.
 						</p>
 					</React.Fragment>
 				);
@@ -278,7 +278,7 @@ const PubReleaseDialog = (props: Props) => {
 						{releaseCount < 1 && (
 							<p>
 								To publish this Article, you can <i>create a Release</i> that will make
-								the pub available at a publicly accessible URL.
+								the article available at a publicly accessible URL.
 							</p>
 						)}
 						{latestRelease && renderLatestReleaseInfo(latestRelease)}

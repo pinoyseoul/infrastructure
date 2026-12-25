@@ -55,7 +55,7 @@ const TitleGroup = (props: Props) => {
 
 	const renderBylineEmptyState = () => {
 		if (canModify) {
-			return <span className="pub-header-themed-secondary">Edit Pub contributors</span>;
+			return <span className="pub-header-themed-secondary">Edit Article contributors</span>;
 		}
 		return null;
 	};
@@ -83,7 +83,7 @@ const TitleGroup = (props: Props) => {
 						initialValue={htmlTitle ?? title}
 						isReadOnly={!canModify}
 						onChange={onTitleEditorChange}
-						placeholder="Add a Pub title"
+						placeholder="Add an Article title"
 					/>
 				</h1>
 			) : (
@@ -92,7 +92,7 @@ const TitleGroup = (props: Props) => {
 					updateText={(text) => updatePubData({ title: text })}
 					canEdit={canModify}
 					className="title"
-					placeholder="Add a Pub title"
+					placeholder="Add an Article title"
 				/>
 			)}
 			{(canModify || description) &&
@@ -101,7 +101,7 @@ const TitleGroup = (props: Props) => {
 						initialValue={htmlDescription ?? description}
 						isReadOnly={!canModify}
 						onChange={onDescritptionEditorChange}
-						placeholder="Add a description for this Pub"
+						placeholder="Add a description for this Article"
 						maxLength={280}
 					/>
 				) : (
@@ -111,7 +111,7 @@ const TitleGroup = (props: Props) => {
 						canEdit={canModify}
 						tagName="p"
 						className="description pub-header-themed-secondary"
-						placeholder="Add a description for this Pub"
+						placeholder="Add a description for this Article"
 						maxLength={280}
 					/>
 				))}

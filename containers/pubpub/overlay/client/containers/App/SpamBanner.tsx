@@ -54,14 +54,14 @@ const SpamBanner = (props: Props) => {
 				<div className="text">
 					Your community is not yet publicly visible. When you're ready, request approval
 					to make it available to all. All features and functionality are available in the
-					meantime, but only logged-in Members can view the community.
+					meantime, but only logged-in Members can view the journal.
 				</div>
 				<Button
 					className="review-button"
 					intent="primary"
 					disabled={!canAdminCommunity}
 					title={
-						canAdminCommunity ? undefined : 'Only community admins can request approval'
+						canAdminCommunity ? undefined : 'Only journal admins can request approval'
 					}
 					onClick={() => setIsDialogOpen(true)}
 				>
@@ -79,25 +79,25 @@ const SpamBanner = (props: Props) => {
 								<Icon icon="tick-circle" iconSize={24} />
 								<p>
 									Your request has been submitted! Our team will review your
-									community and, once approved, it will become publicly visible to
+									journal and, once approved, it will become publicly visible to
 									all visitors.
 								</p>
 							</div>
 						) : (
 							<>
 								<p>
-									New communities must be approved before they are publicly
+									New journals must be approved before they are publicly
 									visible. Requesting approval will notify our team to review your
-									community.
+									journal.
 								</p>
 								<p>
-									To help us approve your community quickly, you can include a
+									To help us approve your journal quickly, you can include a
 									brief description of its purpose and the content you plan to
 									publish.
 								</p>
 								<TextArea
 									fill
-									placeholder="What is this community about? (optional)"
+									placeholder="What is this journal about? (optional)"
 									value={message}
 									onChange={(e) => setMessage(e.target.value)}
 									disabled={isSubmitting}
@@ -138,10 +138,10 @@ const SpamBanner = (props: Props) => {
 			<div className="spam-banner-component review-submitted">
 				<Icon icon="tick-circle" iconSize={16} />
 				<div className="text">
-					Your approval request has been submitted. Once approved, your community will
+					Your approval request has been submitted. Once approved, your journal will
 					become publicly visible to all visitors. During this time, all features and
 					functionality remain available, but only logged in Members will be able to view
-					the community.
+					the journal.
 				</div>
 			</div>
 		);

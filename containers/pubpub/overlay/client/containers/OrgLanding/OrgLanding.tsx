@@ -229,7 +229,7 @@ const OrgLanding = (props: Props) => {
 							className="org-hero-cta"
 						>
 							<Button large intent="none" icon="plus" className="org-hero-cta-button">
-								Create a Community
+								Create a Journal
 							</Button>
 						</a>
 					)}
@@ -242,13 +242,13 @@ const OrgLanding = (props: Props) => {
 					<div className="org-section-header">
 						<h2 className="org-section-title">
 							{orgData.featuredPubs?.length
-								? 'Communities & Publications'
+								? 'Journals & Publications'
 								: 'Communities'}
 						</h2>
 						<InputGroup
 							className="org-filter"
 							leftIcon="search"
-							placeholder="Search communities..."
+							placeholder="Search journals..."
 							value={filterText}
 							onChange={(e) => setFilterText(e.target.value)}
 							large
@@ -258,11 +258,11 @@ const OrgLanding = (props: Props) => {
 					{gridCells.length === 0 && (
 						<NonIdealState
 							icon="search"
-							title="No communities found"
+							title="No journals found"
 							description={
 								filterText
 									? 'Try adjusting your search.'
-									: 'No communities have been added to this org yet.'
+									: 'No journals have been added to this org yet.'
 							}
 						/>
 					)}
@@ -287,10 +287,10 @@ const OrgLanding = (props: Props) => {
 													target="_blank"
 													rel="noopener noreferrer"
 													style={
-														pub.communityAccent
+														article.communityAccent
 															? {
 																	borderLeftColor:
-																		pub.communityAccent,
+																		article.communityAccent,
 																}
 															: undefined
 													}
@@ -351,7 +351,7 @@ const OrgLanding = (props: Props) => {
 							const community = cell.data;
 							const resizedLogo = getResizedUrl(community.heroLogo, 'inside', 600);
 							const resizedBg = getResizedUrl(
-								community.heroBackgroundImage,
+								journal.heroBackgroundImage,
 								'outside',
 								800,
 							);

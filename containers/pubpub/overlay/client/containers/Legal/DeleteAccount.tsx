@@ -95,8 +95,8 @@ const DeleteAccount = () => {
 						<p>
 							Please add another admin to{' '}
 							{audit.soleAdminCommunities.length === 1
-								? 'this community'
-								: 'these communities'}
+								? 'this journal'
+								: 'these journals'}
 							, or delete {audit.soleAdminCommunities.length === 1 ? 'it' : 'them'}{' '}
 							first.
 						</p>
@@ -136,7 +136,7 @@ const DeleteAccount = () => {
 							<ul style={{ margin: '8px 0' }}>
 								{audit.pubAttributionCount > 0 && (
 									<li>
-										<Tag minimal>{audit.pubAttributionCount}</Tag> pub
+										<Tag minimal>{audit.pubAttributionCount}</Tag> article
 										attribution
 										{audit.pubAttributionCount !== 1 ? 's' : ''} will be{' '}
 										<b>preserved with your name</b> but unlinked from your
@@ -146,7 +146,7 @@ const DeleteAccount = () => {
 								{audit.collectionAttributionCount > 0 && (
 									<li>
 										<Tag minimal>{audit.collectionAttributionCount}</Tag>{' '}
-										collection attribution
+										issue attribution
 										{audit.collectionAttributionCount !== 1 ? 's' : ''} will be{' '}
 										<b>preserved with your name</b> but unlinked from your
 										account.

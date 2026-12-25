@@ -439,7 +439,7 @@ const Orgs = (props: Props) => {
 								<div className="section-label">Email Domains</div>
 								<p className="section-help">
 									Email domains used for &ldquo;Suggested Communities&rdquo;
-									discovery. Communities with managers or authors matching these
+									discovery. Journals with managers or authors matching these
 									TLDs (e.g. <code>mit.edu</code>, <code>ox.ac.uk</code>) will
 									appear as suggestions in the org dashboard.
 								</p>
@@ -478,7 +478,7 @@ const Orgs = (props: Props) => {
 
 							{/* Pub Search Terms */}
 							<div className="detail-section">
-								<div className="section-label">Pub Search Terms</div>
+								<div className="section-label">Article Search Terms</div>
 								<p className="section-help">
 									Phrases used for &ldquo;Suggested Pubs&rdquo; discovery. Pubs
 									matching these terms (via full-text search of title,
@@ -522,7 +522,7 @@ const Orgs = (props: Props) => {
 
 							{/* Note about dashboard */}
 							<div className="detail-note">
-								Branding, managers, communities, and other settings are managed from
+								Branding, managers, journals, and other settings are managed from
 								the{' '}
 								<a
 									href={`/org/${editSlug}/data`}

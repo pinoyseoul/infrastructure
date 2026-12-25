@@ -80,13 +80,13 @@ const sidebarGroups: SidebarGroup[] = [
 		items: [
 			{ id: 'dashboard-overview', title: 'Overview' },
 			{ id: 'tab-overview', title: 'Overview Tab' },
-			{ id: 'tab-communities', title: 'Communities' },
+			{ id: 'tab-communities', title: 'Journals' },
 			{ id: 'tab-publications', title: 'Publications' },
 			{ id: 'tab-authors', title: 'Authors' },
-			{ id: 'tab-collections', title: 'Collections' },
+			{ id: 'tab-collections', title: 'Issues' },
 			{ id: 'tab-graphs', title: 'Graphs' },
-			{ id: 'tab-suggested-communities', title: 'Suggested Communities' },
-			{ id: 'tab-suggested-pubs', title: 'Suggested Pubs' },
+			{ id: 'tab-suggested-communities', title: 'Suggested Journals' },
+			{ id: 'tab-suggested-pubs', title: 'Suggested Articles' },
 			{ id: 'tab-templates', title: 'Templates' },
 			{ id: 'tab-settings', title: 'Settings' },
 		],
@@ -204,7 +204,7 @@ const OrgDocs = () => {
 				<article className="org-docs-content">
 					<h1>OpenScience.ph Institutional Portals</h1>
 					<p className="docs-lead">
-						A guide to managing your OpenScience.ph Institutional Portal, covering branding, community
+						A guide to managing your OpenScience.ph Institutional Portal, covering branding, journal
 						management, analytics, templates, and graph visualizations.
 					</p>
 
@@ -212,32 +212,32 @@ const OrgDocs = () => {
 					<h2 id="what-is-an-org">What Is an Org?</h2>
 					<p>
 						An <strong>Org</strong> is OpenScience.ph's organizational layer for institutions,
-						foundations, and consortia that oversee multiple publishing communities. It
-						brings together all of the communities your organization sponsors, hosts, or
+						foundations, and consortia that oversee multiple publishing journals. It
+						brings together all of the journals your organization sponsors, hosts, or
 						manages under a shared landing page with centralized analytics and
 						administrative tools.
 					</p>
 					<p>Key capabilities of an Org include:</p>
 					<ul>
 						<li>
-							A public <strong>landing page</strong> showcasing your communities and
+							A public <strong>landing page</strong> showcasing your journals and
 							highlighted publications
 						</li>
 						<li>
 							A <strong>management dashboard</strong> with ten tabs covering
-							analytics, community oversight, templates, and more
+							analytics, journal oversight, templates, and more
 						</li>
 						<li>
-							<strong>Community templates</strong> that let new communities start with
+							<strong>Journal templates</strong> that let new journals start with
 							pre-built pages, layouts, and branding
 						</li>
 						<li>
-							<strong>Domain-restricted community creation</strong> so members of your
-							organization can self-provision communities
+							<strong>Domain-restricted journal creation</strong> so members of your
+							organization can self-provision journals
 						</li>
 						<li>
 							<strong>Graph visualizations</strong> that map the relationships between
-							communities, authors, and publications
+							journals, authors, and publications
 						</li>
 						<li>
 							Detailed <strong>analytics</strong> covering page views, downloads, and
@@ -270,15 +270,15 @@ const OrgDocs = () => {
 						</li>
 						<li>
 							Add communities to your Org via the{' '}
-							<strong>Settings → Communities</strong> section or the{' '}
-							<strong>Suggested Communities</strong> tab
+							<strong>Settings → Journals</strong> section or the{' '}
+							<strong>Suggested Journals</strong> tab
 						</li>
 						<li>
 							Optionally curate featured publications in{' '}
-							<strong>Settings → Curated Pubs</strong>
+							<strong>Settings → Curated Articles</strong>
 						</li>
 						<li>
-							Set up community templates if you want to offer standardized starting
+							Set up journal templates if you want to offer standardized starting
 							points
 						</li>
 					</ol>
@@ -287,7 +287,7 @@ const OrgDocs = () => {
 					<h2 id="landing-page">Landing Page</h2>
 					<p>
 						The landing page is the public face of your Org. It's designed to help
-						visitors discover the communities and publications under your umbrella.
+						visitors discover the journals and publications under your umbrella.
 					</p>
 
 					<h3 id="hero-section">Hero & Branding</h3>
@@ -328,29 +328,29 @@ const OrgDocs = () => {
 						website.
 					</div>
 
-					<h3 id="community-grid">Community Grid</h3>
+					<h3 id="community-grid">Journal Grid</h3>
 					<p>
-						Below the hero, all communities with <strong>Show on Landing Page</strong>{' '}
-						enabled are displayed in a three-column grid. Each community card shows:
+						Below the hero, all journals with <strong>Show on Landing Page</strong>{' '}
+						enabled are displayed in a three-column grid. Each journal card shows:
 					</p>
 					<ul>
-						<li>The community's hero image or a gradient based on its accent color</li>
-						<li>Community logo, title, and description</li>
-						<li>The community URL and a badge with the total publication count</li>
+						<li>The journal's hero image or a gradient based on its accent color</li>
+						<li>Journal logo, title, and description</li>
+						<li>The journal URL and a badge with the total publication count</li>
 					</ul>
 					<p>
-						Visitors can search the grid by community name using the built-in filter
-						bar. Communities can be toggled on or off the landing page individually in
-						<strong> Settings → Communities</strong>.
+						Visitors can search the grid by journal name using the built-in filter
+						bar. Journals can be toggled on or off the landing page individually in
+						<strong> Settings → Journals</strong>.
 					</p>
 
-					<h3 id="featured-pubs">Featured Pubs</h3>
+					<h3 id="featured-pubs">Featured Articles</h3>
 					<p>
 						If you curate featured publications (via{' '}
-						<strong>Settings → Curated Pubs</strong>), they are interleaved with
-						community cards on the landing page. Featured pubs appear in pairs and show
+						<strong>Settings → Curated Articles</strong>), they are interleaved with
+						journal cards on the landing page. Featured articles appear in pairs and show
 						the publication title, description, author byline, the originating
-						community, and the publication date.
+						journal, and the publication date.
 					</p>
 
 					{/* ── Dashboard ── */}
@@ -365,8 +365,8 @@ const OrgDocs = () => {
 					<p>The Overview tab gives you a high-level summary of your Org's activity:</p>
 					<ul>
 						<li>
-							<strong>Summary cards</strong>: total communities, publications,
-							releases, collections, authors, pubs this year, page views, and
+							<strong>Summary cards</strong>: total journals, publications,
+							releases, issues, authors, articles this year, page views, and
 							downloads
 						</li>
 						<li>
@@ -379,38 +379,38 @@ const OrgDocs = () => {
 							publication counts
 						</li>
 						<li>
-							<strong>Community Breakdown</strong>: a sortable table listing every
-							community with their pub count, releases, authors, downloads, total
+							<strong>Journal Breakdown</strong>: a sortable table listing every
+							journal with their article count, releases, authors, downloads, total
 							views, a 90-day views sparkline, and the date of their latest
 							publication
 						</li>
 					</ul>
 					<div className="docs-note">
 						<strong>Note:</strong> Page view and download data is only available for
-						communities and pubs that have <strong>granted</strong> data access. The
-						Analytics Scope badge at the top of the chart shows how many communities are
+						journals and articles that have <strong>granted</strong> data access. The
+						Analytics Scope badge at the top of the chart shows how many journals are
 						included.
 					</div>
 
-					<h3 id="tab-communities">Communities Tab</h3>
-					<p>A card-based view of every community in your Org. Each card shows:</p>
+					<h3 id="tab-communities">Journals Tab</h3>
+					<p>A card-based view of every journal in your Org. Each card shows:</p>
 					<ul>
-						<li>An accent color bar matching the community's branding</li>
-						<li>Key stats: pubs, releases, authors, collections, views, downloads</li>
-						<li>Meta information: latest pub date, oldest pub date, pubs this month</li>
+						<li>An accent color bar matching the journal's branding</li>
+						<li>Key stats: articles, releases, authors, issues, views, downloads</li>
+						<li>Meta information: latest article date, oldest article date, articles this month</li>
 						<li>A 90-day page views sparkline (if data access is granted)</li>
-						<li>Community manager list (expandable, if data access is granted)</li>
+						<li>Journal manager list (expandable, if data access is granted)</li>
 					</ul>
 
 					<h3 id="tab-publications">Publications Tab</h3>
 					<p>
-						A searchable, filterable table of publications across all your communities
+						A searchable, filterable table of publications across all your journals
 						(up to 2,000 recent pubs). Columns include:
 					</p>
 					<ul>
 						<li>Title and description</li>
 						<li>Authors (shown as avatar chips)</li>
-						<li>Originating community</li>
+						<li>Originating journal</li>
 						<li>Activity sparkline</li>
 						<li>Created and published dates</li>
 					</ul>
@@ -422,9 +422,9 @@ const OrgDocs = () => {
 						communities they've published in, and their ORCID if available.
 					</p>
 
-					<h3 id="tab-collections">Collections Tab</h3>
+					<h3 id="tab-collections">Issues Tab</h3>
 					<p>
-						Lists all collections from your communities. Each row shows the collection
+						Lists all issues from your journals. Each row shows the issue
 						name, type (Issue, Book, Conference, or Tag), the community it belongs to,
 						and the number of publications it contains.
 					</p>
@@ -437,25 +437,25 @@ const OrgDocs = () => {
 						type.
 					</p>
 
-					<h3 id="tab-suggested-communities">Suggested Communities Tab</h3>
+					<h3 id="tab-suggested-communities">Suggested Journals Tab</h3>
 					<p>
 						This tab uses your Org's configured email domains to discover OpenScience.ph
-						communities that may be affiliated with your organization. It identifies
-						communities where managers or authors have email addresses matching your
+						journals that may be affiliated with your organization. It identifies
+						journals where managers or authors have email addresses matching your
 						domains.
 					</p>
 					<p>
 						The summary bar shows how many communities were discovered, how many you've
-						already added, and how many are available. You can sort by community name,
-						manager count, author count, pub count, or creation date, and add or remove
-						communities directly.
+						already added, and how many are available. You can sort by journal name,
+						manager count, author count, article count, or creation date, and add or remove
+						journals directly.
 					</p>
 					<div className="docs-note">
 						<strong>Privacy:</strong> No individual people, email addresses, or private
 						information are shown in this tab. You only see the names of associated
 						communities and aggregate counts (e.g. "3 managers, 12 authors"). Orgs do
 						not expose any data that is not already publicly visible on OpenScience.ph. We take
-						user and community privacy seriously, and this tool does not change that
+						user and journal privacy seriously, and this tool does not change that
 						commitment.
 					</div>
 					<div className="docs-tip">
@@ -463,28 +463,28 @@ const OrgDocs = () => {
 						you need to add or change domains, contact us.
 					</div>
 
-					<h3 id="tab-suggested-pubs">Suggested Pubs Tab</h3>
+					<h3 id="tab-suggested-pubs">Suggested Articles Tab</h3>
 					<p>
-						Similar to Suggested Communities, this tab discovers publications using
+						Similar to Suggested Journals, this tab discovers publications using
 						full-text search across OpenScience.ph. Search terms are configured by OpenScience.ph admins
 						and matched against publication titles, abstracts, and content.
 					</p>
 					<p>
-						Use the "Only show pubs from non-curated communities" toggle to filter out
-						publications from communities already in your Org. You can add or remove
-						individual publications from your curated pubs list.
+						Use the "Only show articles from non-curated journals" toggle to filter out
+						publications from journals already in your Org. You can add or remove
+						individual publications from your curated articles list.
 					</p>
 					<div className="docs-note">
-						<strong>Privacy:</strong> Suggested Pubs shows only publicly available
+						<strong>Privacy:</strong> Suggested Articles shows only publicly available
 						publications, similar to what you would find using OpenScience.ph's public search
 						page. No private or draft content is included.
 					</div>
 
 					<h3 id="tab-templates">Templates Tab</h3>
 					<p>
-						Manage community templates that define default pages, layouts, navigation,
+						Manage journal templates that define default pages, layouts, navigation,
 						collections, and styling for new communities. See the{' '}
-						<a href="#templates">Community Templates</a> section for full details.
+						<a href="#templates">Journal Templates</a> section for full details.
 					</p>
 
 					<h3 id="tab-settings">Settings Tab</h3>
@@ -493,7 +493,7 @@ const OrgDocs = () => {
 						<li>
 							<strong>Org Info</strong>: title, subtitle, description, website,
 							contact email, avatar, hero logo, hero background image, accent colors,
-							community creation toggle, community clone access setting, and the Brand
+							journal creation toggle, journal clone access setting, and the Brand
 							Helper
 						</li>
 						<li>
@@ -501,11 +501,11 @@ const OrgDocs = () => {
 							OpenScience.ph users
 						</li>
 						<li>
-							<strong>Communities</strong>: add communities by search, toggle landing
+							<strong>Journals</strong>: add journals by search, toggle landing
 							page visibility, manage data access requests
 						</li>
 						<li>
-							<strong>Curated Pubs</strong>: add pubs by search or OpenScience.ph URL, toggle
+							<strong>Curated Articles</strong>: add articles by search or OpenScience.ph URL, toggle
 							landing page visibility, manage data access
 						</li>
 						<li>
@@ -513,28 +513,28 @@ const OrgDocs = () => {
 							patterns (managed by OpenScience.ph admins)
 						</li>
 						<li>
-							<strong>Pub Search Terms</strong>: view the configured full-text search
+							<strong>Article Search Terms</strong>: view the configured full-text search
 							phrases (managed by OpenScience.ph admins)
 						</li>
 					</ul>
 
 					{/* ── Managing Communities ── */}
-					<h2 id="managing-communities">Managing Communities</h2>
+					<h2 id="managing-communities">Managing Journals</h2>
 
-					<h3 id="adding-communities">Adding Communities</h3>
-					<p>There are several ways to add communities to your Org:</p>
+					<h3 id="adding-communities">Adding Journals</h3>
+					<p>There are several ways to add journals to your Org:</p>
 					<ol>
 						<li>
-							<strong>Manual search</strong>: in Settings → Communities, search for
-							any OpenScience.ph community by name, subdomain, or URL and add it directly.
+							<strong>Manual search</strong>: in Settings → Journals, search for
+							any OpenScience.ph journal by name, subdomain, or URL and add it directly.
 						</li>
 						<li>
-							<strong>Suggested Communities</strong>: use the Suggested Communities
-							tab to discover communities based on email domain matching and add them
+							<strong>Suggested Journals</strong>: use the Suggested Journals
+							tab to discover journals based on email domain matching and add them
 							with one click.
 						</li>
 						<li>
-							<strong>Community creation</strong>: when a user creates a new community
+							<strong>Journal creation</strong>: when a user creates a new journal
 							through your Org's landing page, it is automatically added.
 						</li>
 					</ol>
@@ -543,17 +543,17 @@ const OrgDocs = () => {
 					<p>
 						The Suggested Communities feature works by matching your Org's configured
 						email domains against OpenScience.ph communities. For example, if your domain is{' '}
-						<code>mit.edu</code>, it will find communities where managers or authors
+						<code>mit.edu</code>, it will find journals where managers or authors
 						have <code>@mit.edu</code> email addresses.
 					</p>
 					<div className="docs-note">
 						<strong>Privacy:</strong> No specific people or email addresses are shown to
-						Org managers. You only see the associated community names and aggregate
+						Org managers. You only see the associated journal names and aggregate
 						counts. The Orgs tool does not expose any private information that is not
 						already visible across OpenScience.ph.
 					</div>
 					<p>
-						This can help you discover communities at your institution that you might
+						This can help you discover journals at your institution that you might
 						not know about, especially where groups are publishing independently.
 					</p>
 
@@ -581,7 +581,7 @@ const OrgDocs = () => {
 									<strong>Requested</strong>
 								</td>
 								<td>
-									You've asked for access, awaiting the community admin's approval
+									You've asked for access, awaiting the journal admin's approval
 								</td>
 							</tr>
 							<tr>
@@ -590,51 +590,51 @@ const OrgDocs = () => {
 								</td>
 								<td>
 									Full analytics: page views, downloads, sparklines, manager
-									lists, and per-pub activity
+									lists, and per-article activity
 								</td>
 							</tr>
 						</tbody>
 					</table>
 					<p>
-						Community administrators can approve or deny data access requests from their
+						Journal administrators can approve or deny data access requests from their
 						community's settings. You can see the current access level for each
-						community in the Settings → Communities table.
+						journal in the Settings → Journals table.
 					</p>
 
-					<h3 id="community-opt-out">Community Opt-Out</h3>
+					<h3 id="community-opt-out">Journal Opt-Out</h3>
 					<p>
-						Community administrators have the right to opt out of your Org at any time.
-						When a community opts out, it will no longer appear on your landing page or
-						in your Suggested Communities. To re-add an opted-out community, the
-						community admin would need to opt back in.
+						Journal administrators have the right to opt out of your Org at any time.
+						When a journal opts out, it will no longer appear on your landing page or
+						in your Suggested Journals. To re-add an opted-out journal, the
+						journal admin would need to opt back in.
 					</p>
 
 					{/* ── Curated Pubs ── */}
-					<h2 id="curated-pubs">Curated Pubs</h2>
+					<h2 id="curated-pubs">Curated Articles</h2>
 					<p>
-						In addition to managing communities, you can curate individual publications.
+						In addition to managing journals, you can curate individual publications.
 						This is useful for:
 					</p>
 					<ul>
 						<li>Highlighting noteworthy publications on your landing page</li>
-						<li>Tracking publications from communities not yet in your Org</li>
-						<li>Discovering publications through the Suggested Pubs search</li>
+						<li>Tracking publications from journals not yet in your Org</li>
+						<li>Discovering publications through the Suggested Articles search</li>
 					</ul>
 					<p>
-						Curated pubs can be added in <strong>Settings → Curated Pubs</strong> by
-						searching for a pub title or pasting a OpenScience.ph URL. Like communities, curated
-						pubs have data access levels and landing page visibility toggles.
+						Curated articles can be added in <strong>Settings → Curated Articles</strong> by
+						searching for an article title or pasting a OpenScience.ph URL. Like journals, curated
+						articles have data access levels and landing page visibility toggles.
 					</p>
 
 					{/* ── Templates ── */}
-					<h2 id="templates">Community Templates</h2>
+					<h2 id="templates">Journal Templates</h2>
 					<p>
-						Templates are pre-configured community setups that you can offer to users
-						creating new communities through your Org. A template can include:
+						Templates are pre-configured journal setups that you can offer to users
+						creating new journals through your Org. A template can include:
 					</p>
 					<ul>
 						<li>Default pages with layouts</li>
-						<li>Collections (issues, books, tags)</li>
+						<li>Issues (issues, books, tags)</li>
 						<li>Navigation menus</li>
 						<li>Footer links</li>
 						<li>Accent colors and branding</li>
@@ -650,16 +650,16 @@ const OrgDocs = () => {
 						open in the Template Editor where you can configure all its settings.
 					</p>
 
-					<h3 id="cloning-templates">Cloning from a Community</h3>
+					<h3 id="cloning-templates">Cloning from a Journal</h3>
 					<p>
 						The fastest way to create a template is to clone one from an existing OpenScience.ph
-						community. Click <strong>Clone from Community</strong> and paste the
+						journal. Click <strong>Clone from Journal</strong> and paste the
 						community's URL. The system will extract:
 					</p>
 					<ul>
-						<li>Community branding and settings (colors, logos, hero images)</li>
+						<li>Journal branding and settings (colors, logos, hero images)</li>
 						<li>Up to 25 public pages with their layouts</li>
-						<li>Up to 25 public collections with their layouts</li>
+						<li>Up to 25 public issues with their layouts</li>
 						<li>Navigation structure and footer links</li>
 						<li>Custom CSS and facet overrides</li>
 					</ul>
@@ -681,15 +681,15 @@ const OrgDocs = () => {
 					<p>
 						Each template can be toggled <strong>Active</strong> or{' '}
 						<strong>Inactive</strong>. Only active templates appear as options in the
-						community creation flow.
+						journal creation flow.
 					</p>
 
 					{/* ── Community Creation ── */}
-					<h2 id="community-creation">Community Creation</h2>
+					<h2 id="community-creation">Journal Creation</h2>
 
 					<h3 id="creation-flow">The Creation Flow</h3>
 					<p>
-						When community creation is enabled for your Org, a "Create a Community"
+						When community creation is enabled for your Org, a "Create a Journal"
 						button appears on the landing page. Clicking it takes the user to a creation
 						form branded with your Org's identity. The form includes:
 					</p>
@@ -699,10 +699,10 @@ const OrgDocs = () => {
 							enabled)
 						</li>
 						<li>
-							A "Clone from Community" option (if enabled), letting users copy the
-							structure and branding of an existing org community
+							A "Clone from Journal" option (if enabled), letting users copy the
+							structure and branding of an existing org journal
 						</li>
-						<li>Community URL (subdomain), title, and description</li>
+						<li>Journal URL (subdomain), title, and description</li>
 						<li>
 							Logo and accent color pickers (hidden if a template or clone source is
 							selected)
@@ -710,12 +710,12 @@ const OrgDocs = () => {
 						<li>Terms of service agreement</li>
 					</ol>
 
-					<h3 id="clone-access">Clone from Community</h3>
+					<h3 id="clone-access">Clone from Journal</h3>
 					<p>
-						When clone access is enabled, users creating a new community through your
-						Org can choose to clone an existing org community instead of starting from
+						When clone access is enabled, users creating a new journal through your
+						Org can choose to clone an existing org journal instead of starting from
 						scratch or using a template. Cloning copies the source community's publicly
-						visible structure: pages, layouts, navigation, collections, branding,
+						visible structure: pages, layouts, navigation, issues, branding,
 						colors, and custom CSS. No publications, members, or private content are
 						copied.
 					</p>
@@ -759,23 +759,23 @@ const OrgDocs = () => {
 						</tbody>
 					</table>
 					<p>
-						When a user selects the clone option, they pick a source community from a
+						When a user selects the clone option, they pick a source journal from a
 						dropdown. The system creates a template behind the scenes from the selected
-						community and applies it to the new community. If the same community has
+						journal and applies it to the new journal. If the same journal has
 						been cloned before, the existing template is reused.
 					</p>
 					<div className="docs-note">
-						<strong>Note:</strong> Clone access requires community creation to be
-						enabled and at least one community in the Org. The clone option only appears
+						<strong>Note:</strong> Clone access requires journal creation to be
+						enabled and at least one journal in the Org. The clone option only appears
 						if both conditions are met.
 					</div>
 
 					<h3 id="domain-restrictions">Domain Restrictions</h3>
 					<p>
-						The "Create a Community" button only appears to users whose email address
+						The "Create a Journal" button only appears to users whose email address
 						matches one of the Org's configured email domains. For example, if your
 						Org's domains include <code>stanford.edu</code>, only users with a
-						<code> @stanford.edu</code> email can create communities through your Org.
+						<code> @stanford.edu</code> email can create journals through your Org.
 					</p>
 					<p>
 						Email domains are configured by the OpenScience.ph team and support subdomain
@@ -785,14 +785,14 @@ const OrgDocs = () => {
 
 					<h3 id="auto-approval">Auto-Approval</h3>
 					<p>
-						Communities created through an Org skip the normal approval queue. They are
-						immediately public and ready to use. The new community is also automatically
+						Journals created through an Org skip the normal approval queue. They are
+						immediately public and ready to use. The new journal is also automatically
 						added to the Org with data access granted and will appear in the dashboard
 						right away.
 					</p>
 					<div className="docs-tip">
 						<strong>Tip:</strong> This is one of the biggest advantages of Org-based
-						community creation. New communities are instantly live with no waiting
+						journal creation. New journals are instantly live with no waiting
 						period.
 					</div>
 
@@ -802,7 +802,7 @@ const OrgDocs = () => {
 					<h3 id="analytics-overview">Page Views & Downloads</h3>
 					<p>
 						The Org dashboard aggregates page view and download data from all
-						communities that have granted data access. Analytics are available in
+						journals that have granted data access. Analytics are available in
 						several places:
 					</p>
 					<ul>
@@ -811,21 +811,21 @@ const OrgDocs = () => {
 							controls, summary cards
 						</li>
 						<li>
-							<strong>Community Breakdown table</strong>: per-community totals and
+							<strong>Journal Breakdown table</strong>: per-journal totals and
 							90-day sparklines
 						</li>
 						<li>
-							<strong>Communities tab</strong>: detailed per-community analytics cards
+							<strong>Journals tab</strong>: detailed per-journal analytics cards
 						</li>
 						<li>
-							<strong>Publications tab</strong>: per-pub activity sparklines
+							<strong>Publications tab</strong>: per-article activity sparklines
 						</li>
 					</ul>
 
 					<h3 id="analytics-scope">Analytics Scope</h3>
 					<p>
-						Because data access requires community approval, your analytics may not
-						cover all communities. The <strong>Analytics Scope</strong> badge displayed
+						Because data access requires journal approval, your analytics may not
+						cover all journals. The <strong>Analytics Scope</strong> badge displayed
 						on charts shows how many of your communities have granted access (e.g., "8
 						of 12 communities"). This helps you understand the coverage of the data
 						you're seeing.
@@ -855,7 +855,7 @@ const OrgDocs = () => {
 					<p>
 						The Graphs tab provides five different interactive visualizations of the
 						relationships within your Org. These are useful for understanding
-						cross-community collaboration, identifying key authors, and exploring the
+						cross-journal collaboration, identifying key authors, and exploring the
 						structure of your publishing network.
 					</p>
 					<p>
@@ -882,7 +882,7 @@ const OrgDocs = () => {
 					<p>
 						A circular layout where nodes are arranged around the perimeter and
 						connections are drawn as bundled curves through the center. This view is
-						helpful for seeing the density of cross-community connections and
+						helpful for seeing the density of cross-journal connections and
 						identifying clusters.
 					</p>
 
@@ -890,7 +890,7 @@ const OrgDocs = () => {
 					<p>
 						A two-column layout that separates nodes into groups (e.g., communities on
 						the left, people on the right) with connections drawn between them. Useful
-						for understanding which people bridge multiple communities.
+						for understanding which people bridge multiple journals.
 					</p>
 
 					<h3 id="graph-matrix">Adjacency Matrix</h3>
@@ -902,9 +902,9 @@ const OrgDocs = () => {
 
 					<h3 id="graph-tree">Tree Layout</h3>
 					<p>
-						A hierarchical view with the Org at the root, communities as branches, and
+						A hierarchical view with the Org at the root, journals as branches, and
 						publications/people as leaves. Good for seeing the overall composition and
-						relative size of each community.
+						relative size of each journal.
 					</p>
 
 					<h3 id="graph-export">Data Export</h3>
@@ -914,17 +914,17 @@ const OrgDocs = () => {
 					</p>
 					<ul>
 						<li>Org summary statistics</li>
-						<li>Per-community data (pubs, authors, data access level, managers)</li>
+						<li>Per-journal data (articles, authors, data access level, managers)</li>
 						<li>Graph topology (node and link counts)</li>
 						<li>
 							Cross-community people (individuals active in 2+ communities) with their
 							roles
 						</li>
-						<li>Community overlap matrix showing which communities share people</li>
+						<li>Journal overlap matrix showing which journals share people</li>
 					</ul>
 					<div className="docs-tip">
 						<strong>Tip:</strong> The JSON export is useful for further analysis in
-						spreadsheets or data tools, and for reporting on cross-community
+						spreadsheets or data tools, and for reporting on cross-journal
 						collaboration.
 					</div>
 
@@ -936,10 +936,10 @@ const OrgDocs = () => {
 					</p>
 					<ul>
 						<li>View all dashboard tabs and analytics</li>
-						<li>Add and remove communities</li>
-						<li>Manage curated pubs</li>
+						<li>Add and remove journals</li>
+						<li>Manage curated articles</li>
 						<li>Request and manage data access</li>
-						<li>Create and edit community templates</li>
+						<li>Create and edit journal templates</li>
 						<li>Update Org branding and settings</li>
 						<li>Add and remove other managers</li>
 					</ul>
@@ -949,7 +949,7 @@ const OrgDocs = () => {
 						managers an Org can have.
 					</p>
 					<div className="docs-note">
-						<strong>Note:</strong> Some settings, such as email domains, pub search
+						<strong>Note:</strong> Some settings, such as email domains, article search
 						terms, and the Org's active/private status, can only be modified by OpenScience.ph
 						administrators. Contact us if you need changes to these settings.
 					</div>

@@ -150,11 +150,11 @@ const AuthTokensCard = ({ adminCommunities = [] }: Props) => {
 					communityId: created.communityId,
 					expiresAt: created.expiresAt,
 					createdAt: new Date().toISOString(),
-					community: community
+					journal: journal
 						? {
-								id: community.id,
-								title: community.title,
-								subdomain: community.subdomain,
+								id: journal.id,
+								title: journal.title,
+								subdomain: journal.subdomain,
 							}
 						: null,
 				},
@@ -193,9 +193,9 @@ const AuthTokensCard = ({ adminCommunities = [] }: Props) => {
 			<h5>Auth tokens</h5>
 			<p>
 				Auth tokens let you authenticate against the OpenScience.ph API as yourself. Each token is
-				scoped to one community where you are an admin and grants the same privileges as
+				scoped to one journal where you are an admin and grants the same privileges as
 				your account. A token automatically stops working if you are no longer an admin of
-				that community.
+				that journal.
 			</p>
 
 			{canMint ? (
@@ -212,7 +212,7 @@ const AuthTokensCard = ({ adminCommunities = [] }: Props) => {
 							value={selectedCommunityId}
 							onChange={(e) => setSelectedCommunityId(e.target.value)}
 							disabled={isCreating}
-							aria-label="Community"
+							aria-label="Journal"
 						>
 							{adminCommunities.map((c) => (
 								<option key={c.id} value={c.id}>
@@ -251,7 +251,7 @@ const AuthTokensCard = ({ adminCommunities = [] }: Props) => {
 				</div>
 			) : (
 				<Callout intent="primary" style={{ marginBottom: 16 }}>
-					Only community admins can mint auth tokens.
+					Only journal admins can mint auth tokens.
 				</Callout>
 			)}
 
@@ -269,7 +269,7 @@ const AuthTokensCard = ({ adminCommunities = [] }: Props) => {
 				<HTMLTable condensed striped style={{ width: '100%' }}>
 					<thead>
 						<tr>
-							<th>Community</th>
+							<th>Journal</th>
 							<th>Created</th>
 							<th>Expires</th>
 							<th />

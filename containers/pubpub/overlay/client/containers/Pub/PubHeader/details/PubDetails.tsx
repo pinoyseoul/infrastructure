@@ -4,7 +4,7 @@ import React from 'react';
 
 import dateFormat from 'dateformat';
 
-import { ClickToCopyButton, ContributorsList } from 'components';
+import { ContributorsList } from 'components';
 import { collectionUrl, doiUrl } from 'utils/canonicalUrls';
 import { getAllPubContributors } from 'utils/contributors';
 import { usePageContext } from 'utils/hooks';
@@ -81,13 +81,9 @@ const PubDetails = (props: Props) => {
 							<h6 className="pub-header-themed-secondary">
 								{pubData.doi.startsWith('ark:') ? 'ARK' : (pubData.doi.startsWith('10.') ? 'DOI' : 'Identifier')}
 							</h6>{' '}
-							<ClickToCopyButton
-								copyString={doiUrl(pubData.doi)}
-								className="click-to-copy"
-								beforeCopyPrompt="Copy identifier link"
-							>
+							<a className="doi-link" href={doiUrl(pubData.doi)}>
 								{pubData.doi}
-							</ClickToCopyButton>
+							</a>
 						</React.Fragment>
 					)}
 					<CitationsPreview pubData={pubData} />

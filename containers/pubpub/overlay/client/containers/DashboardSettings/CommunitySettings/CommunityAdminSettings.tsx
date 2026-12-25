@@ -53,8 +53,8 @@ const ExportDataSection = (props: Props) => {
 		<SettingsSection title="Export">
 			<p>
 				Download a complete copy of your community's data. This creates a .zip archive
-				containing rendered HTML files for all pub releases and drafts, downloaded media
-				assets, and structured JSON data including pubs, collections, pages, members,
+				containing rendered HTML files for all article releases and drafts, downloaded media
+				assets, and structured JSON data including articles, issues, pages, members,
 				activity, and settings.
 			</p>
 
@@ -84,7 +84,7 @@ const ExportAndDeleteSettings = (props: Props) => {
 			<SettingsSection title="Custom CSS">
 				<Callout intent="warning" icon="warning-sign">
 					<p>
-						Custom CSS lets you change the look and feel of your Community, but it also
+						Custom CSS lets you change the look and feel of your Journal, but it also
 						lets you introduce bugs that make it hard or impossible to use. The OpenScience.ph
 						team may also make changes to our own source code that could break your CSS
 						without warning. We don't provide support for problems caused by Custom CSS.

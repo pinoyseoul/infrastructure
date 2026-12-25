@@ -65,12 +65,12 @@ const ThirdPartyAnalyticsCard = () => {
 			<p>
 				OpenScience.ph allows Third Party Publishers to use Google Analytics to store, aggregate and
 				summarize information about user behavior on our platform. We do this to help
-				communities who use our service to measure the performance of their content. We do
-				not share any personally identifiable information with communities on OpenScience.ph or any
+				journals who use our service to measure the performance of their content. We do
+				not share any personally identifiable information with journals on OpenScience.ph or any
 				other third parties.
 			</p>
 			<p>
-				If you allow us to enable Google Analytics on behalf of other communities while you
+				If you allow us to enable Google Analytics on behalf of other journals while you
 				browse, we'll send requests to their servers containing things like the URL of the
 				current page, your browser version, and your IP address. We'll never send Google
 				Analytics any identifying information such as your name, affiliation, or email

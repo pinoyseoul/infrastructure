@@ -34,15 +34,15 @@ const Terms = function (props) {
 				BY ACCESSING CONTENT ON THE OPENSCIENCE.PH WEBSITE, YOU ACCEPT THESE TERMS OF SERVICE. If
 				you are using OpenScience.ph on behalf of an entity, “you” refers to that entity.
 			</p>
-			<h3>Communities</h3>
+			<h3>Journals</h3>
 			<p>
-				OpenScience.ph allows registered users to create a Community. A Community may reside on the
+				OpenScience.ph allows registered users to create a Journal. A Journal may reside on the
 				OpenScience.ph domain or on a domain of the Community administrator&#x27;s choice but
 				displayed from an OpenScience.ph server. You may submit your Content for inclusion in a
-				Community, but it is up to the discretion of the Community’s administrator to decide
+				Journal, but it is up to the discretion of the Journal’s administrator to decide
 				whether to include it. OpenScience.ph may display in your profile a list of your Content and
-				the Communities in which they appear. We may also send you a notification each time
-				a Community has elected to include your Content, if you have opted in to receiving
+				the Journals in which they appear. We may also send you a notification each time
+				a Journal has elected to include your Content, if you have opted in to receiving
 				email from OpenScience.ph.
 			</p>
 			<h3>Site Content</h3>
@@ -59,16 +59,16 @@ const Terms = function (props) {
 				be published at{' '}
 				<a href={`https://${props.hostname}/legal/aup`}>{`${props.hostname}/legal/aup`}</a>.
 				You must abide by those policies, and if you fail to do so, we may immediately
-				terminate and remove your account and Community or limit your access to it. We may
+				terminate and remove your account and Journal or limit your access to it. We may
 				update those policies from time to time. We may also establish policies regarding
-				your Community, such as how long your Community content will be retained on the
+				your Journal, such as how long your Journal content will be retained on the
 				Site. We have no responsibility or liability for the deletion or failure to store
 				any content.
 			</p>
 			<h3>User-Generated Content</h3>
 			<p>
 				OpenScience.ph includes features that allow you or others to contribute User-Generated
-				Content. The Site, Third Party Publishers, and Communities may solicit and publish
+				Content. The Site, Third Party Publishers, and Journals may solicit and publish
 				User-Generated Content through blogs, video postings, and chat features, among other
 				forums.
 			</p>
@@ -83,7 +83,7 @@ const Terms = function (props) {
 				provide it as part of your User Generated Content. All of your User-Generated
 				Content must be appropriately marked with licensing and attribution information.
 			</p>
-			<p>We, and any Third-Party Publisher or Community,</p>
+			<p>We, and any Third-Party Publisher or Journal,</p>
 			<ul>
 				<li>may monitor User-Generated Content on the Site,</li>
 				<li>
@@ -107,7 +107,7 @@ const Terms = function (props) {
 
 			<p>
 				At all times, OpenScience.ph, in its sole discretion, may decide to assign to any
-				Third-Party Publisher or Community, any or all of the rights to modify, edit,
+				Third-Party Publisher or Journal, any or all of the rights to modify, edit,
 				remove, prescreen, or withhold from publication the User-Generated Content on the
 				Site.
 			</p>
@@ -116,7 +116,7 @@ const Terms = function (props) {
 				theirs alone and should not be ascribed to us. You understand that by using the
 				Site, you may be exposed to User-Generated Content that might be offensive, harmful,
 				inaccurate or otherwise inappropriate. Under no circumstances will we or any
-				Third-Party Publisher or Community be liable in any way for any User-Generated
+				Third-Party Publisher or Journal be liable in any way for any User-Generated
 				Content, including, but not limited to, any errors or omissions in any
 				User-Generated Content, or any loss or damage of any kind incurred as a result of
 				the use of any User-Generated Content made available via the Site or disseminated
@@ -160,7 +160,7 @@ const Terms = function (props) {
 			</p>
 			<h3>Indemnification</h3>
 			<p>
-				You will indemnify and defend us, each Third Party Publisher, each Community, and
+				You will indemnify and defend us, each Third Party Publisher, each Journal, and
 				each of our or their affiliates, employees, faculty members, fellows, students,
 				governing board members, contractors and agents (collectively, the “Indemnified
 				Parties”), and hold the Indemnified Parties harmless, from and against any claim,
@@ -177,25 +177,25 @@ const Terms = function (props) {
 			</p>
 			<h3>Third-Party Beneficiaries</h3>
 			<p>
-				All Third-Party Publishers and Communities are third-party beneficiaries of these
+				All Third-Party Publishers and Journals are third-party beneficiaries of these
 				Terms of Service, to the extent their interests may appear, and the administrators
-				of the Third-Party Publishers and Communities may, by working together with PubPub,
+				of the Third-Party Publishers and Journals may, by working together with PubPub,
 				enforce the provisions of these Terms of Service only as related to such Third-Party
-				Content or Communities. OpenScience.ph will reasonably cooperate with such administrators in
+				Content or Journals. OpenScience.ph will reasonably cooperate with such administrators in
 				enforcing the provisions of these Terms of Service. Third-Party Publishers and
-				Communities may assign or transfer these Terms of Service, as applicable to their
+				Journals may assign or transfer these Terms of Service, as applicable to their
 				relationship with you, without restriction, as part of any assignment of any
-				Third-Party Content or Community, in whole or in part, to any other publisher or
+				Third-Party Content or Journal, in whole or in part, to any other publisher or
 				platform, and such Terms of Service will be binding on and inure to the benefit of
 				their successors and assigns.
 			</p>
 			<h4>Third-Party Policies</h4>
 			<p>
-				Third-Party Publishers and Communities may include their own Third-Party Policies on
+				Third-Party Publishers and Journals may include their own Third-Party Policies on
 				the pages of their Communities, so long as: (i) the Third-Party Policies do not
 				conflict with these Terms of Service, OpenScience.ph’s Acceptable Use Policy, OpenScience.ph’s
 				Privacy Policy, and any other OpenScience.ph terms or policies; and (ii) the Third-Party
-				Publishers and Communities are solely responsible for the enforcement of their
+				Publishers and Journals are solely responsible for the enforcement of their
 				Third-Party Policies. To the extent any conflict arises between a Third-Party Policy
 				and any of OpenScience.ph’s terms or policies, the relevant OpenScience.ph term or policy will
 				control for that conflict.
@@ -236,7 +236,7 @@ const Terms = function (props) {
 			</p>
 			<p>
 				These Terms of Service are personal to you and non-assignable, except with our prior
-				written permission. If you wish to transfer control of your Community, please
+				written permission. If you wish to transfer control of your Journal, please
 				contact us at {mailtoHelp}. OpenScience.ph may assign or transfer these Terms of Service and
 				your agreement thereto upon notice to you. These Terms of Service will be binding
 				on, and inure to the benefit of permitted successors and assigns.
@@ -255,7 +255,7 @@ const Terms = function (props) {
 				Site.
 			</p>
 			<p>
-				“<strong>Community</strong>” means a publicly available content repository on OpenScience.ph
+				“<strong>Journal</strong>” means a publicly available content repository on OpenScience.ph
 				where common disciplinary interests aggregate around content contributed by creators
 				and readers.
 			</p>
@@ -275,7 +275,7 @@ const Terms = function (props) {
 			</p>
 			<p>
 				“<strong>Third-Party Policies</strong>” are the Third-Party Publishers’ and
-				Communities’ own policies, such as terms of service or acceptable use policies.
+				Journals’ own policies, such as terms of service or acceptable use policies.
 			</p>
 			<p>
 				“<strong>User-Generated Content</strong>” means any content, whether or not

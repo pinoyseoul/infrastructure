@@ -39,7 +39,7 @@ const getDataciteCredentials = (depositTarget: types.DepositTarget) => {
  * Updates the resolution URL for a single Crossref DOI.
  *
  * Uses the tab-separated bulk URL update format:
- *   H: email=admin@openscience.ph;fromPrefix=10.xxxx
+ *   H: email=support@openscience.ph;fromPrefix=10.xxxx
  *   10.xxxx/suffix\thttps://new-url.example.com
  *
  * See: https://www.crossref.org/documentation/register-maintain-records/maintaining-your-metadata/updating-your-metadata/#00172
@@ -53,7 +53,7 @@ const updateCrossrefUrl = async (
 	const credentials = resolveCrossrefCredentials(depositTarget);
 
 	const fileContent = [
-		`H: email=admin@openscience.ph;fromPrefix=${prefix}`,
+		`H: email=support@openscience.ph;fromPrefix=${prefix}`,
 		`${doi}\t${newUrl}`,
 	].join('\n');
 

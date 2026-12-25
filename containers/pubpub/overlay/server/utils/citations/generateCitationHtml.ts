@@ -105,7 +105,7 @@ export const generateCitationHtml = async (
 
 	/* Set the user agent with a mailto for polite scholarly metadata resolution. */
 	Cite.util.setUserAgent(
-		'OpenScience.ph (https://openscience.ph; mailto:admin@openscience.ph) Citation.js/0.7.11',
+		'OpenScience.ph (https://openscience.ph; mailto:support@openscience.ph) Citation.js/0.7.11',
 	);
 
 	const rawIdentifier = (pubData.doi || '').trim();

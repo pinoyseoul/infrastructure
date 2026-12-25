@@ -170,13 +170,17 @@ export const canonicalPubUrl = (community, pub, options = {}) => {
 
 export const doiUrl = (doi) => {
 	if (!doi) return '';
-	if (doi.startsWith('ark:')) {
-		return `https://n2t.net/${doi}`;
+	const trimmed = String(doi).trim();
+	if (/^ark:/i.test(trimmed)) {
+		return `https://n2t.net/${trimmed}`;
 	}
-	if (doi.startsWith('http://') || doi.startsWith('https://')) {
-		return doi;
+	if (/^hdl:/i.test(trimmed)) {
+		return `https://hdl.handle.net/${trimmed.slice(4)}`;
 	}
-	return `https://doi.org/${doi}`;
+	if (/^https?:\/\//i.test(trimmed)) {
+		return trimmed;
+	}
+	return `https://doi.org/${trimmed}`;
 };
 
 export const pageUrl = (community, page) => {

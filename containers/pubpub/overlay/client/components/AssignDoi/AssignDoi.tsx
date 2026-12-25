@@ -132,7 +132,10 @@ export function reducer(state, action) {
 			};
 		}
 		case AssignDoiActionType.FetchDeposit:
-			if (state.status !== SubmitDepositStatus.Previewed) {
+			if (
+				state.status !== SubmitDepositStatus.Initial &&
+				state.status !== SubmitDepositStatus.Previewed
+			) {
 				return state;
 			}
 
@@ -279,42 +282,20 @@ function AssignDoi(props: Props) {
 	const fetchDeposit = async () => {
 		dispatch({ type: AssignDoiActionType.FetchDeposit });
 
-		// Sovereign ARK Pathway (Direct DB update when no commercial Crossref credentials exist)
-		if (!communityData.crossrefUsername && !communityData.crossrefPassword) {
-			try {
-				const arkIdentifier = `ark:14373/j1${pubData.slug}`;
-				await apiFetch('/api/pubs', {
-					method: 'PUT',
-					body: JSON.stringify({ pubId: pubData.id, communityId: communityData.id, doi: arkIdentifier }),
-				});
-				dispatch({ type: AssignDoiActionType.FetchDepositSuccess, payload: { depositJson: {} } });
-				onDeposit(arkIdentifier);
-				return;
-			} catch (err: any) {
-				dispatch({ type: AssignDoiActionType.Error, payload: err.message });
-				onError(err);
-				return;
-			}
-		}
-
+		// ARK-Native Pathway: Mint sovereign Archival Resource Key directly to PostgreSQL
 		try {
-			const body = JSON.stringify(pickNonNullValues(requestBody));
-			const response = await apiFetch('/api/doi', {
-				method: 'POST',
-				body,
+			const arkIdentifier = `ark:14373/j1${pubData.slug}`;
+			await apiFetch('/api/pubs', {
+				method: 'PUT',
+				body: JSON.stringify({ pubId: pubData.id, communityId: communityData.id, doi: arkIdentifier }),
 			});
-			dispatch({
-				type: AssignDoiActionType.FetchDepositSuccess,
-				payload: { depositJson: response },
-			});
-
-			onDeposit(response.dois[target]);
-		} catch (err) {
+			dispatch({ type: AssignDoiActionType.FetchDepositSuccess, payload: { depositJson: {} } });
+			onDeposit(arkIdentifier);
+		} catch (err: any) {
 			const errorMessage =
 				err instanceof Error
 					? err.message
-					: ((err as { error?: string })?.error ??
-						'There was an error depositing the work.');
+					: ((err as { error?: string })?.error ?? 'There was an error assigning the persistent identifier.');
 			dispatch({ type: AssignDoiActionType.Error, payload: errorMessage });
 			onError(err instanceof Error ? err : new Error(errorMessage));
 		}
@@ -357,12 +338,12 @@ function AssignDoi(props: Props) {
 		fetchPreview({ reviewRecommendation: nextReviewRecommendation });
 	};
 
-	const isArkMode = !communityData.crossrefUsername && !communityData.crossrefPassword;
+	const isArkMode = true;
 
 	let handleButtonClick;
 
 	if (status === SubmitDepositStatus.Initial) {
-		handleButtonClick = isArkMode ? handleDepositClick : handlePreviewClick;
+		handleButtonClick = handleDepositClick;
 	} else if (status === SubmitDepositStatus.Previewed) {
 		handleButtonClick = handleDepositClick;
 	}
@@ -472,7 +453,7 @@ function AssignDoi(props: Props) {
 				<AssignDoiPreview crossrefDepositRecord={crossrefDepositRecord} />
 			)}
 			<SubmitDepositButton
-				disabled={status === SubmitDepositStatus.Previewed ? disabled : false}
+				disabled={disabled}
 				onClick={onButtonClick}
 				status={status}
 				depositRecord={pubData.crossrefDepositRecord}

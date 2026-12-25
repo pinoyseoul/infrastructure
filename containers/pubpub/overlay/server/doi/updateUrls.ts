@@ -125,6 +125,10 @@ export const updateDoiUrl = async (
 	update: DoiUrlUpdate,
 	depositTarget: types.DepositTarget | null,
 ) => {
+	// ARK-native short-circuit: ARKs resolve dynamically via local pubRedirects.ts and never push to Crossref/DataCite
+	if (update.doi.toLowerCase().startsWith('ark:') || depositTarget?.service === 'ark') {
+		return { skipped: true, reason: 'ark-native-local-resolution' };
+	}
 	const service = depositTarget?.service ?? 'crossref';
 	if (service === 'datacite') {
 		if (!depositTarget) {

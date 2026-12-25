@@ -61,7 +61,7 @@ class DeletePub extends Component<Props, State> {
 						<b>This article cannot be deleted because it has an assigned persistent identifier.</b>
 					</p>
 					<p>
-						Articles with DOIs must be preserved for the scholarly record. If you believe
+						Articles with persistent identifiers must be preserved for the scholarly record. If you believe
 						this article should be retracted or removed, please contact us at{' '}
 						<a href="mailto:support@openscience.ph">support@openscience.ph</a>.
 					</p>

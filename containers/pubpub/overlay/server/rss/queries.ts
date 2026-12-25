@@ -20,6 +20,7 @@ import { sequelize } from 'server/sequelize';
 import {
 	canonicalCommunityUrl as getCommunityUrl,
 	canonicalPubUrl as pubUrl,
+	doiUrl,
 } from 'utils/canonicalUrls';
 import { sortByPrimaryStatus } from 'utils/collections/primary';
 import { getAllPubContributors, getContributorName } from 'utils/contributors';
@@ -241,9 +242,7 @@ export const getFeedItemForPub = (pubData: Pub, communityData: Community) => {
 				};
 			}),
 			pubData.doi && {
-				'dc:identifier': pubData.doi.startsWith('ark:')
-					? `https://n2t.net/${pubData.doi}`
-					: `https://doi.org/${pubData.doi}`,
+				'dc:identifier': doiUrl(pubData.doi),
 			},
 			pubData.avatar && createEnclosure(pubData.avatar),
 			bestPdfUrl && createEnclosure(bestPdfUrl),

@@ -97,10 +97,9 @@ export const generateCitationHtml = async (
 		publisher: communityData.publishAs || '',
 	};
 
-	/* Set the user agent with a mailto to use Crossref's "polite" pool. */
-	/* https://www.crossref.org/blog/rebalancing-our-rest-api-traffic/ */
+	/* Set the user agent with a mailto for polite scholarly metadata resolution. */
 	Cite.util.setUserAgent(
-		'PubPub/6.0 (https://pubpub.org; mailto:dev@pubpub.org) Citation.js/0.7.11 Node.js/22.14.0',
+		'OpenScience.ph (https://openscience.ph; mailto:admin@openscience.ph) Citation.js/0.7.11',
 	);
 
 	const rawIdentifier = (pubData.doi || '').trim();
@@ -136,7 +135,7 @@ export const generateCitationHtml = async (
 	const pubCiteObject = await Cite.async({
 		...commonData,
 		DOI: isDoi ? cleanDoi : (!isArk && isContainerCrossrefDoi ? cleanContainerDoi : null),
-		ISSN: isDoi ? communityData.issn : null,
+		ISSN: communityData.issn || (commonData as any).ISSN || null,
 		issued: pubIssuedDate && [getDatePartsObject(pubIssuedDate)],
 		note: isArk ? `Archival Identifier: ${cleanArk}` : (isDoi ? `DOI: ${cleanDoi}` : (isHttpUrl ? `Identifier: ${rawIdentifier}` : pubLink)),
 		URL: citationUrl,

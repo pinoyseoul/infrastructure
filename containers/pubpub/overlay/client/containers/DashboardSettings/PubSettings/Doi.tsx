@@ -300,11 +300,8 @@ class Doi extends Component<Props, State> {
 	}
 
 	isDoiEditable() {
-		return (
-			this.isDoiEditableWithoutRelations() &&
-			// the Pub is not a supplement to another work
-			!this.findSupplementTo()
-		);
+		// ARK-native mode uses the clean Callout + optional external identifier drawer rather than Crossref suffix editing
+		return false;
 	}
 
 	renderParentEdgeRelation() {

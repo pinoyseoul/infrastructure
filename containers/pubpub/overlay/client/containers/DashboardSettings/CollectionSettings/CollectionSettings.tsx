@@ -54,6 +54,7 @@ const CollectionSettings = (props: Props) => {
 	const {
 		collection,
 		updateCollection,
+		updatePersistedCollection,
 		deleteCollection,
 		slugStatus,
 		hasChanges,
@@ -105,6 +106,7 @@ const CollectionSettings = (props: Props) => {
 						collection={collection}
 						communityData={communityData}
 						onUpdateCollection={updateCollection}
+						onUpdatePersistedCollection={updatePersistedCollection}
 						allowUpdateDoi={
 							depositTarget?.service !== 'datacite' && isCommunityApproved
 						}

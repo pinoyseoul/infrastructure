@@ -154,8 +154,7 @@ export default function Deposit(props: Props) {
 
 	const unapprovedWarning = isCommunityUnapproved ? (
 		<Callout intent="warning" style={{ marginBottom: 16 }}>
-			DOI deposit is not available until your community has been approved. You may still
-			preview deposits.
+			Persistent identifier assignment is not available until your journal has been approved.
 		</Callout>
 	) : null;
 

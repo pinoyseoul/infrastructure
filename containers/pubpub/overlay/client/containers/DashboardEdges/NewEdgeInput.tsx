@@ -10,6 +10,8 @@ import { apiFetch } from 'client/utils/apiFetch';
 import { useManyPubs } from 'client/utils/useManyPubs';
 import { PubMenuItem, PubTitle } from 'components';
 import { isDoi } from 'utils/crossref/parseDoi';
+
+const isArk = (value: string) => /^ark:\/?\d+\/[a-zA-Z0-9_.\-/]+$/i.test((value || '').trim());
 import { useThrottled } from 'utils/hooks';
 
 import './newEdgeInput.scss';
@@ -68,7 +70,7 @@ const NewEdgeInput = (props: Props) => {
 	const suggestedItems = proposedItem ? [proposedItem] : pubs.map((pub) => ({ targetPub: pub }));
 
 	useEffect(() => {
-		if (isUrl(throttledQueryValue) || isDoi(throttledQueryValue)) {
+		if (isUrl(throttledQueryValue) || isDoi(throttledQueryValue) || isArk(throttledQueryValue)) {
 			setProposedItem({ indeterminate: true });
 			apiFetch
 				.get(`/api/pubEdgeProposal?object=${encodeURIComponent(throttledQueryValue)}`)
@@ -143,7 +145,7 @@ const NewEdgeInput = (props: Props) => {
 			items={suggestedItems}
 			inputProps={{
 				large: true,
-				placeholder: 'Search to add Articles from this Journal, or enter a URL or DOI',
+				placeholder: 'Search to add Articles from this Journal, or enter a URL, ARK, or DOI',
 			}}
 			inputValueRenderer={renderInputValue}
 			onQueryChange={(query) => setQueryValue(query.trim())}

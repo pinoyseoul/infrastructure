@@ -30,6 +30,7 @@ type Props = {
 	collection: Collection;
 	communityData: any;
 	onUpdateCollection: (update: Partial<Collection>) => unknown;
+	onUpdatePersistedCollection?: (update: Partial<Collection>) => unknown;
 };
 
 const validateField = ({ type, value }) => !value || !type || type.validate(value);
@@ -94,7 +95,8 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 	}
 
 	persistCollectionDoi = async (doi: string | null) => {
-		const { collection, communityData, onUpdateCollection } = this.props;
+		const { collection, communityData, onUpdateCollection, onUpdatePersistedCollection } =
+			this.props;
 		await apiFetch('/api/collections', {
 			method: 'PUT',
 			body: JSON.stringify({
@@ -103,7 +105,11 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 				doi,
 			}),
 		});
-		await onUpdateCollection({ doi });
+		if (onUpdatePersistedCollection) {
+			onUpdatePersistedCollection({ doi });
+		} else {
+			await onUpdateCollection({ doi });
+		}
 	};
 
 	handleAssignArk = async () => {

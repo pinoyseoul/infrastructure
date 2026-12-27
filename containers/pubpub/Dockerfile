@@ -1,6 +1,6 @@
 # ==============================================================================
 # OpenScience.ph Sovereign PubPub Container Build
-# Target: ghcr.io/pinoyseoul/pubpub:openscience-v3.0
+# Target: ghcr.io/pinoyseoul/pubpub:latest
 # Architecture: Direct File Overlay (Dataverse parity, Zero patch math)
 # Upstream Commit Pin: dbf2dd5dc253cd20e102781e7b809be39d6ee710
 # ==============================================================================

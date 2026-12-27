@@ -37,22 +37,8 @@ jobs:
           file: ./containers/pubpub/Dockerfile
           push: true
           tags: |
-            ghcr.io/pinoyseoul/pubpub:openscience-v3.0
-            ghcr.io/pinoyseoul/pubpub:openscience-v2.1
-            ghcr.io/pinoyseoul/pubpub:openscience-v2.0
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.11
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.10
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.9
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.8
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.7
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.6
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.5
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.4
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.3
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.2
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.1
-            ghcr.io/pinoyseoul/pubpub:openscience-v1.0
-            ghcr.io/pinoyseoul/pubpub:openscience-latest
+            ghcr.io/pinoyseoul/pubpub:latest
+            ghcr.io/pinoyseoul/pubpub:${{ github.run_number }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

@@ -1,6 +1,6 @@
 # 🏛️ PinoySeoul Infrastructure Catalogue
 
-Welcome to the central container library for **PinoySeoul Media Enterprise**. This repository acts as the public anchor for our curated container collection, ensuring high availability, security, and standardized deployment across our global multi-node cluster.
+Welcome to the central container library for **PinoySeoul**. This repository acts as the public anchor for our curated container collection.
 
 ## 🚀 Infrastructure Dashboard
 Our entire tech stack is managed by an **Automated Mirror Engine** that ensures our containers are always up-to-date and transparently monitored.
@@ -15,9 +15,9 @@ Our entire tech stack is managed by an **Automated Mirror Engine** that ensures 
 
 ---
 
-## 🌐 Distributed Server Environments
+## 🌐 Server Environments
 
-Our operations run across three coordinated server environments connected through an encrypted Zero Trust network mesh:
+Operations run across three coordinated server environments connected through an encrypted Zero Trust network mesh:
 
 ```mermaid
 flowchart TD
@@ -36,7 +36,7 @@ flowchart TD
 ```
 
 ### 1. Korea Server (`productionserver`)
-* **Role:** Central business services, live digital broadcasting, task management, and operational record keeping.
+* **Role:** Central services, live digital broadcasting, task management, and operational record keeping.
 * **Key Services:**
   * **AzuraCast:** Web radio management and continuous live stream delivery.
   * **Kimai:** Time tracking and professional attendance logging.
@@ -63,7 +63,7 @@ flowchart TD
 
 ---
 
-## 🛡️ Network Security & Backup Operations
+## 🛡️ Network Security
 
 * **Zero Trust Ingress:** Remote communication across servers is handled through Cloudflare Zero Trust tunnels.
 * **Service Orchestration:** Stacks are declared through Docker Compose and coordinated via Portainer Server and Portainer Edge Agents.
@@ -74,7 +74,7 @@ flowchart TD
 ## 📦 Container Catalogue
 The following applications are auto-discovered, mirrored, and tracked in this library.
 
-### 🎬 Media Production & Streaming
+### 🎬 Media Production
 *   **azuracast**: The heartbeat of our radio operations. A complete web radio management suite.
 *   **jellyfin**: Our primary media streaming server for movies, shows, and live TV.
 *   **jellyseerr**: A request management and discovery tool for our media ecosystem.
@@ -93,7 +93,7 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **qbittorrent**: High-speed, lightweight torrent client for data transmission.
 *   **ytdl-sub**: Automated YouTube content acquisition and organization.
 
-### 💼 Business & Admin Operations
+### 💼 Admin Operations
 *   **kimai2**: Our core time tracking and professional attendance platform.
 *   **planka**: Visual project management and workload tracking board.
 *   **postiz-app**: All-in-one social media scheduling and outreach platform.
@@ -101,7 +101,7 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **invoiceshelf**: Self-hosted business invoicing and financial tracking.
 *   **vaultwarden**: Secure, lightweight password and secret management (Bitwarden-compatible).
 
-### 🛠️ Technical Infrastructure & Databases
+### 🛠️ Technical Infrastructure
 *   **postgres**: Advanced relational database powering our core system services.
 *   **mariadb**: Robust SQL database used for high-availability applications.
 *   **redis**: High-speed in-memory data store for caching and real-time queues.
@@ -109,9 +109,9 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **temporalio**: Modern workflow orchestration for reliable task execution.
 *   **dbgate**: Cross-platform database manager for SQL and NoSQL clusters.
 
-### 🛡️ Network & System Utilities
+### 🛡️ System Utilities
 *   **cloudflared**: Secure Zero Trust tunnels for private access without open ports.
-*   **watchtower**: Automated container update manager (mirror tracks the maintained `nicholas-fedor/watchtower` fork).
+*   **watchtower**: Automated container update manager.
 *   **glances**: Real-time system monitoring and hardware metrics dashboard.
 *   **rclone**: The "Swiss Army Knife" for cloud storage backups and synchronization.
 *   **syncthing**: Continuous file synchronization between our production and studio nodes.
@@ -120,15 +120,15 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **portainer-ee**, **agent**, **edge-agent**: Container management server and edge agents.
 
 ### 📚 OpenScience Publishing Platform
-*   **pubpub** (`containers/pubpub`): Sovereign PubPub build for OpenScience.ph journals and Micropub publications.
-*   **dataverse** (`containers/dataverse`): Sovereign Dataverse build with the OBRAA Archiver plugin and ARK PID provider.
+*   **pubpub** Sovereign PubPub build for OpenScience.ph journals and Micropub publications.
+*   **dataverse**: Sovereign Dataverse build with the OBRAA Archiver plugin and ARK PID provider.
 *   **seaweedfs**: S3-compatible object storage for journal assets.
 *   **rabbitmq**, **solr**: Message broker and search index backing PubPub.
-*   **postgres** (`15-alpine`, `16`, `15`, `14-alpine`), **python**, **alpine**: Supporting runtime and database tags mirrored for the platform stacks.
+*   **postgres**, **python**, **alpine**: Supporting runtime and database tags mirrored for the platform stacks.
 
 ---
 
-## 📄 License & Attribution
+## 📄 License
 
-Maintained by **PinoySeoul Media Enterprise**.  
+Maintained by **PinoySeoul**.  
 Released under the [MIT License](LICENSE).

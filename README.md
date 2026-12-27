@@ -113,15 +113,15 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **cloudflared**: Secure Zero Trust tunnels for private access without open ports.
 *   **watchtower**: Automated container update manager.
 *   **glances**: Real-time system monitoring and hardware metrics dashboard.
-*   **rclone**: The "Swiss Army Knife" for cloud storage backups and synchronization.
+*   **rclone**: For cloud storage backups and synchronization.
 *   **syncthing**: Continuous file synchronization between our production and studio nodes.
 *   **home-assistant**: Centralized automation platform for homelab management.
 *   **gluetun**, **casaos**, **tachidesk**, **byparr**, **ytdlp2strm**: VPN gateway, homelab dashboard, manga/comic reader, anti-bot solver, and stream bridge.
 *   **portainer-ee**, **agent**, **edge-agent**: Container management server and edge agents.
 
 ### 📚 OpenScience Publishing Platform
-*   **pubpub** Sovereign PubPub build for OpenScience.ph journals and Micropub publications.
-*   **dataverse**: Sovereign Dataverse build with the OBRAA Archiver plugin and ARK PID provider.
+*   **pubpub** MIT PubPub built with OBRAA.
+*   **dataverse**: Harvard Dataverse built with OBRAA.
 *   **seaweedfs**: S3-compatible object storage for journal assets.
 *   **rabbitmq**, **solr**: Message broker and search index backing PubPub.
 *   **postgres**, **python**, **alpine**: Supporting runtime and database tags mirrored for the platform stacks.

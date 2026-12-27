@@ -21,11 +21,11 @@ Operations run across three coordinated server environments connected through an
 
 ```mermaid
 flowchart TD
-    CF(["Cloudflare Zero Trust<br/><i>(cloudflared tunnels)</i>"])
+    CF(["Cloudflare Zero Trust"])
 
-    K["<b>Korea Server</b><br/>24/7 Web Radio"]
-    U["<b>America Server</b><br/>Open Science Pipelines"]
-    P["<b>Philippines Server</b><br/>Archival Storage"]
+    K["<b>Korea Server</b><br/>Digital Radio"]
+    U["<b>America Server</b><br/>Open Science"]
+    P["<b>Philippines Server</b><br/>Backup"]
 
     CF -->|Secure Ingress| K
     CF -->|Secure Ingress| U

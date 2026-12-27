@@ -3,7 +3,7 @@
 Welcome to the central container library for **PinoySeoul**. This repository acts as the public anchor for our curated container collection.
 
 ## 🚀 Infrastructure Dashboard
-Our entire tech stack is managed by an **Automated Mirror Engine** that ensures our containers are always up-to-date and transparently monitored.
+This tech stack is managed by an **Automated Mirror Engine** that ensures our containers are always up-to-date and transparently monitored.
 
 | Resource | Status |
 | :--- | :--- |
@@ -17,7 +17,7 @@ Our entire tech stack is managed by an **Automated Mirror Engine** that ensures 
 
 ## 🌐 Server Environments
 
-Operations run across three coordinated server environments connected through an encrypted Zero Trust network mesh:
+Operations run across coordinated server environments connected through an encrypted Zero Trust network mesh:
 
 ```mermaid
 flowchart TD
@@ -58,12 +58,7 @@ flowchart TD
 The following applications are auto-discovered, mirrored, and tracked in this library.
 
 *   **azuracast**: The heartbeat of our radio operations. A complete web radio management suite.
-*   **jellyfin**: Our primary media streaming server for movies, shows, and live TV.
-*   **jellyseerr**: A request management and discovery tool for our media ecosystem.
-*   **navidrome**: High-performance music streaming server for our audio library.
-*   **audiobookshelf**: Specialized server for managing and streaming audiobooks and podcasts.
 *   **photoview**: High-performance photo gallery designed for privacy and large backups.
-*   **kavita**: Advanced manga, comic, and ebook management systems.
 *   **postgres**: Advanced relational database powering our core system services.
 *   **mariadb**: Robust SQL database used for high-availability applications.
 *   **redis**: High-speed in-memory data store for caching and real-time queues.
@@ -81,14 +76,9 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **postiz-app**: All-in-one social media scheduling and outreach platform.
 *   **docuseal**: Secure digital document signing and management.
 *   **invoiceshelf**: Self-hosted business invoicing and financial tracking.
-*   **vaultwarden**: Secure, lightweight password and secret management (Bitwarden-compatible).
-*   **radarr**: Automated movie collection manager and downloader.
-*   **sonarr**: Automated TV series collection manager and downloader.
-*   **lidarr**: Automated music collection manager and downloader.
-*   **bazarr**: Automated subtitle management and synchronization.
-*   **readarr**: Automated book management and downloader.
-*   **prowlarr**: Centralized indexer manager for all automation services.
-*   **qbittorrent**, **ytdl-sub**, **gluetun**, **casaos**, **tachidesk**, **byparr**, **ytdlp2strm**, **portainer-ee**, **agent**, **edge-agent**
+*   **vaultwarden**: Secure, lightweight password and secret management.
+*   **radarr**, **sonarr**, **lidarr**, **bazarr**, **readarr**, **prowlarr**, **byparr**, **qbittorrent**, **jellyfin**, **jellyseerr**, **navidrome**, **audiobookshelf**, **kavita**
+*   **ytdl-sub**, **gluetun**, **casaos**, **tachidesk**, **ytdlp2strm**, **portainer-ee**, **agent**, **edge-agent**
 
 ## 📚 OpenScience.ph Platforms
 *   **pubpub** MIT PubPub built with OBRAA.

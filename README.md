@@ -81,8 +81,8 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **portainer-ee**, **agent**, **edge-agent**, **ytdl-sub**, **gluetun**, **casaos**, **ytdlp2strm**
 
 ## 📚 OpenScience.ph Platforms
-*   **pubpub** MIT PubPub built with OBRAA.
-*   **dataverse**: Harvard Dataverse built with OBRAA.
+*   **pubpub** MIT PubPub.
+*   **dataverse**: Harvard Dataverse.
 *   **seaweedfs**, **rabbitmq**, **solr**, **postgres**, **python**, **alpine**
 
 ---

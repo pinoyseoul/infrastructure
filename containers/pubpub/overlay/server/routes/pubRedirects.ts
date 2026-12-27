@@ -82,8 +82,8 @@ router.get('/pub/:slug', async (req, res, next) => {
 
 /* Resolve Archival Resource Keys (e.g. /ark:14373/j1ykzenf63 or /ark:/14373/c1preprints)
  * Supports RFC 9043 inflections:
- *   ?info or ?   -> ERC (Electronic Resource Citation) brief metadata (text/plain)
- *   ??           -> Persistence commitment statement for NAAN 14373 (text/plain)
+ *   ?info or ??  -> ERC (Electronic Resource Citation) + persistence commitment statement (text/plain)
+ *   ?            -> ERC (Electronic Resource Citation) brief metadata only (text/plain)
  */
 router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) => {
 	try {

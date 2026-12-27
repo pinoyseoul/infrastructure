@@ -36,7 +36,7 @@ flowchart TD
 ```
 
 ### 1. Korea Server
-* Central services, live digital broadcasting, task management, and operational record keeping.
+* Central services, digital broadcasting, task management, and operational record keeping.
 
 ### 2. America Server
 * Media delivery, content indexing, and digital streaming automation.
@@ -77,8 +77,8 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **docuseal**: Secure digital document signing and management.
 *   **invoiceshelf**: Self-hosted business invoicing and financial tracking.
 *   **vaultwarden**: Secure, lightweight password and secret management.
-*   **radarr**, **sonarr**, **lidarr**, **bazarr**, **readarr**, **prowlarr**, **byparr**, **qbittorrent**, **jellyfin**, **jellyseerr**, **navidrome**, **audiobookshelf**, **kavita**
-*   **ytdl-sub**, **gluetun**, **casaos**, **tachidesk**, **ytdlp2strm**, **portainer-ee**, **agent**, **edge-agent**
+*   **radarr**, **sonarr**, **lidarr**, **bazarr**, **readarr**, **prowlarr**, **byparr**, **qbittorrent**, **jellyfin**, **jellyseerr**, **navidrome**, **tachidesk**, **audiobookshelf**, **kavita**
+*   **portainer-ee**, **agent**, **edge-agent**, **ytdl-sub**, **gluetun**, **casaos**, **ytdlp2strm**
 
 ## 📚 OpenScience.ph Platforms
 *   **pubpub** MIT PubPub built with OBRAA.

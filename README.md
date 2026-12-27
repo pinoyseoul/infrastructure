@@ -35,7 +35,7 @@ flowchart TD
     U <-->|Automated Transfer| P
 ```
 
-### 1. Korea Server (`productionserver`)
+### 1. Korea Server
 * **Role:** Central services, live digital broadcasting, task management, and operational record keeping.
 * **Key Services:**
   * **AzuraCast:** Web radio management and continuous live stream delivery.
@@ -45,7 +45,7 @@ flowchart TD
   * **Vaultwarden:** Lightweight, self-hosted secret and password management.
   * **Docuseal & InvoiceShelf:** Digital document execution and billing management.
 
-### 2. America Server (`mediaserver`)
+### 2. America Server
 * **Role:** Media delivery, content indexing, and digital streaming automation.
 * **Key Services:**
   * **Jellyfin:** Primary media server for streaming video content.
@@ -53,7 +53,7 @@ flowchart TD
   * **Jellyseerr:** Discovery and content request pipeline.
   * **qBittorrent & Byparr:** Automated data transmission and acquisition.
 
-### 3. Philippines Server (`homelab`)
+### 3. Philippines Server
 * **Role:** On-premise studio infrastructure, master archival storage, and local media services.
 * **Key Services:**
   * **Audio & Reading:** Navidrome, Lidarr, Kavita, Readarr, Audiobookshelf, Suwayomi.

@@ -555,7 +555,14 @@ export const syncCollectionToObraa = async (
 		const { creators, creatorOrcid } = extractAuthorMetadata(collection.attributions || []);
 		const rawDate = collection.metadata?.publicationDate || collection.createdAt;
 		const releaseDate = rawDate ? new Date(rawDate).toISOString().slice(0, 10) : undefined;
-		const isBook = collection.kind === 'book';
+		const collectionResourceType =
+			collection.kind === 'book'
+				? 'Book'
+				: collection.kind === 'conference'
+					? 'ConferenceProceeding'
+					: collection.kind === 'issue'
+						? 'Journal'
+						: 'Collection';
 		const publisher = (
 			collection.community.publishAs ||
 			collection.community.title ||
@@ -574,7 +581,7 @@ export const syncCollectionToObraa = async (
 				),
 			}),
 			...(releaseDate && { release_date: releaseDate }),
-			resource_type: isBook ? 'Book' : 'Collection',
+			resource_type: collectionResourceType,
 			publisher,
 			published_in: (collection.community.title || publisher).trim(),
 			rights_holder: publisher,
@@ -583,7 +590,7 @@ export const syncCollectionToObraa = async (
 			tdm_reservation: config.tdmReservation,
 			ai_disclosure: config.aiDisclosure,
 			version: 1,
-			shoulder: isBook ? 'p1' : 'z1',
+			shoulder: 'p1',
 			source_platform: 'pubpub',
 		};
 

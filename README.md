@@ -83,24 +83,6 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **photoview**: High-performance photo gallery designed for privacy and large backups.
 *   **kavita**: Advanced manga, comic, and ebook management systems.
 
-### 🤖 Media Automation
-*   **radarr**: Automated movie collection manager and downloader.
-*   **sonarr**: Automated TV series collection manager and downloader.
-*   **lidarr**: Automated music collection manager and downloader.
-*   **bazarr**: Automated subtitle management and synchronization.
-*   **readarr**: Automated book management and downloader.
-*   **prowlarr**: Centralized indexer manager for all automation services.
-*   **qbittorrent**: High-speed, lightweight torrent client for data transmission.
-*   **ytdl-sub**: Automated YouTube content acquisition and organization.
-
-### 💼 Admin Operations
-*   **kimai2**: Our core time tracking and professional attendance platform.
-*   **planka**: Visual project management and workload tracking board.
-*   **postiz-app**: All-in-one social media scheduling and outreach platform.
-*   **docuseal**: Secure digital document signing and management.
-*   **invoiceshelf**: Self-hosted business invoicing and financial tracking.
-*   **vaultwarden**: Secure, lightweight password and secret management (Bitwarden-compatible).
-
 ### 🛠️ Technical Infrastructure
 *   **postgres**: Advanced relational database powering our core system services.
 *   **mariadb**: Robust SQL database used for high-availability applications.
@@ -116,10 +98,30 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **rclone**: For cloud storage backups and synchronization.
 *   **syncthing**: Continuous file synchronization between our production and studio nodes.
 *   **home-assistant**: Centralized automation platform for homelab management.
+*   
+### 💼 Admin Operations
+*   **kimai2**: Our core time tracking and professional attendance platform.
+*   **planka**: Visual project management and workload tracking board.
+*   **postiz-app**: All-in-one social media scheduling and outreach platform.
+*   **docuseal**: Secure digital document signing and management.
+*   **invoiceshelf**: Self-hosted business invoicing and financial tracking.
+*   **vaultwarden**: Secure, lightweight password and secret management (Bitwarden-compatible).
+
+### 🤖 Media Automation
+*   **radarr**: Automated movie collection manager and downloader.
+*   **sonarr**: Automated TV series collection manager and downloader.
+*   **lidarr**: Automated music collection manager and downloader.
+*   **bazarr**: Automated subtitle management and synchronization.
+*   **readarr**: Automated book management and downloader.
+*   **prowlarr**: Centralized indexer manager for all automation services.
+*   **qbittorrent**: High-speed, lightweight torrent client for data transmission.
+*   **ytdl-sub**: Automated YouTube content acquisition and organization.
+
+### ✅ Debugging
 *   **gluetun**, **casaos**, **tachidesk**, **byparr**, **ytdlp2strm**: VPN gateway, homelab dashboard, manga/comic reader, anti-bot solver, and stream bridge.
 *   **portainer-ee**, **agent**, **edge-agent**: Container management server and edge agents.
 
-### 📚 OpenScience Publishing Platform
+### 📚 OpenScience.ph Platforms
 *   **pubpub** MIT PubPub built with OBRAA.
 *   **dataverse**: Harvard Dataverse built with OBRAA.
 *   **seaweedfs**: S3-compatible object storage for journal assets.

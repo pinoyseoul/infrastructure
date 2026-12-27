@@ -36,30 +36,13 @@ flowchart TD
 ```
 
 ### 1. Korea Server
-* **Role:** Central services, live digital broadcasting, task management, and operational record keeping.
-* **Key Services:**
-  * **AzuraCast:** Web radio management and continuous live stream delivery.
-  * **Kimai:** Time tracking and professional attendance logging.
-  * **Planka:** Visual project management and task boards.
-  * **Postiz:** Social media scheduling and multi-channel publication.
-  * **Vaultwarden:** Lightweight, self-hosted secret and password management.
-  * **Docuseal & InvoiceShelf:** Digital document execution and billing management.
+* Central services, live digital broadcasting, task management, and operational record keeping.
 
 ### 2. America Server
-* **Role:** Media delivery, content indexing, and digital streaming automation.
-* **Key Services:**
-  * **Jellyfin:** Primary media server for streaming video content.
-  * **Media Automation:** Radarr, Sonarr, Prowlarr, Bazarr.
-  * **Jellyseerr:** Discovery and content request pipeline.
-  * **qBittorrent & Byparr:** Automated data transmission and acquisition.
+* Media delivery, content indexing, and digital streaming automation.
 
 ### 3. Philippines Server
-* **Role:** On-premise studio infrastructure, master archival storage, and local media services.
-* **Key Services:**
-  * **Audio & Reading:** Navidrome, Lidarr, Kavita, Readarr, Audiobookshelf, Suwayomi.
-  * **Photo Archival:** Photoview for self-hosted, high-resolution photo preservation.
-  * **Data Sync:** Syncthing and Rclone routines mirroring data between cloud instances and studio storage.
-  * **Studio Management:** CasaOS and Home Assistant for environment telemetry and bare-metal monitoring.
+* On-premise studio infrastructure, master archival storage, and local media services.
 
 ---
 
@@ -74,7 +57,6 @@ flowchart TD
 ## 📦 Container Catalogue
 The following applications are auto-discovered, mirrored, and tracked in this library.
 
-### 🎬 Media Production
 *   **azuracast**: The heartbeat of our radio operations. A complete web radio management suite.
 *   **jellyfin**: Our primary media streaming server for movies, shows, and live TV.
 *   **jellyseerr**: A request management and discovery tool for our media ecosystem.
@@ -82,51 +64,36 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **audiobookshelf**: Specialized server for managing and streaming audiobooks and podcasts.
 *   **photoview**: High-performance photo gallery designed for privacy and large backups.
 *   **kavita**: Advanced manga, comic, and ebook management systems.
-
-### 🛠️ Technical Infrastructure
 *   **postgres**: Advanced relational database powering our core system services.
 *   **mariadb**: Robust SQL database used for high-availability applications.
 *   **redis**: High-speed in-memory data store for caching and real-time queues.
 *   **elasticsearch**: Distributed search and analytics engine for deep data discovery.
 *   **temporalio**: Modern workflow orchestration for reliable task execution.
 *   **dbgate**: Cross-platform database manager for SQL and NoSQL clusters.
-
-### 🛡️ System Utilities
 *   **cloudflared**: Secure Zero Trust tunnels for private access without open ports.
 *   **watchtower**: Automated container update manager.
 *   **glances**: Real-time system monitoring and hardware metrics dashboard.
 *   **rclone**: For cloud storage backups and synchronization.
 *   **syncthing**: Continuous file synchronization between our production and studio nodes.
 *   **home-assistant**: Centralized automation platform for homelab management.
-
-### 💼 Admin Operations
 *   **kimai2**: Our core time tracking and professional attendance platform.
 *   **planka**: Visual project management and workload tracking board.
 *   **postiz-app**: All-in-one social media scheduling and outreach platform.
 *   **docuseal**: Secure digital document signing and management.
 *   **invoiceshelf**: Self-hosted business invoicing and financial tracking.
 *   **vaultwarden**: Secure, lightweight password and secret management (Bitwarden-compatible).
-
-### 🤖 Media Automation
 *   **radarr**: Automated movie collection manager and downloader.
 *   **sonarr**: Automated TV series collection manager and downloader.
 *   **lidarr**: Automated music collection manager and downloader.
 *   **bazarr**: Automated subtitle management and synchronization.
 *   **readarr**: Automated book management and downloader.
 *   **prowlarr**: Centralized indexer manager for all automation services.
-*   **qbittorrent**: High-speed, lightweight torrent client for data transmission.
-*   **ytdl-sub**: Automated YouTube content acquisition and organization.
+*   **qbittorrent**, **ytdl-sub**, **gluetun**, **casaos**, **tachidesk**, **byparr**, **ytdlp2strm**, **portainer-ee**, **agent**, **edge-agent**
 
-### ✅ Debugging
-*   **gluetun**, **casaos**, **tachidesk**, **byparr**, **ytdlp2strm**: VPN gateway, homelab dashboard, manga/comic reader, anti-bot solver, and stream bridge.
-*   **portainer-ee**, **agent**, **edge-agent**: Container management server and edge agents.
-
-### 📚 OpenScience.ph Platforms
+## 📚 OpenScience.ph Platforms
 *   **pubpub** MIT PubPub built with OBRAA.
 *   **dataverse**: Harvard Dataverse built with OBRAA.
-*   **seaweedfs**: S3-compatible object storage for journal assets.
-*   **rabbitmq**, **solr**: Message broker and search index backing PubPub.
-*   **postgres**, **python**, **alpine**: Supporting runtime and database tags mirrored for the platform stacks.
+*   **seaweedfs**, **rabbitmq**, **solr**, **postgres**, **python**, **alpine**
 
 ---
 

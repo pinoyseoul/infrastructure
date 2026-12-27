@@ -91,7 +91,7 @@ export const envSchema = z.object({
 	S3_ENDPOINT: z.string().url().optional().describe('S3-compatible custom endpoint for asset uploads'),
 	S3_BUCKET: z.string().default('journal-assets').describe('S3 bucket name for uploads'),
 	S3_PUBLIC_URL: z.string().url().optional().describe('Public base URL for uploaded assets (e.g. https://storage.openscience.ph/journal-assets)'),
-	S3_FORCE_PATH_STYLE: booleanish.describe('Force path-style S3 URLs (required for MinIO/SeaweedFS)'),
+	S3_FORCE_PATH_STYLE: booleanish.describe('Force path-style S3 URLs (required for SeaweedFS)'),
 	PRIVATE_EXPORTS_BUCKET: z
 		.string()
 		.optional()

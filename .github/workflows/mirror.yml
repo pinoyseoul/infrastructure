@@ -6,12 +6,16 @@ on:
   push:
     paths:
       - 'mirror-list.txt'
-      - 'name-mapping.json'
   workflow_dispatch:
+
+concurrency:
+  group: mirror-engine
+  cancel-in-progress: false
 
 jobs:
   mirror:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -19,10 +23,13 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: subtleazn
@@ -35,7 +42,6 @@ jobs:
           SYNC_FIELD: "PVTF_lADOA4eG_84BS-upzhAXSzs"
           SHA_FIELD: "PVTF_lADOA4eG_84BS-upzhAYC0I"
           SIZE_FIELD: "PVTF_lADOA4eG_84BS-upzhAYC0M"
-          CHAT_WEBHOOK: "https://chat.googleapis.com/v1/spaces/AAQAkDpGC70/messages?key=AIzaSyDdI0hCZtE6vySjMm-WEfRq3CPzqKqqsHI&token=J4PBk8Bp5ZGNaECMbR7bcaC8yxSUbWWFJcNEbOtCkgo"
         run: |
           NOW=$(date -u +"%Y-%m-%d %H:%M UTC")
           

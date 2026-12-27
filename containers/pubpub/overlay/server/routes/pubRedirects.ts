@@ -92,11 +92,11 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 		const modernArk = `ark:${naan}/${name}`.toLowerCase();
 		const legacyArk = `ark:/${naan}/${name}`.toLowerCase();
 
-		// Detect RFC 9043 ? (ERC metadata) or ?? (commitment statement) inflections from raw URL
+		// Detect ARK inflections: ?info / ?? -> ERC + persistence commitment, ? -> ERC metadata only
 		const rawQueryIndex = req.originalUrl.indexOf('?');
 		const rawQuery = rawQueryIndex >= 0 ? req.originalUrl.slice(rawQueryIndex) : '';
-		const isCommitmentInflection = rawQuery === '??';
-		const isErcInflection = rawQuery === '?' || rawQuery === '?info';
+		const isCommitmentInflection = rawQuery === '??' || rawQuery === '?info';
+		const isErcInflection = rawQuery === '?';
 
 		/* 1. Try resolving an Article (Pub) */
 		const pubData = (await Pub.findOne({
@@ -121,9 +121,19 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 			const steward = pubData.community.publishAs || pubData.community.title || 'OpenScience.ph';
 
 			if (isCommitmentInflection) {
+				const whenDate = (pubData.customPublishedAt || pubData.createdAt)
+					? new Date(pubData.customPublishedAt || pubData.createdAt).toISOString().slice(0, 10)
+					: '(:unav)';
 				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
 				return res.status(200).send(
 					[
+						'erc:',
+						`who: ${pubData.community.title || 'OpenScience.ph'}`,
+						`what: ${pubData.title || 'Untitled Article'}`,
+						`when: ${whenDate}`,
+						`where: ${targetUrl}`,
+						`ark: ${modernArk}`,
+						'',
 						'erc-support:',
 						`who: ${steward} | NAAN ${resolvedNaan}`,
 						'what: Permanent scholarly article archival and open resolution commitment',
@@ -151,7 +161,7 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 				);
 			}
 
-			return res.redirect(301, targetUrl);
+			return res.redirect(302, targetUrl);
 		}
 
 		/* 2. Try resolving a Collection / Issue */
@@ -177,9 +187,19 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 			const steward = collectionData.community.publishAs || collectionData.community.title || 'OpenScience.ph';
 
 			if (isCommitmentInflection) {
+				const whenDate = collectionData.createdAt
+					? new Date(collectionData.createdAt).toISOString().slice(0, 10)
+					: '(:unav)';
 				res.setHeader('Content-Type', 'text/plain; charset=utf-8');
 				return res.status(200).send(
 					[
+						'erc:',
+						`who: ${collectionData.community.title || 'OpenScience.ph'}`,
+						`what: ${collectionData.title || 'Untitled Collection'}`,
+						`when: ${whenDate}`,
+						`where: ${targetUrl}`,
+						`ark: ${modernArk}`,
+						'',
 						'erc-support:',
 						`who: ${steward} | NAAN ${resolvedNaan}`,
 						'what: Permanent scholarly issue/collection archival and open resolution commitment',
@@ -207,7 +227,7 @@ router.get(/^\/ark:(\/)?([0-9]+)\/([a-zA-Z0-9_\-\.]+)/i, async (req, res, next) 
 				);
 			}
 
-			return res.redirect(301, targetUrl);
+			return res.redirect(302, targetUrl);
 		}
 
 		return next();

@@ -98,7 +98,7 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **rclone**: For cloud storage backups and synchronization.
 *   **syncthing**: Continuous file synchronization between our production and studio nodes.
 *   **home-assistant**: Centralized automation platform for homelab management.
-*   
+
 ### 💼 Admin Operations
 *   **kimai2**: Our core time tracking and professional attendance platform.
 *   **planka**: Visual project management and workload tracking board.

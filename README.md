@@ -23,9 +23,9 @@ Operations run across three coordinated server environments connected through an
 flowchart TD
     CF(["Cloudflare Zero Trust<br/><i>(cloudflared tunnels)</i>"])
 
-    K["<b>Korea Server (Production Stack)</b><br/>Business Operations & 24/7 Web Radio"]
-    U["<b>America Server (Media Stack)</b><br/>Streaming Delivery & Automation Pipelines"]
-    P["<b>Philippines Server (Homelab Stack)</b><br/>Master Archival Storage & Cultural Vault"]
+    K["<b>Korea Server</b><br/>24/7 Web Radio"]
+    U["<b>America Server</b><br/>Open Science Pipelines"]
+    P["<b>Philippines Server</b><br/>Archival Storage"]
 
     CF -->|Secure Ingress| K
     CF -->|Secure Ingress| U

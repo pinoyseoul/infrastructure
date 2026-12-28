@@ -1395,7 +1395,11 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 					_ = lResp.Body.Close()
 				}
 			}
-			prof["links"] = newRefs
+			if len(newRefs) > 0 {
+				prof["links"] = newRefs
+			} else {
+				delete(prof, "links")
+			}
 		}
 	}
 
@@ -1908,21 +1912,49 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 				}
 				_ = avResp.Body.Close()
 			}
-			if profileDisplayName == "" {
-				if gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(link.DID))); gErr == nil {
-					if gResp.StatusCode == 200 {
-						var gr struct {
-							Value struct {
-								DisplayName string `json:"displayName"`
-								Description string `json:"description"`
-							} `json:"value"`
-						}
-						_ = json.NewDecoder(gResp.Body).Decode(&gr)
+			if gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(link.DID))); gErr == nil {
+				if gResp.StatusCode == 200 {
+					var gr struct {
+						Value struct {
+							DisplayName string `json:"displayName"`
+							Description string `json:"description"`
+							Links       []struct {
+								URI string `json:"uri"`
+							} `json:"links"`
+						} `json:"value"`
+					}
+					_ = json.NewDecoder(gResp.Body).Decode(&gr)
+					if profileDisplayName == "" {
 						profileDisplayName = gr.Value.DisplayName
+					}
+					if profileBio == "" {
 						profileBio = gr.Value.Description
 					}
-					_ = gResp.Body.Close()
+					if len(gr.Value.Links) > 0 {
+						byURI := map[string]profileLinkItem{}
+						if lResp, lErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.listRecords?repo=%s&collection=app.bsky.actor.link&limit=50", pdsURL, url.QueryEscape(link.DID))); lErr == nil {
+							if lResp.StatusCode == 200 {
+								var lr struct {
+									Records []struct {
+										URI   string          `json:"uri"`
+										Value profileLinkItem `json:"value"`
+									} `json:"records"`
+								}
+								_ = json.NewDecoder(lResp.Body).Decode(&lr)
+								for _, rec := range lr.Records {
+									byURI[rec.URI] = rec.Value
+								}
+							}
+							_ = lResp.Body.Close()
+						}
+						for _, ref := range gr.Value.Links {
+							if item, ok := byURI[ref.URI]; ok && item.URL != "" {
+								profileLinks = append(profileLinks, item)
+							}
+						}
+					}
 				}
+				_ = gResp.Body.Close()
 			}
 			if profileDisplayName == "" {
 				profileDisplayName = sess.Name

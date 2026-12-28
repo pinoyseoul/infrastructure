@@ -65,13 +65,51 @@ jobs:
               for m in re.finditer(r'<meta[^>]+content=["\']([^"\']*)["\'][^>]+property=["\'](og:[^"\']+)["\']', page_html, re.I):
                   og.setdefault(m.group(2).lower(), html.unescape(m.group(1)).strip())
               authors = []
-              for m in re.finditer(r'<meta[^>]+name=["\'](citation_author|citation_author_orcid)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
+              keywords = []
+              for m in re.finditer(r'<meta[^>]+name=["\'](citation_author|citation_author_orcid|citation_keywords|keywords)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
                   kind, val = m.group(1).lower(), html.unescape(m.group(2)).strip()
                   if kind == "citation_author" and val:
                       authors.append({"name": val, "orcid": ""})
                   elif kind == "citation_author_orcid" and val and authors and not authors[-1]["orcid"]:
                       authors[-1]["orcid"] = val
-              return og, authors
+                  elif kind in ("citation_keywords", "keywords") and val:
+                      keywords.extend([k.strip() for k in re.split(r"[;,]", val) if k.strip()])
+              return og, authors, keywords
+
+          def to_hashtag(raw):
+              words = re.findall(r"[A-Za-z0-9]+", str(raw))
+              if not words:
+                  return ""
+              tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
+              if len(tag) < 2 or len(tag) > 28 or tag.isdigit():
+                  return ""
+              return tag
+
+          def append_hashtags(text, facets, raw_tags, max_tags=3):
+              seen_tags, clean_tags = set(), []
+              for rt in raw_tags:
+                  t = to_hashtag(rt)
+                  if t and t.lower() not in seen_tags:
+                      seen_tags.add(t.lower())
+                      clean_tags.append(t)
+              chosen, cur = [], text
+              for t in clean_tags[:max_tags]:
+                  sep = "\n\n" if not chosen else " "
+                  cand = f"{cur}{sep}#{t}"
+                  if len(cand) <= 298:
+                      cur = cand
+                      chosen.append(t)
+              if chosen:
+                  offset = len(text) + 2
+                  for t in chosen:
+                      b_start = len(cur[:offset].encode("utf-8"))
+                      b_end = b_start + len(f"#{t}".encode("utf-8"))
+                      facets.append({
+                          "index": {"byteStart": b_start, "byteEnd": b_end},
+                          "features": [{"$type": "app.bsky.richtext.facet#tag", "tag": t}],
+                      })
+                      offset += len(f"#{t}") + 1
+              return cur, facets
 
           def word_trunc(s, limit):
               s = " ".join(s.split())
@@ -163,16 +201,19 @@ jobs:
           jwt = sess["accessJwt"]
 
           for it in pending:
-              og, authors = {}, []
+              og, authors, keywords = {}, [], []
               try:
                   raw_html, _ = fetch_bytes(it["link"])
-                  og, authors = parse_meta(raw_html.decode("utf-8", errors="ignore"))
+                  og, authors, keywords = parse_meta(raw_html.decode("utf-8", errors="ignore"))
               except Exception:
                   pass
 
               site = og.get("og:site_name") or it["cat"]
               title = og.get("og:title") or it["title"]
               desc = og.get("og:description") or it["desc"]
+              if not keywords and " about " in desc:
+                  topic_part = desc.split(" about ", 1)[1]
+                  keywords = [k.strip() for k in re.split(r"[,&]", topic_part) if k.strip()]
               blob = upload_thumb(og.get("og:image", ""), jwt)
 
               lead = f"Published in {site}" if site else "New publication"
@@ -187,6 +228,8 @@ jobs:
               else:
                   prefix = f"{lead}: "
                   text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
+
+              text, facets = append_hashtags(text, facets, keywords)
 
               card_desc = desc or (" · ".join([p for p in [site, names_preview] if p])) or title
               external = {

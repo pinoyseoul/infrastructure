@@ -23,6 +23,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           sparse-checkout: containers/dataverse/docroot/logos/1/openscience_logo.png
+          sparse-checkout-cone-mode: false
 
       - name: Restore feed cache
         uses: actions/cache/restore@v4
@@ -64,6 +65,8 @@ jobs:
               meta = {}
               for m in re.finditer(r'<meta[^>]+property=["\'](og:[^"\']+)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
                   meta[m.group(1).lower()] = html.unescape(m.group(2)).strip()
+              for m in re.finditer(r'<meta[^>]+content=["\']([^"\']*)["\'][^>]+property=["\'](og:[^"\']+)["\']', page_html, re.I):
+                  meta.setdefault(m.group(2).lower(), html.unescape(m.group(1)).strip())
               return meta
 
           def upload_thumb(img_url, token):
@@ -74,7 +77,7 @@ jobs:
                           up_req = urllib.request.Request(
                               f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.uploadBlob",
                               data=data,
-                              headers={"Content-Type": ctype or "image/jpeg", "Authorization": f"Bearer {token}"},
+                              headers={"Content-Type": ctype or "image/jpeg", "Authorization": f"Bearer {token}", "User-Agent": "openscience-bluesky-bot"},
                               method="POST",
                           )
                           with urllib.request.urlopen(up_req, timeout=30) as ur:
@@ -86,7 +89,7 @@ jobs:
                   up_req = urllib.request.Request(
                       f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.uploadBlob",
                       data=logo_path.read_bytes(),
-                      headers={"Content-Type": "image/png", "Authorization": f"Bearer {token}"},
+                      headers={"Content-Type": "image/png", "Authorization": f"Bearer {token}", "User-Agent": "openscience-bluesky-bot"},
                       method="POST",
                   )
                   with urllib.request.urlopen(up_req, timeout=30) as ur:

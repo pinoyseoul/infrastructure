@@ -284,9 +284,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 			return
 		case "/logout":
 			a.clearSessionCookie(w)
+			a.clearCrossSiteCookies(w)
 			a.setSsoPauseCookie(w)
-			logoutTarget := fmt.Sprintf("https://journals.%s/api/logout?returnTo=%s", a.baseDomain, url.QueryEscape("https://"+a.hostname+"/"))
-			http.Redirect(w, r, logoutTarget, http.StatusFound)
+			http.Redirect(w, r, "/", http.StatusFound)
 			return
 		}
 	}
@@ -353,6 +353,30 @@ func (a *app) clearSessionCookie(w http.ResponseWriter) {
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
+}
+
+func (a *app) clearCrossSiteCookies(w http.ResponseWriter) {
+	for _, name := range []string{"os_session", "pp-lic", "os_orcid", "connect.sid"} {
+		if a.baseDomain != "" {
+			http.SetCookie(w, &http.Cookie{
+				Name:     name,
+				Value:    "",
+				Domain:   "." + a.baseDomain,
+				Path:     "/",
+				MaxAge:   -1,
+				Secure:   true,
+				SameSite: http.SameSiteLaxMode,
+			})
+		}
+		http.SetCookie(w, &http.Cookie{
+			Name:     name,
+			Value:    "",
+			Path:     "/",
+			MaxAge:   -1,
+			Secure:   true,
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
 }
 
 func (a *app) clearSsoPauseCookie(w http.ResponseWriter) {
@@ -1787,6 +1811,7 @@ func (a *app) handleDeactivateAPI(w http.ResponseWriter, r *http.Request) {
 	_ = dResp.Body.Close()
 
 	_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	a.clearSessionCookie(w)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -1802,30 +1827,33 @@ func (a *app) handleDisconnectAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	existing := a.getLink(sess.Orcid)
-	if existing != nil && existing.Provider == "external" && a.cfToken != "" && a.cfZoneID != "" {
-		client := &http.Client{Timeout: 6 * time.Second}
-		txtName := "_atproto." + existing.Handle
-		req, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(txtName)), nil)
-		req.Header.Set("Authorization", "Bearer "+a.cfToken)
-		if resp, err := client.Do(req); err == nil {
-			var cf struct {
-				Result []struct {
-					ID string `json:"id"`
-				} `json:"result"`
-			}
-			_ = json.NewDecoder(resp.Body).Decode(&cf)
-			_ = resp.Body.Close()
-			for _, rec := range cf.Result {
-				delReq, _ := http.NewRequest("DELETE", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", a.cfZoneID, rec.ID), nil)
-				delReq.Header.Set("Authorization", "Bearer "+a.cfToken)
-				if dResp, dErr := client.Do(delReq); dErr == nil {
-					_ = dResp.Body.Close()
+	if existing != nil && existing.Provider == "external" && a.cfToken != "" {
+		if zoneID := a.zoneIDForDomain(a.domainOfHandle(existing.Handle)); zoneID != "" {
+			client := &http.Client{Timeout: 6 * time.Second}
+			txtName := "_atproto." + existing.Handle
+			req, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", zoneID, url.QueryEscape(txtName)), nil)
+			req.Header.Set("Authorization", "Bearer "+a.cfToken)
+			if resp, err := client.Do(req); err == nil {
+				var cf struct {
+					Result []struct {
+						ID string `json:"id"`
+					} `json:"result"`
+				}
+				_ = json.NewDecoder(resp.Body).Decode(&cf)
+				_ = resp.Body.Close()
+				for _, rec := range cf.Result {
+					delReq, _ := http.NewRequest("DELETE", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", zoneID, rec.ID), nil)
+					delReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+					if dResp, dErr := client.Do(delReq); dErr == nil {
+						_ = dResp.Body.Close()
+					}
 				}
 			}
 		}
 	}
 
 	_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	a.clearSessionCookie(w)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

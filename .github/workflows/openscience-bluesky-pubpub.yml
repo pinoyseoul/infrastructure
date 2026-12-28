@@ -19,6 +19,11 @@ jobs:
   post:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout logo asset
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: containers/dataverse/docroot/logos/1/openscience_logo.png
+
       - name: Restore feed cache
         uses: actions/cache/restore@v4
         with:
@@ -62,11 +67,9 @@ jobs:
               return meta
 
           def upload_thumb(img_url, token):
-              for candidate in [img_url, "https://openscience.ph/logos/1/openscience_logo.png"]:
-                  if not candidate:
-                      continue
+              if img_url:
                   try:
-                      data, ctype = fetch_bytes(candidate)
+                      data, ctype = fetch_bytes(img_url)
                       if data and len(data) <= 950_000:
                           up_req = urllib.request.Request(
                               f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.uploadBlob",
@@ -77,7 +80,17 @@ jobs:
                           with urllib.request.urlopen(up_req, timeout=30) as ur:
                               return json.load(ur).get("blob")
                   except Exception:
-                      continue
+                      pass
+              logo_path = pathlib.Path("containers/dataverse/docroot/logos/1/openscience_logo.png")
+              if logo_path.exists():
+                  up_req = urllib.request.Request(
+                      f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.uploadBlob",
+                      data=logo_path.read_bytes(),
+                      headers={"Content-Type": "image/png", "Authorization": f"Bearer {token}"},
+                      method="POST",
+                  )
+                  with urllib.request.urlopen(up_req, timeout=30) as ur:
+                      return json.load(ur).get("blob")
               return None
 
           def ensure_profile(jwt):
@@ -88,36 +101,37 @@ jobs:
                   prof = {}
               if prof.get("avatar"):
                   return
-              blob = upload_thumb("https://openscience.ph/logos/1/openscience_logo.png", jwt)
+              blob = upload_thumb("", jwt)
               if blob:
                   prof["avatar"] = blob
               prof["$type"] = "app.bsky.actor.profile"
               prof["displayName"] = "OpenScience.ph"
               prof["description"] = "Open academic repository and diamond open-access journals for Philippine scholarship."
-              link_refs = []
-              for ltitle, lurl in [("Repository", "https://openscience.ph"), ("Journals", "https://journals.openscience.ph")]:
-                  try:
-                      lr = post_json(
-                          f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
-                          {
-                              "repo": os.environ["BOT_DID"],
-                              "collection": "app.bsky.actor.link",
-                              "validate": True,
-                              "record": {
-                                  "$type": "app.bsky.actor.link",
-                                  "title": ltitle,
-                                  "url": lurl,
-                                  "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              if not prof.get("links"):
+                  link_refs = []
+                  for ltitle, lurl in [("Repository", "https://openscience.ph"), ("Journals", "https://journals.openscience.ph")]:
+                      try:
+                          lr = post_json(
+                              f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
+                              {
+                                  "repo": os.environ["BOT_DID"],
+                                  "collection": "app.bsky.actor.link",
+                                  "validate": True,
+                                  "record": {
+                                      "$type": "app.bsky.actor.link",
+                                      "title": ltitle,
+                                      "url": lurl,
+                                      "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                  },
                               },
-                          },
-                          jwt,
-                      )
-                      if lr.get("uri"):
-                          link_refs.append({"uri": lr["uri"], "cid": lr["cid"]})
-                  except Exception:
-                      pass
-              if link_refs:
-                  prof["links"] = link_refs
+                              jwt,
+                          )
+                          if lr.get("uri"):
+                              link_refs.append({"uri": lr["uri"], "cid": lr["cid"]})
+                      except Exception:
+                          pass
+                  if link_refs:
+                      prof["links"] = link_refs
               post_json(
                   f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.putRecord",
                   {"repo": os.environ["BOT_DID"], "collection": "app.bsky.actor.profile", "rkey": "self", "validate": True, "record": prof},

@@ -1,0 +1,47 @@
+name: OpenScience Bluesky - PubPub
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openscience-bluesky-pubpub
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore feed cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/.cache/bluesky-pubpub
+          key: bluesky-pubpub-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-pubpub-
+
+      - name: Post new PubPub items
+        uses: joschi/blueskyfeedbot@v1
+        with:
+          rss-feed: https://journals.openscience.ph/rss.xml
+          template: |
+            {{item.title}}
+
+            {{item.link}}
+          service-url: https://bluesky.openscience.ph
+          username: ${{ secrets.BLUESKY_HANDLE }}
+          password: ${{ secrets.BLUESKY_PUBPUB_APP_PASSWORD }}
+          cache-file: ${{ github.workspace }}/.cache/bluesky-pubpub/cache.json
+          cache-limit: 100
+          initial-post-limit: 0
+          post-limit: 3
+
+      - name: Save feed cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.cache/bluesky-pubpub
+          key: bluesky-pubpub-${{ github.run_id }}-${{ github.run_attempt }}

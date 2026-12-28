@@ -88,6 +88,45 @@ jobs:
                       return json.load(ur).get("blob")
               return None
 
+          def first_last(name):
+              s = " ".join(name.split())
+              if "," in s:
+                  parts = [p.strip() for p in s.split(",", 1)]
+                  if parts[0] and parts[1]:
+                      return f"{parts[1]} {parts[0]}"
+              return s
+
+          def word_trunc(s, limit):
+              s = " ".join(s.split())
+              if len(s) <= limit:
+                  return s
+              cut = s[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip(" ,;:")
+              return (cut or s[: limit - 1]) + "…"
+
+          def format_authors_and_facets(author_list, start_char_offset, base_text):
+              shown = author_list[:2]
+              if len(author_list) == 1:
+                  names_text = shown[0]["name"]
+              elif len(author_list) == 2:
+                  names_text = f"{shown[0]['name']} and {shown[1]['name']}"
+              else:
+                  names_text = f"{shown[0]['name']}, {shown[1]['name']}, et al."
+              facets = []
+              search_from = 0
+              for a in shown:
+                  if a.get("orcid"):
+                      idx = names_text.find(a["name"], search_from)
+                      if idx != -1:
+                          abs_idx = start_char_offset + idx
+                          b_start = len(base_text[:abs_idx].encode("utf-8"))
+                          b_end = b_start + len(a["name"].encode("utf-8"))
+                          facets.append({
+                              "index": {"byteStart": b_start, "byteEnd": b_end},
+                              "features": [{"$type": "app.bsky.richtext.facet#link", "uri": f"https://orcid.org/{a['orcid']}"}],
+                          })
+                          search_from = idx + len(a["name"])
+              return names_text, facets
+
           payload = fetch_json(os.environ["SEARCH_URL"])
           items = [
               it for it in payload.get("data", {}).get("items", [])
@@ -108,7 +147,7 @@ jobs:
           gid = item["global_id"]
           title = " ".join(str(item.get("name") or "Untitled work").split())
           collection = " ".join(str(item.get("name_of_dataverse") or "").split())
-          authors = [str(a).strip() for a in (item.get("authors") or []) if str(a).strip()]
+          authors = [{"name": first_last(str(a)), "orcid": ""} for a in (item.get("authors") or []) if str(a).strip()]
           desc = " ".join(str(item.get("description") or "").split())
           thumb_url = item.get("image_url") or ""
 
@@ -116,11 +155,19 @@ jobs:
               ds = fetch_json(f"https://openscience.ph/api/datasets/:persistentId?persistentId={urllib.parse.quote(gid)}")
               lv = ds.get("data", {}).get("latestVersion", {})
               fields = lv.get("metadataBlocks", {}).get("citation", {}).get("fields", [])
+              rich_authors = []
               for f in fields:
-                  if f.get("typeName") == "author" and isinstance(f.get("value"), list) and not authors:
-                      authors = [a.get("authorName", {}).get("value", "").strip() for a in f["value"] if a.get("authorName", {}).get("value")]
+                  if f.get("typeName") == "author" and isinstance(f.get("value"), list):
+                      for a in f["value"]:
+                          aname = (a.get("authorName", {}).get("value") or "").strip()
+                          scheme = (a.get("authorIdentifierScheme", {}).get("value") or "").upper()
+                          ident = (a.get("authorIdentifier", {}).get("value") or "").strip()
+                          if aname:
+                              rich_authors.append({"name": first_last(aname), "orcid": ident if scheme == "ORCID" and ident else ""})
                   elif f.get("typeName") == "dsDescription" and isinstance(f.get("value"), list) and not desc:
                       desc = " ".join(str(f["value"][0].get("dsDescriptionValue", {}).get("value", "")).split())
+              if rich_authors:
+                  authors = rich_authors
               if not thumb_url:
                   for fl in lv.get("files", []):
                       df = fl.get("dataFile", {})
@@ -143,41 +190,39 @@ jobs:
                   pass
 
           blob = upload_thumb(thumb_url, jwt)
-          author_str = ", ".join(authors[:2]) + (" et al." if len(authors) > 2 else "")
-          if collection and author_str:
-              prefix = f"New in {collection} by {author_str}: "
-          elif collection:
-              prefix = f"New in {collection}: "
-          elif author_str:
-              prefix = f"By {author_str}: "
+          lead = f"New from {collection}" if collection else "New work"
+          facets = []
+          if authors:
+              lead_with_by = f"{lead} by "
+              names_preview, _ = format_authors_and_facets(authors, 0, "")
+              body_summary = word_trunc(desc or title, max(40, 295 - len(lead_with_by) - len(names_preview) - 2))
+              text = f"{lead_with_by}{names_preview}: {body_summary}"
+              _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
           else:
-              prefix = ""
-
-          room = max(40, 295 - len(prefix))
-          short_title = title if len(title) <= room else title[: room - 1].rstrip() + "…"
-          text = f"{prefix}{short_title}"
+              body_summary = word_trunc(desc or title, max(40, 295 - len(lead) - 2))
+              text = f"{lead}: {body_summary}"
 
           external = {
               "uri": item["url"],
-              "title": title[:300],
-              "description": (desc[:280] + "…") if len(desc) > 280 else desc,
+              "title": word_trunc(title, 300),
+              "description": word_trunc(desc, 280),
           }
           if blob:
               external["thumb"] = blob
 
+          record = {
+              "$type": "app.bsky.feed.post",
+              "text": text,
+              "langs": ["en"],
+              "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "embed": {"$type": "app.bsky.embed.external", "external": external},
+          }
+          if facets:
+              record["facets"] = facets
+
           post_json(
               f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
-              {
-                  "repo": os.environ["BOT_DID"],
-                  "collection": "app.bsky.feed.post",
-                  "record": {
-                      "$type": "app.bsky.feed.post",
-                      "text": text,
-                      "langs": ["en"],
-                      "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                      "embed": {"$type": "app.bsky.embed.external", "external": external},
-                  },
-              },
+              {"repo": os.environ["BOT_DID"], "collection": "app.bsky.feed.post", "record": record},
               jwt,
           )
 

@@ -3,9 +3,6 @@ name: OpenScience Bluesky - PubPub
 on:
   schedule:
     - cron: '17 */6 * * *'
-  push:
-    branches: [main]
-    paths: ['.github/workflows/openscience-bluesky-pubpub.yml']
   workflow_dispatch:
 
 permissions:
@@ -61,13 +58,51 @@ jobs:
               with urllib.request.urlopen(req, timeout=30) as r:
                   return json.load(r)
 
-          def parse_og(page_html):
-              meta = {}
+          def parse_meta(page_html):
+              og = {}
               for m in re.finditer(r'<meta[^>]+property=["\'](og:[^"\']+)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
-                  meta[m.group(1).lower()] = html.unescape(m.group(2)).strip()
+                  og[m.group(1).lower()] = html.unescape(m.group(2)).strip()
               for m in re.finditer(r'<meta[^>]+content=["\']([^"\']*)["\'][^>]+property=["\'](og:[^"\']+)["\']', page_html, re.I):
-                  meta.setdefault(m.group(2).lower(), html.unescape(m.group(1)).strip())
-              return meta
+                  og.setdefault(m.group(2).lower(), html.unescape(m.group(1)).strip())
+              authors = []
+              for m in re.finditer(r'<meta[^>]+name=["\'](citation_author|citation_author_orcid)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
+                  kind, val = m.group(1).lower(), html.unescape(m.group(2)).strip()
+                  if kind == "citation_author" and val:
+                      authors.append({"name": val, "orcid": ""})
+                  elif kind == "citation_author_orcid" and val and authors and not authors[-1]["orcid"]:
+                      authors[-1]["orcid"] = val
+              return og, authors
+
+          def word_trunc(s, limit):
+              s = " ".join(s.split())
+              if len(s) <= limit:
+                  return s
+              cut = s[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip(" ,;:")
+              return (cut or s[: limit - 1]) + "…"
+
+          def format_authors_and_facets(author_list, start_char_offset, base_text):
+              shown = author_list[:2]
+              if len(author_list) == 1:
+                  names_text = shown[0]["name"]
+              elif len(author_list) == 2:
+                  names_text = f"{shown[0]['name']} and {shown[1]['name']}"
+              else:
+                  names_text = f"{shown[0]['name']}, {shown[1]['name']}, et al."
+              facets = []
+              search_from = 0
+              for a in shown:
+                  if a.get("orcid"):
+                      idx = names_text.find(a["name"], search_from)
+                      if idx != -1:
+                          abs_idx = start_char_offset + idx
+                          b_start = len(base_text[:abs_idx].encode("utf-8"))
+                          b_end = b_start + len(a["name"].encode("utf-8"))
+                          facets.append({
+                              "index": {"byteStart": b_start, "byteEnd": b_end},
+                              "features": [{"$type": "app.bsky.richtext.facet#link", "uri": f"https://orcid.org/{a['orcid']}"}],
+                          })
+                          search_from = idx + len(a["name"])
+              return names_text, facets
 
           def upload_thumb(img_url, token):
               if img_url:
@@ -96,58 +131,6 @@ jobs:
                       return json.load(ur).get("blob")
               return None
 
-          def ensure_profile(jwt):
-              try:
-                  prof_raw, _ = fetch_bytes(f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.getRecord?repo={os.environ['BOT_DID']}&collection=app.bsky.actor.profile&rkey=self")
-                  prof = json.loads(prof_raw).get("value", {})
-              except Exception:
-                  prof = {}
-              if prof.get("avatar"):
-                  return
-              blob = upload_thumb("", jwt)
-              if blob:
-                  prof["avatar"] = blob
-              prof["$type"] = "app.bsky.actor.profile"
-              prof["displayName"] = "OpenScience.ph"
-              prof["description"] = "Open academic repository and diamond open-access journals for Philippine scholarship."
-              if not prof.get("links"):
-                  link_refs = []
-                  for ltitle, lurl in [("Repository", "https://openscience.ph"), ("Journals", "https://journals.openscience.ph")]:
-                      try:
-                          lr = post_json(
-                              f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
-                              {
-                                  "repo": os.environ["BOT_DID"],
-                                  "collection": "app.bsky.actor.link",
-                                  "validate": True,
-                                  "record": {
-                                      "$type": "app.bsky.actor.link",
-                                      "title": ltitle,
-                                      "url": lurl,
-                                      "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                  },
-                              },
-                              jwt,
-                          )
-                          if lr.get("uri"):
-                              link_refs.append({"uri": lr["uri"], "cid": lr["cid"]})
-                      except Exception:
-                          pass
-                  if link_refs:
-                      prof["links"] = link_refs
-              post_json(
-                  f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.putRecord",
-                  {"repo": os.environ["BOT_DID"], "collection": "app.bsky.actor.profile", "rkey": "self", "validate": True, "record": prof},
-                  jwt,
-              )
-
-          sess = post_json(
-              f"{os.environ['PDS_URL']}/xrpc/com.atproto.server.createSession",
-              {"identifier": os.environ["BOT_DID"], "password": os.environ["BOT_PASSWORD"]},
-          )
-          jwt = sess["accessJwt"]
-          ensure_profile(jwt)
-
           rss_bytes, _ = fetch_bytes(os.environ["RSS_URL"])
           root = ET.fromstring(rss_bytes)
           items = []
@@ -170,11 +153,17 @@ jobs:
           if not pending:
               raise SystemExit(0)
 
+          sess = post_json(
+              f"{os.environ['PDS_URL']}/xrpc/com.atproto.server.createSession",
+              {"identifier": os.environ["BOT_DID"], "password": os.environ["BOT_PASSWORD"]},
+          )
+          jwt = sess["accessJwt"]
+
           for it in pending:
-              og = {}
+              og, authors = {}, []
               try:
                   raw_html, _ = fetch_bytes(it["link"])
-                  og = parse_og(raw_html.decode("utf-8", errors="ignore"))
+                  og, authors = parse_meta(raw_html.decode("utf-8", errors="ignore"))
               except Exception:
                   pass
 
@@ -183,32 +172,39 @@ jobs:
               desc = og.get("og:description") or it["desc"]
               blob = upload_thumb(og.get("og:image", ""), jwt)
 
-              prefix = f"Published in {site}: " if site else ""
-              room = max(40, 295 - len(prefix))
-              short_title = title if len(title) <= room else title[: room - 1].rstrip() + "…"
-              text = f"{prefix}{short_title}"
+              lead = f"Published in {site}" if site else "New publication"
+              facets = []
+              if authors:
+                  lead_with_by = f"{lead} by "
+                  names_preview, _ = format_authors_and_facets(authors, 0, "")
+                  body_summary = word_trunc(desc or title, max(40, 295 - len(lead_with_by) - len(names_preview) - 2))
+                  text = f"{lead_with_by}{names_preview}: {body_summary}"
+                  _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
+              else:
+                  body_summary = word_trunc(desc or title, max(40, 295 - len(lead) - 2))
+                  text = f"{lead}: {body_summary}"
 
               external = {
                   "uri": it["link"],
-                  "title": title[:300],
-                  "description": (desc[:280] + "…") if len(desc) > 280 else desc,
+                  "title": word_trunc(title, 300),
+                  "description": word_trunc(desc, 280),
               }
               if blob:
                   external["thumb"] = blob
 
+              record = {
+                  "$type": "app.bsky.feed.post",
+                  "text": text,
+                  "langs": ["en"],
+                  "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "embed": {"$type": "app.bsky.embed.external", "external": external},
+              }
+              if facets:
+                  record["facets"] = facets
+
               post_json(
                   f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
-                  {
-                      "repo": os.environ["BOT_DID"],
-                      "collection": "app.bsky.feed.post",
-                      "record": {
-                          "$type": "app.bsky.feed.post",
-                          "text": text,
-                          "langs": ["en"],
-                          "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                          "embed": {"$type": "app.bsky.embed.external", "external": external},
-                      },
-                  },
+                  {"repo": os.environ["BOT_DID"], "collection": "app.bsky.feed.post", "record": record},
                   jwt,
               )
               seen[it["guid"]] = it["link"]

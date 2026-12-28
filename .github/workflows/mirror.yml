@@ -150,7 +150,9 @@ jobs:
           echo "Fetched $(echo "$BOARD_ITEMS" | jq 'length') board items"
 
           FAILED=()
-          while IFS=$'\t' read -r FULL_ID source TARGET_IMAGE; do
+          mapfile -t ENTRIES < <(parse_entries)
+          for ENTRY in "${ENTRIES[@]}"; do
+            IFS=$'\t' read -r FULL_ID source TARGET_IMAGE <<< "$ENTRY"
             echo "::group::Processing $FULL_ID ($source)"
 
             UPSTREAM_DIGEST="$(image_digest "$source")"
@@ -194,7 +196,8 @@ jobs:
                   echo "::warning::Failed to unarchive board item $FULL_ID ($ITEM_ID)"
                 fi
               fi
-              while IFS= read -r dup; do
+              mapfile -t DUP_ITEMS < <(echo "$MATCHES" | jq -c '.[]')
+              for dup in "${DUP_ITEMS[@]}"; do
                 DUP_ID=$(echo "$dup" | jq -r '.id')
                 DUP_ARCHIVED=$(echo "$dup" | jq -r '.isArchived')
                 if [ "$DUP_ID" != "$ITEM_ID" ] && [ "$DUP_ARCHIVED" != "true" ]; then
@@ -203,7 +206,7 @@ jobs:
                     echo "::warning::Failed to archive duplicate board item $FULL_ID ($DUP_ID)"
                   fi
                 fi
-              done < <(echo "$MATCHES" | jq -c '.[]')
+              done
             fi
 
             if [ -z "$ITEM_ID" ]; then
@@ -237,12 +240,13 @@ jobs:
 
             docker rmi "$TARGET_IMAGE" >/dev/null 2>&1 || true
             echo "::endgroup::"
-          done < <(parse_entries)
+          done
 
           # Cleanup: archive board items that are no longer in mirror-list.txt.
           echo "Performing board cleanup..."
           MIRROR_NAMES=$(parse_entries | cut -f1)
-          while IFS= read -r item; do
+          mapfile -t BOARD_ITEM_LIST < <(echo "$BOARD_ITEMS" | jq -c '.[]')
+          for item in "${BOARD_ITEM_LIST[@]}"; do
             ITEM_ID=$(echo "$item" | jq -r '.id')
             ITEM_NAME=$(echo "$item" | jq -r '.content.title // empty')
             ARCHIVED=$(echo "$item" | jq -r '.isArchived')
@@ -256,7 +260,7 @@ jobs:
                 fi
               fi
             fi
-          done < <(echo "$BOARD_ITEMS" | jq -c '.[]')
+          done
 
           if [ "${#FAILED[@]}" -gt 0 ]; then
             echo "::error::Mirror failed for ${#FAILED[@]} image(s): ${FAILED[*]}"

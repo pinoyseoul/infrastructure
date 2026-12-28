@@ -217,6 +217,15 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 		case "/api/update-profile":
 			a.handleUpdateProfileAPI(w, r)
 			return
+		case "/api/update-email":
+			a.handleUpdateEmailAPI(w, r)
+			return
+		case "/api/reset-password":
+			a.handleResetPasswordAPI(w, r)
+			return
+		case "/api/confirm-reset":
+			a.handleConfirmResetAPI(w, r)
+			return
 		case "/api/deactivate":
 			a.handleDeactivateAPI(w, r)
 			return
@@ -898,18 +907,50 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Profile editing is for Cocoon accounts."})
 		return
 	}
-	var req struct {
-		DisplayName string `json:"displayName"`
-		Description string `json:"description"`
-		Password    string `json:"password"`
+	var displayName, description, password string
+	var avatarBytes []byte
+	var avatarContentType string
+
+	ct := r.Header.Get("Content-Type")
+	if strings.HasPrefix(ct, "multipart/form-data") {
+		if err := r.ParseMultipartForm(4 << 20); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Image too large (max 4 MB)."})
+			return
+		}
+		displayName = r.FormValue("displayName")
+		description = r.FormValue("description")
+		password = r.FormValue("password")
+		if f, fh, err := r.FormFile("avatar"); err == nil {
+			defer f.Close()
+			if fh.Size > 2<<20 {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Avatar image must be under 2 MB."})
+				return
+			}
+			avatarBytes, _ = io.ReadAll(f)
+			avatarContentType = fh.Header.Get("Content-Type")
+			if avatarContentType == "" {
+				avatarContentType = http.DetectContentType(avatarBytes)
+			}
+		}
+	} else {
+		var req struct {
+			DisplayName string `json:"displayName"`
+			Description string `json:"description"`
+			Password    string `json:"password"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
+			return
+		}
+		displayName, description, password = req.DisplayName, req.Description, req.Password
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Password == "" {
+	if password == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password to save profile changes."})
 		return
 	}
 
-	client := &http.Client{Timeout: 8 * time.Second}
-	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
+	client := &http.Client{Timeout: 10 * time.Second}
+	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": password})
 	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
 	if err != nil || sResp.StatusCode != 200 {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
@@ -934,13 +975,33 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 	if prof == nil {
 		prof = map[string]any{}
 	}
+
+	if len(avatarBytes) > 0 {
+		bReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.uploadBlob", bytes.NewReader(avatarBytes))
+		bReq.Header.Set("Content-Type", avatarContentType)
+		bReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+		bResp, bErr := client.Do(bReq)
+		if bErr == nil && bResp.StatusCode == 200 {
+			var br struct {
+				Blob map[string]any `json:"blob"`
+			}
+			_ = json.NewDecoder(bResp.Body).Decode(&br)
+			_ = bResp.Body.Close()
+			if br.Blob != nil {
+				prof["avatar"] = br.Blob
+			}
+		} else if bResp != nil {
+			_ = bResp.Body.Close()
+		}
+	}
+
 	prof["$type"] = "app.bsky.actor.profile"
-	dn := strings.TrimSpace(req.DisplayName)
+	dn := strings.TrimSpace(displayName)
 	if len(dn) > 64 {
 		dn = dn[:64]
 	}
 	prof["displayName"] = dn
-	desc := strings.TrimSpace(req.Description)
+	desc := strings.TrimSpace(description)
 	if len(desc) > 256 {
 		desc = desc[:256]
 	}
@@ -965,6 +1026,121 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = pResp.Body.Close()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *app) handleUpdateEmailAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	existing := a.getLink(sess.Orcid)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email updates are for Cocoon accounts."})
+		return
+	}
+	var req struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Password == "" || strings.TrimSpace(req.Email) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email and password are required."})
+		return
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
+	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
+	if err != nil || sResp.StatusCode != 200 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+		return
+	}
+	var sData struct {
+		AccessJwt string `json:"accessJwt"`
+	}
+	_ = json.NewDecoder(sResp.Body).Decode(&sData)
+	_ = sResp.Body.Close()
+
+	eBody, _ := json.Marshal(map[string]string{"email": strings.ToLower(strings.TrimSpace(req.Email))})
+	eReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.updateEmail", bytes.NewReader(eBody))
+	eReq.Header.Set("Content-Type", "application/json")
+	eReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+	eResp, err := client.Do(eReq)
+	if err != nil || eResp.StatusCode >= 300 {
+		if eResp != nil {
+			_ = eResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Could not update email. It may already be in use."})
+		return
+	}
+	_ = eResp.Body.Close()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *app) handleResetPasswordAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	existing := a.getLink(sess.Orcid)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password reset is for Cocoon accounts."})
+		return
+	}
+	var email string
+	_ = a.db.QueryRow(`SELECT COALESCE(email, '') FROM repos WHERE did = $1 LIMIT 1`, existing.DID).Scan(&email)
+	if email == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No email found on this account."})
+		return
+	}
+	client := &http.Client{Timeout: 8 * time.Second}
+	rBody, _ := json.Marshal(map[string]string{"email": email})
+	resp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.requestPasswordReset", "application/json", bytes.NewReader(rBody))
+	if err != nil || resp.StatusCode >= 300 {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not send reset email right now."})
+		return
+	}
+	_ = resp.Body.Close()
+	writeJSON(w, http.StatusOK, map[string]string{"email": email})
+}
+
+func (a *app) handleConfirmResetAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Token) == "" || len(req.Password) < 8 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter the reset code and a new password (min 8 chars)."})
+		return
+	}
+	client := &http.Client{Timeout: 8 * time.Second}
+	rBody, _ := json.Marshal(map[string]string{"token": strings.TrimSpace(req.Token), "password": req.Password})
+	resp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.resetPassword", "application/json", bytes.NewReader(rBody))
+	if err != nil || resp.StatusCode >= 300 {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid or expired reset code."})
+		return
+	}
+	_ = resp.Body.Close()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -1333,6 +1509,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		CocoonEmail        string
 		ProfileDisplayName string
 		ProfileBio         string
+		Notice             string
 		BaseDomain         string
 		Error              string
 	}{
@@ -1344,6 +1521,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		CocoonEmail:        cocoonEmail,
 		ProfileDisplayName: profileDisplayName,
 		ProfileBio:         profileBio,
+		Notice:             r.URL.Query().Get("notice"),
 		BaseDomain:         a.baseDomain,
 		Error:              r.URL.Query().Get("error"),
 	}
@@ -1394,6 +1572,10 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .meta { font-size: 13px; color: var(--slate-600); margin-top: 4px; }
     .copy-btn { background: #fff; border: 1px solid var(--slate-200); color: var(--slate-600); border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
     .err { color: #b91c1c; font-size: 13px; margin-top: 12px; }
+    .ok-banner { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 13px; padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; }
+    details.app-info { margin-top: 14px; font-size: 13px; color: var(--slate-600); }
+    details.app-info summary { cursor: pointer; font-weight: 500; }
+    details.app-info .app-box { margin-top: 8px; padding: 10px 12px; background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 8px; line-height: 1.5; }
     .footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--slate-200); display: flex; justify-content: space-between; font-size: 13px; color: var(--slate-500); }
     .footer a, .toggle-link { color: var(--slate-600); text-decoration: none; cursor: pointer; }
     .footer a:hover, .toggle-link:hover { text-decoration: underline; }
@@ -1420,6 +1602,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     {{else if .Link}}
       <h1>{{if .ExternalPending}}Finish handle switch{{else}}You're all set{{end}}</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
+      {{if .Notice}}<div class="ok-banner">{{.Notice}}</div>{{end}}
       <div class="profile-box">
         <div>
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
@@ -1454,11 +1637,36 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <label>Bio
             <textarea name="description" rows="3" maxlength="256">{{.ProfileBio}}</textarea>
           </label>
+          <label>Avatar image (optional)
+            <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" style="margin-top:6px; font-size:13px;" />
+          </label>
           <label>Confirm password
             <input type="password" name="password" required placeholder="Your Bluesky password" />
           </label>
           <button type="submit" class="btn btn-primary" style="margin-top:12px;">Save profile</button>
           <div id="profErr" class="err"></div>
+        </form>
+        <form id="emailForm" class="hidden" style="margin-bottom: 18px;">
+          <label style="margin-top:0;">New email
+            <input type="email" name="email" value="{{.CocoonEmail}}" required />
+          </label>
+          <label>Confirm password
+            <input type="password" name="password" required placeholder="Your Bluesky password" />
+          </label>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Update email</button>
+          <div id="emailErr" class="err"></div>
+        </form>
+        <form id="resetForm" class="hidden" style="margin-bottom: 18px;">
+          <p class="sub" style="margin-bottom:10px;">Send a reset code to <strong>{{.CocoonEmail}}</strong>, then enter it below.</p>
+          <button type="button" class="copy-btn" id="sendResetBtn" style="margin-bottom:10px;">Send reset code</button>
+          <label style="margin-top:6px;">Reset code
+            <input type="text" name="token" required placeholder="Code from email" />
+          </label>
+          <label>New password
+            <input type="password" name="password" required minlength="8" placeholder="At least 8 characters" />
+          </label>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Set new password</button>
+          <div id="resetErr" class="err"></div>
         </form>
         <form id="syncForm" class="hidden" style="margin-bottom: 18px;">
           <label style="margin-top:0;">Confirm password to refresh ORCID links
@@ -1476,10 +1684,21 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         </form>
       {{end}}
       <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">Open Bluesky</a>
+      {{if eq .Link.Provider "cocoon"}}
+        <details class="app-info">
+          <summary>Sign in on Bluesky app</summary>
+          <div class="app-box">
+            Server: <strong>{{.BaseDomain | printf "bluesky.%s"}}</strong><br/>
+            Handle: <strong>@{{.Link.Handle}}</strong>
+          </div>
+        </details>
+      {{end}}
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
         {{if eq .Link.Provider "cocoon"}}
           <span class="toggle-link" id="profToggle">Edit profile</span>
+          <span class="toggle-link" id="emailToggle">Email</span>
+          <span class="toggle-link" id="resetToggle">Password</span>
           <span class="toggle-link" id="syncToggle">Sync ORCID</span>
           <span class="toggle-link" id="deactToggle">Deactivate</span>
         {{else}}
@@ -1531,12 +1750,71 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             try {
               const res = await fetch('/api/update-profile', {
                 method: 'POST',
+                body: new FormData(e.target),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Could not update profile');
+              window.location.href = '/?notice=' + encodeURIComponent('Profile saved.');
+            } catch (ex) {
+              err.textContent = ex.message;
+              btn.disabled = false;
+            }
+          });
+        }
+        const emailToggle = document.getElementById('emailToggle');
+        const emailForm = document.getElementById('emailForm');
+        if (emailToggle && emailForm) {
+          emailToggle.addEventListener('click', () => emailForm.classList.toggle('hidden'));
+          emailForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            const err = document.getElementById('emailErr');
+            err.textContent = '';
+            btn.disabled = true;
+            try {
+              const res = await fetch('/api/update-email', {
+                method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
               });
               const data = await res.json();
-              if (!res.ok) throw new Error(data.error || 'Could not update profile');
-              window.location.reload();
+              if (!res.ok) throw new Error(data.error || 'Could not update email');
+              window.location.href = '/?notice=' + encodeURIComponent('Email updated.');
+            } catch (ex) {
+              err.textContent = ex.message;
+              btn.disabled = false;
+            }
+          });
+        }
+        const resetToggle = document.getElementById('resetToggle');
+        const resetForm = document.getElementById('resetForm');
+        if (resetToggle && resetForm) {
+          resetToggle.addEventListener('click', () => resetForm.classList.toggle('hidden'));
+          document.getElementById('sendResetBtn').addEventListener('click', async () => {
+            const err = document.getElementById('resetErr');
+            err.textContent = '';
+            const res = await fetch('/api/reset-password', { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) { err.textContent = data.error || 'Failed to send code'; return; }
+            err.style.color = '#065f46';
+            err.textContent = 'Reset code sent to ' + data.email;
+          });
+          resetForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button[type="submit"]');
+            const err = document.getElementById('resetErr');
+            err.style.color = '#b91c1c';
+            err.textContent = '';
+            btn.disabled = true;
+            try {
+              const res = await fetch('/api/confirm-reset', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Could not reset password');
+              window.location.href = '/?notice=' + encodeURIComponent('Password updated.');
             } catch (ex) {
               err.textContent = ex.message;
               btn.disabled = false;

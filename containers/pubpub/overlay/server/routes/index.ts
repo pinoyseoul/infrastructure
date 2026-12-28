@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { router as kfAuthRouter } from '../kf/api';
 /* import { router as picingRouter} from './picing'); // Route: '/pricing' */
 import { router as adminDashboardRouter } from './adminDashboard'; // Route: '/admin' (redirect to superadmin)
+import { router as atprotoRouter } from './atproto'; // Route: '/atproto/claim', '/api/atproto/*'
 import { router as authenticateRouter } from './authenticate'; // Route: '/auth'
 import { router as collectionRouter } from './collection'; // Route: /collection/:id
 /* Routes for PubPub */
@@ -99,6 +100,7 @@ rootRouter
 	.use(landingRouter)
 	.use(kfAuthRouter)
 	.use(loginRouter)
+	.use(atprotoRouter)
 	.use(authenticateRouter)
 	.use(legalRouter)
 	.use(search2Router)

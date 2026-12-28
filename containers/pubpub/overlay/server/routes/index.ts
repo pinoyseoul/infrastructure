@@ -52,6 +52,7 @@ import { router as pubDownloadsRouter } from './pubDownloads';
 import { router as pubRedirectsRouter } from './pubRedirects';
 import { router as redirectsRouter } from './redirects'; // Redirect needed v3 routes;
 import { router as robotsRouter } from './robots'; // Route: /robots.txt
+import { router as rssRouter } from './rss'; // Route: /rss.xml
 import { router as search2Router } from './search2'; // Route: '/search'
 import { router as signupRouter } from './signup'; // Sovereign local signup route
 import { router as sitemapRouter } from './sitemap'; // Route: /sitemap-*.xml
@@ -106,6 +107,7 @@ rootRouter
 	.use(passwordResetRouter)
 	.use(userRouter)
 	.use(oaiRouter)
+	.use(rssRouter)
 	.use(pageRouter)
 	.use(sitemapRouter)
 	.use(robotsRouter)

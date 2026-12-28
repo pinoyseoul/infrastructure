@@ -24,7 +24,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode"
 
 	_ "github.com/lib/pq"
 )
@@ -113,10 +112,8 @@ func main() {
 		log.Fatalf("schema init: %v", err)
 	}
 
-	// Start upstream cocoon on internal loopback port 8081
 	cocoonCmd := exec.Command("/cocoon", "run")
-	cocoonEnv := append(os.Environ(), "COCOON_ADDR="+cocoonInternalAddr)
-	cocoonCmd.Env = cocoonEnv
+	cocoonCmd.Env = append(os.Environ(), "COCOON_ADDR="+cocoonInternalAddr)
 	cocoonCmd.Stdout = os.Stdout
 	cocoonCmd.Stderr = os.Stderr
 	if err := cocoonCmd.Start(); err != nil {
@@ -188,6 +185,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 			return
 		case "/api/claim":
 			a.handleClaimAPI(w, r)
+			return
+		case "/api/link-existing":
+			a.handleLinkExistingAPI(w, r)
 			return
 		case "/logout":
 			a.clearSessionCookie(w)
@@ -321,6 +321,18 @@ func (a *app) handleOrcidCallback(w http.ResponseWriter, r *http.Request) {
 	email := fetchOrcidEmail(tok.Orcid, tok.AccessToken)
 	affiliation := fetchOrcidAffiliation(tok.Orcid)
 
+	// If ORCID isn't bound yet, check if an existing Cocoon account shares this verified email
+	if a.getLink(tok.Orcid) == nil && email != "" {
+		if existingDID, existingHandle := a.findCocoonAccountByEmail(email); existingDID != "" {
+			_, _ = a.db.Exec(
+				`INSERT INTO openscience_orcid_links (orcid, did, handle, status)
+				 VALUES ($1, $2, $3, 'profile_synced')
+				 ON CONFLICT (orcid) DO NOTHING`,
+				tok.Orcid, existingDID, existingHandle,
+			)
+		}
+	}
+
 	a.setSessionCookie(w, sessionPayload{
 		Orcid:       tok.Orcid,
 		Name:        strings.TrimSpace(tok.Name),
@@ -367,13 +379,12 @@ func fetchOrcidEmail(orcid, token string) string {
 }
 
 func fetchOrcidAffiliation(orcid string) string {
-	fallback := "Researcher on OpenScience.ph"
 	req, _ := http.NewRequest("GET", fmt.Sprintf("https://pub.orcid.org/v3.0/%s/employments", url.PathEscape(orcid)), nil)
 	req.Header.Set("Accept", "application/json")
 	client := &http.Client{Timeout: 4 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil || resp.StatusCode != 200 {
-		return fallback
+		return ""
 	}
 	defer resp.Body.Close()
 	var data struct {
@@ -390,7 +401,7 @@ func fetchOrcidAffiliation(orcid string) string {
 		} `json:"affiliation-group"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
-		return fallback
+		return ""
 	}
 	for _, g := range data.AffiliationGroup {
 		for _, s := range g.Summaries {
@@ -398,13 +409,29 @@ func fetchOrcidAffiliation(orcid string) string {
 				org := strings.TrimSpace(s.EmploymentSummary.Organization.Name)
 				role := strings.TrimSpace(s.EmploymentSummary.RoleTitle)
 				if role != "" {
-					return fmt.Sprintf("%s, %s", role, org)
+					return fmt.Sprintf("%s at %s", role, org)
 				}
-				return fmt.Sprintf("Researcher, %s", org)
+				return org
 			}
 		}
 	}
-	return fallback
+	return ""
+}
+
+func (a *app) findCocoonAccountByEmail(email string) (string, string) {
+	var did, handle string
+	err := a.db.QueryRow(
+		`SELECT a.did, a.handle
+		 FROM actors a
+		 JOIN repos r ON r.did = a.did
+		 WHERE lower(r.email) = lower($1)
+		 LIMIT 1`,
+		email,
+	).Scan(&did, &handle)
+	if err != nil {
+		return "", ""
+	}
+	return did, handle
 }
 
 func (a *app) getLink(orcid string) *orcidLinkRow {
@@ -419,19 +446,27 @@ func (a *app) getLink(orcid string) *orcidLinkRow {
 	return &row
 }
 
-var nonLabelRe = regexp.MustCompile(`[^a-z0-9-]+`)
+var (
+	nonLabelRe   = regexp.MustCompile(`[^a-z0-9-]+`)
+	accentRepl   = strings.NewReplacer(
+		"á", "a", "à", "a", "â", "a", "ä", "a", "ã", "a", "å", "a",
+		"é", "e", "è", "e", "ê", "e", "ë", "e",
+		"í", "i", "ì", "i", "î", "i", "ï", "i",
+		"ó", "o", "ò", "o", "ô", "o", "ö", "o", "õ", "o",
+		"ú", "u", "ù", "u", "û", "u", "ü", "u",
+		"ñ", "n", "ç", "c",
+	)
+)
 
 func sanitizeLabel(raw string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(raw) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' {
-			b.WriteRune(r)
-		}
-	}
-	label := nonLabelRe.ReplaceAllString(b.String(), "")
+	s := accentRepl.Replace(strings.ToLower(strings.TrimSpace(raw)))
+	label := nonLabelRe.ReplaceAllString(s, "")
 	label = strings.Trim(label, "-")
 	if len(label) > maxHandleLen {
 		label = label[:maxHandleLen]
+	}
+	if len(label) == 1 || len(label) == 2 {
+		label = label + "-ph"
 	}
 	if len(label) < minHandleLen || reservedHandles[label] {
 		rnd := make([]byte, 3)
@@ -469,6 +504,75 @@ func (a *app) resolveAvailableLabel(firstName string) string {
 	return base
 }
 
+func friendlyCocoonError(raw string) string {
+	lower := strings.ToLower(raw)
+	switch {
+	case strings.Contains(lower, "email") && (strings.Contains(lower, "exist") || strings.Contains(lower, "taken") || strings.Contains(lower, "use")):
+		return "An account with this email already exists. Use 'Link existing account' below."
+	case strings.Contains(lower, "handle") || strings.Contains(lower, "reserved"):
+		return "That handle is unavailable. Please try a different one."
+	case strings.Contains(lower, "password"):
+		return "Please choose a stronger password (at least 8 characters)."
+	default:
+		return "Could not create your account right now. Please try again."
+	}
+}
+
+func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+
+	var req struct {
+		Handle   string `json:"handle"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
+		return
+	}
+
+	handle := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(req.Handle, "@")))
+	if !strings.Contains(handle, ".") {
+		handle = handle + "." + a.baseDomain
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	sBody, _ := json.Marshal(map[string]string{"identifier": handle, "password": req.Password})
+	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
+	if err != nil || sResp.StatusCode != 200 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Handle or password did not match."})
+		return
+	}
+	var sData struct {
+		DID       string `json:"did"`
+		Handle    string `json:"handle"`
+		AccessJwt string `json:"accessJwt"`
+	}
+	_ = json.NewDecoder(sResp.Body).Decode(&sData)
+	_ = sResp.Body.Close()
+
+	_, err = a.db.Exec(
+		`INSERT INTO openscience_orcid_links (orcid, did, handle, status)
+		 VALUES ($1, $2, $3, 'profile_synced')
+		 ON CONFLICT (orcid) DO UPDATE SET did = EXCLUDED.did, handle = EXCLUDED.handle, status = 'profile_synced', updated_at = NOW()`,
+		sess.Orcid, sData.DID, sData.Handle,
+	)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "That handle is already linked to another ORCID iD."})
+		return
+	}
+
+	_ = a.syncProfile(client, sData.DID, sData.AccessJwt, sess)
+	writeJSON(w, http.StatusOK, map[string]string{"handle": sData.Handle})
+}
+
 func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -476,7 +580,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "ORCID sign-in required."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
 		return
 	}
 
@@ -491,7 +595,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !req.Consent {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Please confirm public profile consent."})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Please check the consent box to continue."})
 		return
 	}
 	if len(req.Password) < 8 {
@@ -504,7 +608,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 		email = sess.Email
 	}
 	if email == "" || strings.HasSuffix(email, "@orcid.org") {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Please enter a valid email address for account recovery."})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Please enter a valid email address."})
 		return
 	}
 
@@ -538,7 +642,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 		invReq.SetBasicAuth("admin", a.adminPass)
 		invResp, err := client.Do(invReq)
 		if err != nil || invResp.StatusCode != 200 {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not prepare account invite."})
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not prepare your account right now."})
 			return
 		}
 		var invData struct {
@@ -588,12 +692,12 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 			}
 			lastErr = string(bodyBytes)
 			if !strings.Contains(strings.ToLower(lastErr), "handle") && !strings.Contains(strings.ToLower(lastErr), "reserved") {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Account creation failed: " + lastErr})
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": friendlyCocoonError(lastErr)})
 				return
 			}
 		}
 		if did == "" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Handle unavailable: " + lastErr})
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": friendlyCocoonError(lastErr)})
 			return
 		}
 
@@ -607,7 +711,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 		sBody, _ := json.Marshal(map[string]string{"identifier": handle, "password": req.Password})
 		sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
 		if err != nil || sResp.StatusCode != 200 {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password for retrying profile sync."})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Password did not match your existing handle."})
 			return
 		}
 		var sData struct {
@@ -619,8 +723,11 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := a.syncProfile(client, did, accessJwt, sess); err != nil {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Account created, but profile sync failed. Please retry."})
-		return
+		// Retry once before failing
+		if err2 := a.syncProfile(client, did, accessJwt, sess); err2 != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Account created, but profile setup needs one more try."})
+			return
+		}
 	}
 
 	_, _ = a.db.Exec(
@@ -632,60 +739,71 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) syncProfile(client *http.Client, did, accessJwt string, sess *sessionPayload) error {
 	orcidURL := "https://orcid.org/" + sess.Orcid
-	var links []map[string]string
 
-	for _, item := range []struct{ url, title string }{
-		{orcidURL, "ORCID"},
-		{"https://openscience.ph", "OpenScience.ph"},
-	} {
-		recBody, _ := json.Marshal(map[string]any{
-			"repo":       did,
-			"collection": "app.bsky.actor.link",
-			"validate":   true,
-			"record": map[string]string{
-				"$type":     "app.bsky.actor.link",
-				"url":       item.url,
-				"title":     item.title,
-				"createdAt": time.Now().UTC().Format(time.RFC3339),
-			},
-		})
-		lReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
-		lReq.Header.Set("Content-Type", "application/json")
-		lReq.Header.Set("Authorization", "Bearer "+accessJwt)
-		lResp, err := client.Do(lReq)
-		if err == nil && lResp.StatusCode == 200 {
-			var lr struct {
-				URI string `json:"uri"`
-				CID string `json:"cid"`
-			}
-			_ = json.NewDecoder(lResp.Body).Decode(&lr)
-			_ = lResp.Body.Close()
-			if lr.URI != "" {
-				links = append(links, map[string]string{"uri": lr.URI, "cid": lr.CID})
-			}
+	// Preserve existing avatar/banner/description/links if user already edited their Bluesky profile
+	var existingProfile map[string]any
+	gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", cocoonInternalURL, url.QueryEscape(did)))
+	if gErr == nil && gResp.StatusCode == 200 {
+		var gr struct {
+			Value map[string]any `json:"value"`
+		}
+		_ = json.NewDecoder(gResp.Body).Decode(&gr)
+		_ = gResp.Body.Close()
+		existingProfile = gr.Value
+	}
+	if existingProfile == nil {
+		existingProfile = map[string]any{}
+	}
+
+	var links []map[string]string
+	recBody, _ := json.Marshal(map[string]any{
+		"repo":       did,
+		"collection": "app.bsky.actor.link",
+		"validate":   true,
+		"record": map[string]string{
+			"$type":     "app.bsky.actor.link",
+			"url":       orcidURL,
+			"title":     "ORCID",
+			"createdAt": time.Now().UTC().Format(time.RFC3339),
+		},
+	})
+	lReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
+	lReq.Header.Set("Content-Type", "application/json")
+	lReq.Header.Set("Authorization", "Bearer "+accessJwt)
+	lResp, err := client.Do(lReq)
+	if err == nil && lResp.StatusCode == 200 {
+		var lr struct {
+			URI string `json:"uri"`
+			CID string `json:"cid"`
+		}
+		_ = json.NewDecoder(lResp.Body).Decode(&lr)
+		_ = lResp.Body.Close()
+		if lr.URI != "" {
+			links = append(links, map[string]string{"uri": lr.URI, "cid": lr.CID})
 		}
 	}
 
-	displayName := sess.Name
+	displayName := strings.TrimSpace(sess.Name)
 	if displayName == "" {
-		displayName = "OpenScience.ph Researcher"
+		displayName = "Researcher"
 	}
 	if len(displayName) > 64 {
 		displayName = displayName[:64]
 	}
 
-	desc := fmt.Sprintf("%s\nORCID: %s\nOpenScience.ph", sess.Affiliation, orcidURL)
-	if len(desc) > 256 {
-		desc = desc[:256]
+	existingProfile["$type"] = "app.bsky.actor.profile"
+	existingProfile["displayName"] = displayName
+	if existingProfile["description"] == nil || existingProfile["description"] == "" {
+		if sess.Affiliation != "" {
+			desc := sess.Affiliation
+			if len(desc) > 256 {
+				desc = desc[:256]
+			}
+			existingProfile["description"] = desc
+		}
 	}
-
-	prof := map[string]any{
-		"$type":       "app.bsky.actor.profile",
-		"displayName": displayName,
-		"description": desc,
-	}
-	if len(links) > 0 {
-		prof["links"] = links
+	if len(links) > 0 && existingProfile["links"] == nil {
+		existingProfile["links"] = links
 	}
 
 	putBody, _ := json.Marshal(map[string]any{
@@ -693,7 +811,7 @@ func (a *app) syncProfile(client *http.Client, did, accessJwt string, sess *sess
 		"collection": "app.bsky.actor.profile",
 		"rkey":       "self",
 		"validate":   true,
-		"record":     prof,
+		"record":     existingProfile,
 	})
 	pReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.putRecord", bytes.NewReader(putBody))
 	pReq.Header.Set("Content-Type", "application/json")
@@ -724,9 +842,10 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	if sess != nil {
 		link = a.getLink(sess.Orcid)
 		if link == nil {
-			firstName := strings.Fields(sess.Name)[0]
-			if firstName == "" {
-				firstName = "researcher"
+			fields := strings.Fields(sess.Name)
+			firstName := ""
+			if len(fields) > 0 {
+				firstName = fields[0]
 			}
 			suggestedLabel = a.resolveAvailableLabel(firstName)
 			needsEmail = sess.Email == ""
@@ -758,127 +877,166 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OpenScience.ph — Researcher Bluesky Identity</title>
+  <title>OpenScience.ph</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --os-navy-900: #0a192f;
-      --os-navy-800: #0f2744;
-      --os-slate-50: #f8fafc;
-      --os-slate-200: #e2e8f0;
-      --os-slate-600: #475569;
-      --os-slate-900: #0f172a;
-      --os-amber-600: #d97706;
+      --navy: #0a192f;
+      --slate-50: #f8fafc;
+      --slate-200: #e2e8f0;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-900: #0f172a;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--os-slate-50); color: var(--os-slate-900); }
-    .nav { background: var(--os-navy-900); color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
-    .brand { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 18px; color: #fff; text-decoration: none; letter-spacing: -0.02em; }
-    .nav-links { display: flex; gap: 20px; align-items: center; font-size: 14px; }
-    .nav-links a { color: #cbd5e1; text-decoration: none; font-weight: 500; }
-    .nav-links a:hover { color: #fff; }
-    .wrap { max-width: 560px; margin: 48px auto; padding: 0 16px; }
-    .card { background: #fff; border: 1px solid var(--os-slate-200); border-radius: 12px; padding: 32px; box-shadow: 0 4px 20px rgba(10, 25, 47, 0.06); }
-    h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 24px; margin: 0 0 8px; color: var(--os-navy-900); }
-    .sub { color: var(--os-slate-600); font-size: 15px; line-height: 1.55; margin: 0 0 24px; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 12px 18px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 0; cursor: pointer; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--slate-50); color: var(--slate-900); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+    .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--slate-200); border-radius: 14px; padding: 32px; box-shadow: 0 4px 24px rgba(10, 25, 47, 0.06); }
+    h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 22px; font-weight: 700; margin: 0 0 8px; color: var(--navy); }
+    .sub { color: var(--slate-600); font-size: 14px; line-height: 1.55; margin: 0 0 24px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 12px 16px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 0; cursor: pointer; }
     .btn-orcid { background: #a6ce39; color: #0f172a; }
-    .btn-primary { background: var(--os-navy-900); color: #fff; }
-    .btn-secondary { background: var(--os-slate-50); color: var(--os-navy-900); border: 1px solid var(--os-slate-200); margin-top: 10px; }
-    label { display: block; margin-top: 16px; font-size: 13px; font-weight: 600; color: var(--os-slate-900); }
-    .hint { font-weight: 400; color: var(--os-slate-600); }
-    input[type="text"], input[type="email"], input[type="password"] { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--os-slate-200); border-radius: 8px; font-size: 15px; font-family: inherit; }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-secondary { background: var(--slate-50); color: var(--navy); border: 1px solid var(--slate-200); margin-top: 10px; }
+    label { display: block; margin-top: 16px; font-size: 13px; font-weight: 600; color: var(--slate-900); }
+    input[type="text"], input[type="email"], input[type="password"] { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--slate-200); border-radius: 8px; font-size: 15px; font-family: inherit; }
     .handle-row { display: flex; align-items: center; margin-top: 6px; }
     .handle-row input { margin-top: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-    .handle-suffix { background: var(--os-slate-50); border: 1px solid var(--os-slate-200); border-left: 0; padding: 10px 12px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; font-size: 14px; color: var(--os-slate-600); }
-    .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-size: 13px; color: var(--os-slate-600); font-weight: 400; }
+    .handle-suffix { background: var(--slate-50); border: 1px solid var(--slate-200); border-left: 0; padding: 10px 12px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; font-size: 14px; color: var(--slate-600); }
+    .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-size: 13px; color: var(--slate-600); font-weight: 400; }
     .consent input { margin-top: 3px; }
-    .profile-box { background: var(--os-slate-50); border: 1px solid var(--os-slate-200); border-radius: 10px; padding: 18px; margin-bottom: 20px; }
-    .handle-badge { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 700; color: var(--os-navy-900); }
-    .meta { font-size: 13px; color: var(--os-slate-600); margin-top: 6px; }
+    .profile-box { background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+    .handle-badge { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 700; color: var(--navy); }
+    .meta { font-size: 13px; color: var(--slate-600); margin-top: 4px; }
     .err { color: #b91c1c; font-size: 13px; margin-top: 12px; }
+    .footer { margin-top: 20px; display: flex; justify-content: space-between; font-size: 13px; color: var(--slate-500); }
+    .footer a, .toggle-link { color: var(--slate-600); text-decoration: none; cursor: pointer; }
+    .footer a:hover, .toggle-link:hover { text-decoration: underline; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <nav class="nav">
-    <a class="brand" href="https://openscience.ph">OpenScience.ph</a>
-    <div class="nav-links">
-      <a href="https://openscience.ph">Data Repository</a>
-      <a href="https://journals.openscience.ph">Journals</a>
-      {{if .Session}}<a href="/logout">Sign out</a>{{end}}
-    </div>
-  </nav>
-  <main class="wrap">
-    <div class="card">
-      {{if not .Session}}
-        <h1>Claim Your OpenScience.ph Bluesky Handle</h1>
-        <p class="sub">Sign in with your ORCID iD to create your verified <strong>@name.{{.BaseDomain}}</strong> researcher identity on Bluesky.</p>
-        {{if .Error}}<p class="err">ORCID sign-in could not be completed. Please try again.</p>{{end}}
-        <a class="btn btn-orcid" href="/auth/orcid">Continue with ORCID</a>
-      {{else if and .Link (eq .Link.Status "profile_synced")}}
-        <h1>Your OpenScience.ph Bluesky Identity</h1>
-        <p class="sub">Signed in as <strong>{{.Session.Name}}</strong> (ORCID: {{.Session.Orcid}}).</p>
-        <div class="profile-box">
-          <div class="handle-badge">@{{.Link.Handle}}</div>
-          <div class="meta">{{.Session.Affiliation}}</div>
-        </div>
-        <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.Handle}}" target="_blank" rel="noopener">Open My Profile on Bluesky</a>
-        <a class="btn btn-secondary" href="https://openscience.ph">Return to OpenScience.ph</a>
-      {{else}}
-        <h1>{{if .Link}}Complete Profile Sync{{else}}Set Up Your Bluesky Handle{{end}}</h1>
-        <p class="sub">Signed in as <strong>{{.Session.Name}}</strong> (ORCID: {{.Session.Orcid}}). Your profile will display your ORCID iD and affiliation.</p>
-        <form id="claimForm">
-          {{if not .Link}}
-            <label>Choose your handle <span class="hint">(3–18 letters, numbers, or hyphens)</span></label>
-            <div class="handle-row">
-              <input type="text" name="handle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
-              <span class="handle-suffix">.{{.BaseDomain}}</span>
-            </div>
-            {{if .NeedsEmail}}
-              <label>Email address <span class="hint">(for account recovery)</span>
-                <input type="email" name="email" required placeholder="you@university.edu" />
-              </label>
-            {{end}}
+  <main class="card">
+    {{if not .Session}}
+      <h1>OpenScience.ph</h1>
+      <p class="sub">Sign in with ORCID to get your <strong>@name.{{.BaseDomain}}</strong> Bluesky account.</p>
+      {{if .Error}}<p class="err">Sign-in could not be completed. Please try again.</p>{{end}}
+      <a class="btn btn-orcid" href="/auth/orcid">Continue with ORCID</a>
+      <div class="footer">
+        <a href="https://openscience.ph">Back to OpenScience.ph</a>
+      </div>
+    {{else if and .Link (eq .Link.Status "profile_synced")}}
+      <h1>You're all set</h1>
+      <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
+      <div class="profile-box">
+        <div class="handle-badge">@{{.Link.Handle}}</div>
+        {{if .Session.Affiliation}}<div class="meta">{{.Session.Affiliation}}</div>{{end}}
+      </div>
+      <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.Handle}}" target="_blank" rel="noopener">Open Bluesky</a>
+      <a class="btn btn-secondary" href="https://openscience.ph">Back to OpenScience.ph</a>
+      <div class="footer">
+        <span>ORCID {{.Session.Orcid}}</span>
+        <a href="/logout">Sign out</a>
+      </div>
+    {{else}}
+      <h1>{{if .Link}}Finish setup{{else}}Create your account{{end}}</h1>
+      <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
+      <form id="claimForm">
+        {{if not .Link}}
+          <label>Handle</label>
+          <div class="handle-row">
+            <input type="text" name="handle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
+            <span class="handle-suffix">.{{.BaseDomain}}</span>
+          </div>
+          {{if .NeedsEmail}}
+            <label>Email
+              <input type="email" name="email" required placeholder="you@university.edu" />
+            </label>
           {{end}}
-          <label>{{if .Link}}Confirm your password{{else}}Create a password{{end}} <span class="hint">(min 8 characters)</span>
-            <input type="password" name="password" required minlength="8" />
+        {{end}}
+        <label>Password
+          <input type="password" name="password" required minlength="8" placeholder="At least 8 characters" />
+        </label>
+        <label class="consent">
+          <input type="checkbox" name="consent" value="true" required />
+          <span>Show my name, affiliation, and ORCID on my Bluesky profile.</span>
+        </label>
+        <button type="submit" class="btn btn-primary" style="margin-top: 20px;">{{if .Link}}Finish setup{{else}}Create account{{end}}</button>
+        <div id="err" class="err"></div>
+      </form>
+      {{if not .Link}}
+        <form id="linkForm" class="hidden" style="margin-top: 16px;">
+          <label>Existing handle
+            <input type="text" name="handle" required placeholder="name.{{.BaseDomain}}" />
           </label>
-          <label class="consent">
-            <input type="checkbox" name="consent" value="true" required />
-            <span>I agree to publish my name, ORCID iD, and affiliation on OpenScience.ph's public Bluesky server.</span>
+          <label>Password
+            <input type="password" name="password" required />
           </label>
-          <button type="submit" class="btn btn-primary" style="margin-top: 20px;">{{if .Link}}Complete Sync{{else}}Create My Bluesky Account{{end}}</button>
-          <div id="err" class="err"></div>
+          <button type="submit" class="btn btn-primary" style="margin-top: 16px;">Link account</button>
+          <div id="linkErr" class="err"></div>
         </form>
-        <script>
-          document.getElementById('claimForm').addEventListener('submit', async (e) => {
+      {{end}}
+      <div class="footer">
+        {{if not .Link}}<span class="toggle-link" id="toggleLink">Already have an account?</span>{{else}}<span></span>{{end}}
+        <a href="/logout">Sign out</a>
+      </div>
+      <script>
+        const claimForm = document.getElementById('claimForm');
+        const linkForm = document.getElementById('linkForm');
+        const toggleLink = document.getElementById('toggleLink');
+        if (toggleLink && linkForm) {
+          toggleLink.addEventListener('click', () => {
+            const linking = linkForm.classList.toggle('hidden');
+            claimForm.classList.toggle('hidden', !linking);
+            toggleLink.textContent = linking ? 'Already have an account?' : 'Create a new account instead';
+          });
+          linkForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             const btn = e.target.querySelector('button');
-            const err = document.getElementById('err');
+            const err = document.getElementById('linkErr');
             err.textContent = '';
             btn.disabled = true;
-            const fd = new FormData(e.target);
-            const payload = Object.fromEntries(fd.entries());
-            payload.consent = Boolean(fd.get('consent'));
             try {
-              const res = await fetch('/api/claim', {
+              const res = await fetch('/api/link-existing', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload),
+                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
               });
               const data = await res.json();
-              if (!res.ok) throw new Error(data.error || 'Could not complete request');
+              if (!res.ok) throw new Error(data.error || 'Could not link account');
               window.location.reload();
             } catch (ex) {
               err.textContent = ex.message;
               btn.disabled = false;
             }
           });
-        </script>
-      {{end}}
-    </div>
+        }
+        claimForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = e.target.querySelector('button');
+          const err = document.getElementById('err');
+          err.textContent = '';
+          btn.disabled = true;
+          const fd = new FormData(e.target);
+          const payload = Object.fromEntries(fd.entries());
+          payload.consent = Boolean(fd.get('consent'));
+          try {
+            const res = await fetch('/api/claim', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not complete request');
+            window.location.reload();
+          } catch (ex) {
+            err.textContent = ex.message;
+            btn.disabled = false;
+          }
+        });
+      </script>
+    {{end}}
   </main>
 </body>
 </html>`))

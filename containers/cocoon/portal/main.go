@@ -52,6 +52,11 @@ type sessionPayload struct {
 	Exp         int64  `json:"exp"`
 }
 
+type profileLinkItem struct {
+	Title string `json:"title"`
+	URL   string `json:"url"`
+}
+
 type orcidLinkRow struct {
 	Orcid    string
 	DID      string
@@ -959,7 +964,7 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No linked account found."})
 		return
 	}
-	var displayName, description, password string
+	var displayName, description, password, linksJSON string
 	var avatarBytes []byte
 	var avatarContentType string
 
@@ -972,6 +977,7 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		displayName = r.FormValue("displayName")
 		description = r.FormValue("description")
 		password = r.FormValue("password")
+		linksJSON = r.FormValue("links")
 		if f, fh, err := r.FormFile("avatar"); err == nil {
 			defer f.Close()
 			if fh.Size > 2<<20 {
@@ -989,12 +995,13 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 			DisplayName string `json:"displayName"`
 			Description string `json:"description"`
 			Password    string `json:"password"`
+			Links       string `json:"links"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
 			return
 		}
-		displayName, description, password = req.DisplayName, req.Description, req.Password
+		displayName, description, password, linksJSON = req.DisplayName, req.Description, req.Password, req.Links
 	}
 	if password == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password (or Bluesky App Password) to save."})
@@ -1059,6 +1066,48 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		desc = desc[:256]
 	}
 	prof["description"] = desc
+
+	if linksJSON != "" {
+		var parsedLinks []profileLinkItem
+		if err := json.Unmarshal([]byte(linksJSON), &parsedLinks); err == nil {
+			var newRefs []map[string]string
+			for _, item := range parsedLinks {
+				u := strings.TrimSpace(item.URL)
+				t := strings.TrimSpace(item.Title)
+				if u == "" || t == "" {
+					continue
+				}
+				recBody, _ := json.Marshal(map[string]any{
+					"repo":       existing.DID,
+					"collection": "app.bsky.actor.link",
+					"validate":   true,
+					"record": map[string]string{
+						"$type":     "app.bsky.actor.link",
+						"url":       u,
+						"title":     t,
+						"createdAt": time.Now().UTC().Format(time.RFC3339),
+					},
+				})
+				lReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
+				lReq.Header.Set("Content-Type", "application/json")
+				lReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+				if lResp, lErr := client.Do(lReq); lErr == nil {
+					if lResp.StatusCode == 200 {
+						var lr struct {
+							URI string `json:"uri"`
+							CID string `json:"cid"`
+						}
+						_ = json.NewDecoder(lResp.Body).Decode(&lr)
+						if lr.URI != "" {
+							newRefs = append(newRefs, map[string]string{"uri": lr.URI, "cid": lr.CID})
+						}
+					}
+					_ = lResp.Body.Close()
+				}
+			}
+			prof["links"] = newRefs
+		}
+	}
 
 	putBody, _ := json.Marshal(map[string]any{
 		"repo":       existing.DID,
@@ -1533,6 +1582,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var cocoonEmail string
 	var profileDisplayName string
 	var profileBio string
+	var profileAvatar string
+	var profileLinks []profileLinkItem
 
 	if sess != nil {
 		link = a.getLink(sess.Orcid)
@@ -1552,17 +1603,37 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 				_ = a.db.QueryRow(`SELECT COALESCE(email, '') FROM repos WHERE did = $1 LIMIT 1`, link.DID).Scan(&cocoonEmail)
 			}
 			client := &http.Client{Timeout: 4 * time.Second}
-			if gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(link.DID))); gErr == nil && gResp.StatusCode == 200 {
-				var gr struct {
-					Value struct {
-						DisplayName string `json:"displayName"`
-						Description string `json:"description"`
-					} `json:"value"`
+			if avResp, avErr := client.Get("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + url.QueryEscape(link.DID)); avErr == nil {
+				if avResp.StatusCode == 200 {
+					var gp struct {
+						DisplayName string            `json:"displayName"`
+						Description string            `json:"description"`
+						Avatar      string            `json:"avatar"`
+						Links       []profileLinkItem `json:"links"`
+					}
+					_ = json.NewDecoder(avResp.Body).Decode(&gp)
+					profileDisplayName = gp.DisplayName
+					profileBio = gp.Description
+					profileAvatar = gp.Avatar
+					profileLinks = gp.Links
 				}
-				_ = json.NewDecoder(gResp.Body).Decode(&gr)
-				_ = gResp.Body.Close()
-				profileDisplayName = gr.Value.DisplayName
-				profileBio = gr.Value.Description
+				_ = avResp.Body.Close()
+			}
+			if profileDisplayName == "" {
+				if gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(link.DID))); gErr == nil {
+					if gResp.StatusCode == 200 {
+						var gr struct {
+							Value struct {
+								DisplayName string `json:"displayName"`
+								Description string `json:"description"`
+							} `json:"value"`
+						}
+						_ = json.NewDecoder(gResp.Body).Decode(&gr)
+						profileDisplayName = gr.Value.DisplayName
+						profileBio = gr.Value.Description
+					}
+					_ = gResp.Body.Close()
+				}
 			}
 			if profileDisplayName == "" {
 				profileDisplayName = sess.Name
@@ -1573,6 +1644,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	linksJSONBytes, _ := json.Marshal(profileLinks)
 	data := struct {
 		Session            *sessionPayload
 		Link               *orcidLinkRow
@@ -1582,6 +1654,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		CocoonEmail        string
 		ProfileDisplayName string
 		ProfileBio         string
+		ProfileAvatar      string
+		ProfileLinksJSON   string
 		Notice             string
 		BaseDomain         string
 		Error              string
@@ -1594,6 +1668,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		CocoonEmail:        cocoonEmail,
 		ProfileDisplayName: profileDisplayName,
 		ProfileBio:         profileBio,
+		ProfileAvatar:      profileAvatar,
+		ProfileLinksJSON:   string(linksJSONBytes),
 		Notice:             r.URL.Query().Get("notice"),
 		BaseDomain:         a.baseDomain,
 		Error:              r.URL.Query().Get("error"),
@@ -1624,15 +1700,29 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--slate-50); color: var(--slate-900); min-height: 100vh; padding: 32px 16px; }
-    .wrap { width: 100%; max-width: {{if and .Session .Link}}680px{{else}}440px{{end}}; margin: 0 auto; }
-    .card { background: #fff; border: 1px solid var(--slate-200); border-radius: 14px; padding: 28px; box-shadow: 0 4px 20px rgba(10, 25, 47, 0.04); margin-bottom: 16px; }
+    .wrap { width: 100%; max-width: {{if and .Session .Link}}660px{{else}}440px{{end}}; margin: 0 auto; }
+    .card { background: #fff; border: 1px solid var(--slate-200); border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(10, 25, 47, 0.04); margin-bottom: 16px; }
     .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-    .topbar-actions { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .topbar-actions { display: flex; align-items: center; gap: 14px; font-size: 13px; }
     .topbar-actions a { color: var(--slate-600); text-decoration: none; }
     .topbar-actions a:hover { text-decoration: underline; }
-    .btn-sm { padding: 8px 14px; border-radius: 8px; background: var(--navy); color: #fff !important; font-weight: 600; font-size: 13px; text-decoration: none !important; }
-    .section-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 700; color: var(--navy); margin: 0 0 6px; }
+    .btn-sm { padding: 8px 14px; border-radius: 8px; background: var(--navy); color: #fff !important; font-weight: 600; font-size: 13px; text-decoration: none !important; display: inline-flex; align-items: center; border: 0; cursor: pointer; }
+    .btn-sm:disabled { opacity: 0.6; cursor: wait; }
+    .btn-outline { background: #fff; color: var(--slate-900) !important; border: 1px solid var(--slate-200); padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-danger-outline { background: #fff; color: #b91c1c !important; border: 1px solid #fecaca; padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .section-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; color: var(--navy); margin: 0 0 14px; }
     .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+    .avatar-img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 1px solid var(--slate-200); background: var(--slate-50); flex-shrink: 0; }
+    .avatar-placeholder { width: 64px; height: 64px; border-radius: 50%; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 20px; flex-shrink: 0; }
+    textarea { resize: none; }
+    .actions-end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 16px; }
+    .link-row { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 8px; margin-top: 8px; align-items: center; }
+    .link-row input { margin-top: 0 !important; font-size: 14px !important; padding: 8px 10px !important; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .pill-btn { background: var(--slate-50); border: 1px solid var(--slate-200); color: var(--slate-600); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .pill-btn:hover { color: var(--navy); border-color: var(--slate-500); }
+    .danger-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .brand-row img { width: 26px; height: 26px; border-radius: 6px; }
     .brand-name { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
     h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 21px; font-weight: 700; margin: 0 0 8px; color: var(--navy); }
@@ -1662,156 +1752,212 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .hidden { display: none; }
   </style>
 </head>
-<body>
-  <main class="wrap">
-    {{if not .Session}}
-    <div class="card">
-      <div class="brand-row">
-        <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
-        <span class="brand-name">OpenScience.ph</span>
-      </div>
-      <h1>Bluesky for Researchers</h1>
-      <p class="sub">Sign in with ORCID to get your <strong>@name.{{.BaseDomain}}</strong> account.</p>
-      {{if .Error}}<p class="err">Sign-in could not be completed. Please try again.</p>{{end}}
-      <a class="btn btn-orcid" href="/auth/orcid">
-        <svg width="18" height="18" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="128" fill="#0f172a"/><path d="M86.3 186.2H70.9V79.1h15.4v107.1zM108.9 79.1h41.6c39.6 0 57 28.3 57 53.6 0 27.5-21.5 53.6-56.8 53.6h-41.8V79.1zm15.4 93.3h24.5c34.9 0 42.9-26.5 42.9-39.7C191.7 111.2 178 93 148 93h-23.7v79.4zM88.7 56.8c0 5.5-4.5 10.1-10.1 10.1s-10.1-4.6-10.1-10.1c0-5.6 4.5-10.1 10.1-10.1s10.1 4.6 10.1 10.1z" fill="#a6ce39"/></svg>
-        Continue with ORCID
-      </a>
-      <div class="footer">
-        <a href="https://openscience.ph">Back to OpenScience.ph</a>
-      </div>
-    </div>
     {{else if .Link}}
       <div class="topbar">
         <div>
           <div class="brand-row" style="margin-bottom:4px;">
             <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
-            <span class="brand-name">Account Settings</span>
+            <span class="brand-name">OpenScience.ph</span>
           </div>
-          <div class="meta">{{if .Session.Name}}{{.Session.Name}} · {{end}}ORCID {{.Session.Orcid}}</div>
+          <div class="meta">{{if .Session.Name}}{{.Session.Name}} · {{end}}{{.Session.Orcid}}</div>
         </div>
         <div class="topbar-actions">
-          <a class="btn-sm" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">Open Bluesky</a>
-          <a href="https://openscience.ph">OpenScience.ph</a>
+          <a class="btn-sm" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">View on Bluesky</a>
+          <a href="https://openscience.ph">Repository</a>
           <a href="/logout">Sign out</a>
         </div>
       </div>
       {{if .Notice}}<div class="ok-banner">{{.Notice}}</div>{{end}}
 
       <div class="card">
-        <h2 class="section-title">Bluesky Handle</h2>
-        <p class="sub" style="margin-bottom:14px;">{{if .ExternalPending}}Save your handle with your Bluesky App Password below, or verify it in Bluesky Settings.{{else}}Your verified OpenScience.ph handle on Bluesky.{{end}}</p>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div>
+            <h2 class="section-title" style="margin-bottom:2px;">{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Password{{end}}</h2>
+            <div class="meta" style="margin-top:0;">{{if eq .Link.Provider "external"}}Used for saving handle, profile, and link changes.{{else}}Used to authorize changes on this page.{{end}}</div>
+          </div>
+          <input type="password" id="sharedPass" placeholder="Enter password" style="width:220px; margin-top:0;" />
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">Handle</h2>
         <div class="profile-box" style="margin-bottom:14px;">
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           <button type="button" class="copy-btn" id="copyBtn">Copy</button>
         </div>
         <form id="editHandleForm">
-          <label style="margin-top:0;">Change handle</label>
+          <label style="margin-top:0;">New handle</label>
           <div class="handle-row">
-            <input type="text" name="handle" value="" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" placeholder="newname" />
+            <input type="text" name="handle" value="" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" placeholder="yourname" />
             <span class="handle-suffix">.{{.BaseDomain}}</span>
           </div>
-          <label>{{if eq .Link.Provider "external"}}Bluesky App Password (to switch in one click){{else}}Password{{end}}
-            <input type="password" name="password" {{if eq .Link.Provider "cocoon"}}required{{end}} placeholder="{{if eq .Link.Provider "external"}}Optional App Password{{else}}Your Bluesky password{{end}}" />
-          </label>
-          <button type="submit" class="btn btn-primary" style="margin-top:14px;">Save handle</button>
-          <div id="editErr" class="err"></div>
+          <div class="actions-end">
+            <div id="editErr" class="err" style="margin-top:0; margin-right:auto;"></div>
+            <button type="submit" class="btn-sm">Save handle</button>
+          </div>
         </form>
       </div>
 
       <div class="card">
-        <h2 class="section-title">Public Profile &amp; ORCID Links</h2>
-        <p class="sub" style="margin-bottom:14px;">Edit how your profile appears on Bluesky, or sync your verified ORCID and OpenScience Journals links.</p>
+        <h2 class="section-title">Profile</h2>
         <form id="profileForm">
+          <div class="avatar-row">
+            {{if .ProfileAvatar}}
+              <img src="{{.ProfileAvatar}}" alt="Avatar" class="avatar-img" id="avatarPreview" />
+            {{else}}
+              <div class="avatar-placeholder" id="avatarFallback">{{if .Session.Name}}{{printf "%.1s" .Session.Name}}{{else}}O{{end}}</div>
+              <img src="" alt="Avatar" class="avatar-img hidden" id="avatarPreview" />
+            {{end}}
+            <div>
+              <label for="avatarInput" class="btn-outline" style="margin-top:0; display:inline-block;">Change photo</label>
+              <input type="file" id="avatarInput" name="avatar" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              <div class="meta">PNG, JPG, or WebP up to 2 MB</div>
+            </div>
+          </div>
           <label style="margin-top:0;">Display name
             <input type="text" name="displayName" value="{{.ProfileDisplayName}}" maxlength="64" required />
           </label>
           <label>Bio
             <textarea name="description" rows="3" maxlength="256">{{.ProfileBio}}</textarea>
           </label>
-          <label>Avatar image (optional)
-            <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" style="margin-top:6px; font-size:13px;" />
-          </label>
-          <label>{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Password{{end}}
-            <input type="password" name="password" required placeholder="{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Your Bluesky password{{end}}" />
-          </label>
-          <button type="submit" class="btn btn-primary" style="margin-top:14px;">Save profile</button>
-          <div id="profErr" class="err"></div>
-        </form>
-        <form id="syncForm" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--slate-200);">
-          <label style="margin-top:0;">Sync ORCID &amp; OpenScience Journals links
-            <input type="password" name="password" required placeholder="{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Your Bluesky password{{end}}" />
-          </label>
-          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Sync from ORCID</button>
-          <div id="syncErr" class="err"></div>
+          <label>Links</label>
+          <div id="linksContainer"></div>
+          <div class="pill-row">
+            <button type="button" class="pill-btn" id="addLinkBtn">+ Add link</button>
+            <button type="button" class="pill-btn" id="addOrcidBtn">+ ORCID</button>
+            <button type="button" class="pill-btn" id="addJournalsBtn">+ OpenScience Journals</button>
+          </div>
+          <div class="actions-end">
+            <div id="profErr" class="err" style="margin-top:0; margin-right:auto;"></div>
+            <button type="submit" class="btn-sm">Save profile</button>
+          </div>
         </form>
       </div>
 
       {{if eq .Link.Provider "cocoon"}}
       <div class="card">
-        <h2 class="section-title">Account &amp; Recovery</h2>
+        <h2 class="section-title">Account</h2>
         <p class="sub" style="margin-bottom:14px;">Server: <strong>bluesky.{{.BaseDomain}}</strong> · Handle: <strong>@{{.Link.Handle}}</strong></p>
         <form id="emailForm">
-          <label style="margin-top:0;">Recovery email
+          <label style="margin-top:0;">Email
             <input type="email" name="email" value="{{.CocoonEmail}}" required />
           </label>
-          <label>Password
-            <input type="password" name="password" required placeholder="Your Bluesky password" />
-          </label>
-          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Update email</button>
-          <div id="emailErr" class="err"></div>
+          <div class="actions-end">
+            <div id="emailErr" class="err" style="margin-top:0; margin-right:auto;"></div>
+            <button type="submit" class="btn-sm">Update email</button>
+          </div>
         </form>
         <form id="resetForm" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--slate-200);">
-          <p class="sub" style="margin-bottom:10px;">Reset password via email (<strong>{{.CocoonEmail}}</strong>):</p>
-          <button type="button" class="copy-btn" id="sendResetBtn" style="margin-bottom:10px;">Send reset code</button>
-          <label style="margin-top:6px;">Reset code
-            <input type="text" name="token" required placeholder="Code from email" />
-          </label>
-          <label>New password
-            <input type="password" name="password" required minlength="8" placeholder="At least 8 characters" />
-          </label>
-          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Set new password</button>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+            <span class="meta" style="margin-top:0;">Reset password via <strong>{{.CocoonEmail}}</strong></span>
+            <button type="button" class="btn-outline" id="sendResetBtn">Send reset code</button>
+          </div>
+          <div class="link-row" style="grid-template-columns: 1fr 1.4fr auto;">
+            <input type="text" name="token" required placeholder="Reset code" />
+            <input type="password" name="password" required minlength="8" placeholder="New password" />
+            <button type="submit" class="btn-sm">Update</button>
+          </div>
           <div id="resetErr" class="err"></div>
         </form>
       </div>
       {{end}}
 
       <div class="card">
-        {{if eq .Link.Provider "cocoon"}}
-          <h2 class="section-title">Deactivate Account</h2>
-          <p class="sub" style="margin-bottom:12px;">Deactivate your Cocoon account and unlink it from your ORCID.</p>
-          <form id="deactivateForm">
-            <label style="margin-top:0;">Password
-              <input type="password" name="password" required placeholder="Your Bluesky password" />
-            </label>
-            <button type="submit" class="btn btn-primary" style="margin-top:12px; background:#b91c1c;">Deactivate account</button>
-            <div id="deactErr" class="err"></div>
-          </form>
-        {{else}}
-          <h2 class="section-title">Disconnect Handle</h2>
-          <p class="sub" style="margin-bottom:12px;">Remove the @{{.Link.Handle}} binding from your ORCID. Your Bluesky account itself is unchanged.</p>
-          <button type="button" class="btn btn-primary" id="disconnectBtn" style="background:#b91c1c;">Disconnect @{{.Link.Handle}}</button>
-        {{end}}
+        <div class="danger-row">
+          <div>
+            <h2 class="section-title" style="margin-bottom:2px;">{{if eq .Link.Provider "cocoon"}}Deactivate{{else}}Disconnect{{end}}</h2>
+            <div class="meta" style="margin-top:0;">{{if eq .Link.Provider "cocoon"}}Deactivate your Cocoon account on OpenScience.ph.{{else}}Stop using @{{.Link.Handle}} with this ORCID.{{end}}</div>
+          </div>
+          {{if eq .Link.Provider "cocoon"}}
+            <button type="button" class="btn-danger-outline" id="deactBtn">Deactivate</button>
+          {{else}}
+            <button type="button" class="btn-danger-outline" id="disconnectBtn">Disconnect</button>
+          {{end}}
+        </div>
+        <div id="dangerErr" class="err"></div>
       </div>
 
       <script>
+        const sharedPassEl = document.getElementById('sharedPass');
+        sharedPassEl.value = sessionStorage.getItem('os_bsky_pw') || '';
+        sharedPassEl.addEventListener('input', () => {
+          sessionStorage.setItem('os_bsky_pw', sharedPassEl.value);
+        });
+        const getPass = () => sharedPassEl.value;
+
         document.getElementById('copyBtn').addEventListener('click', async () => {
           const btn = document.getElementById('copyBtn');
           await navigator.clipboard.writeText(document.getElementById('handleText').textContent.trim());
           btn.textContent = 'Copied';
           setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
         });
+
+        const avatarInput = document.getElementById('avatarInput');
+        const avatarPreview = document.getElementById('avatarPreview');
+        const avatarFallback = document.getElementById('avatarFallback');
+        avatarInput.addEventListener('change', () => {
+          const file = avatarInput.files && avatarInput.files[0];
+          if (!file) return;
+          avatarPreview.src = URL.createObjectURL(file);
+          avatarPreview.classList.remove('hidden');
+          if (avatarFallback) avatarFallback.classList.add('hidden');
+        });
+
+        const linksContainer = document.getElementById('linksContainer');
+        let currentLinks = {{.ProfileLinksJSON}} || [];
+        if (!Array.isArray(currentLinks)) currentLinks = [];
+        const renderLinks = () => {
+          linksContainer.innerHTML = '';
+          currentLinks.forEach((item, idx) => {
+            const row = document.createElement('div');
+            row.className = 'link-row';
+            const t = document.createElement('input');
+            t.type = 'text'; t.placeholder = 'Title'; t.value = item.title || '';
+            t.addEventListener('input', () => { currentLinks[idx].title = t.value; });
+            const u = document.createElement('input');
+            u.type = 'url'; u.placeholder = 'https://...'; u.value = item.url || '';
+            u.addEventListener('input', () => { currentLinks[idx].url = u.value; });
+            const rm = document.createElement('button');
+            rm.type = 'button'; rm.className = 'btn-outline'; rm.textContent = 'Remove';
+            rm.addEventListener('click', () => { currentLinks.splice(idx, 1); renderLinks(); });
+            row.append(t, u, rm);
+            linksContainer.appendChild(row);
+          });
+        };
+        renderLinks();
+
+        document.getElementById('addLinkBtn').addEventListener('click', () => {
+          currentLinks.push({ title: '', url: '' });
+          renderLinks();
+        });
+        document.getElementById('addOrcidBtn').addEventListener('click', () => {
+          const url = 'https://orcid.org/{{.Session.Orcid}}';
+          if (!currentLinks.some(l => l.url === url)) {
+            currentLinks.push({ title: 'ORCID', url });
+            renderLinks();
+          }
+        });
+        document.getElementById('addJournalsBtn').addEventListener('click', () => {
+          const url = 'https://journals.openscience.ph';
+          if (!currentLinks.some(l => l.url === url)) {
+            currentLinks.push({ title: 'OpenScience Journals', url });
+            renderLinks();
+          }
+        });
+
         document.getElementById('editHandleForm').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const btn = e.target.querySelector('button');
+          const btn = e.target.querySelector('button[type="submit"]');
           const err = document.getElementById('editErr');
           err.textContent = '';
           btn.disabled = true;
           try {
+            const payload = Object.fromEntries(new FormData(e.target).entries());
+            payload.password = getPass();
             const res = await fetch('/api/update-handle', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+              body: JSON.stringify(payload),
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not update handle');
@@ -1821,58 +1967,44 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             btn.disabled = false;
           }
         });
+
         document.getElementById('profileForm').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const btn = e.target.querySelector('button');
+          const btn = e.target.querySelector('button[type="submit"]');
           const err = document.getElementById('profErr');
           err.textContent = '';
+          if (!getPass()) { err.textContent = 'Enter your password at the top first.'; sharedPassEl.focus(); return; }
           btn.disabled = true;
           try {
-            const res = await fetch('/api/update-profile', {
-              method: 'POST',
-              body: new FormData(e.target),
-            });
+            const fd = new FormData(e.target);
+            fd.set('password', getPass());
+            fd.set('links', JSON.stringify(currentLinks.filter(l => l.title && l.url)));
+            const res = await fetch('/api/update-profile', { method: 'POST', body: fd });
             const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Could not update profile');
+            if (!res.ok) throw new Error(data.error || 'Could not save profile');
             window.location.href = '/?notice=' + encodeURIComponent('Profile saved.');
           } catch (ex) {
             err.textContent = ex.message;
             btn.disabled = false;
           }
         });
-        document.getElementById('syncForm').addEventListener('submit', async (e) => {
-          e.preventDefault();
-          const btn = e.target.querySelector('button');
-          const err = document.getElementById('syncErr');
-          err.textContent = '';
-          btn.disabled = true;
-          try {
-            const res = await fetch('/api/sync-profile', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
-            });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Could not sync profile');
-            window.location.href = '/?notice=' + encodeURIComponent('ORCID links synced.');
-          } catch (ex) {
-            err.textContent = ex.message;
-            btn.disabled = false;
-          }
-        });
+
         const emailForm = document.getElementById('emailForm');
         if (emailForm) {
           emailForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const btn = e.target.querySelector('button');
+            const btn = e.target.querySelector('button[type="submit"]');
             const err = document.getElementById('emailErr');
             err.textContent = '';
+            if (!getPass()) { err.textContent = 'Enter your password at the top first.'; sharedPassEl.focus(); return; }
             btn.disabled = true;
             try {
+              const payload = Object.fromEntries(new FormData(e.target).entries());
+              payload.password = getPass();
               const res = await fetch('/api/update-email', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+                body: JSON.stringify(payload),
               });
               const data = await res.json();
               if (!res.ok) throw new Error(data.error || 'Could not update email');
@@ -1883,6 +2015,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             }
           });
         }
+
         const resetForm = document.getElementById('resetForm');
         if (resetForm) {
           document.getElementById('sendResetBtn').addEventListener('click', async () => {
@@ -1916,29 +2049,25 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             }
           });
         }
-        const deactForm = document.getElementById('deactivateForm');
-        if (deactForm) {
-          deactForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = e.target.querySelector('button');
-            const err = document.getElementById('deactErr');
+
+        const deactBtn = document.getElementById('deactBtn');
+        if (deactBtn) {
+          deactBtn.addEventListener('click', async () => {
+            const err = document.getElementById('dangerErr');
             err.textContent = '';
-            btn.disabled = true;
-            try {
-              const res = await fetch('/api/deactivate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
-              });
-              const data = await res.json();
-              if (!res.ok) throw new Error(data.error || 'Could not deactivate account');
-              window.location.reload();
-            } catch (ex) {
-              err.textContent = ex.message;
-              btn.disabled = false;
-            }
+            if (!getPass()) { err.textContent = 'Enter your password at the top first.'; sharedPassEl.focus(); return; }
+            deactBtn.disabled = true;
+            const res = await fetch('/api/deactivate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: getPass() }),
+            });
+            const data = await res.json();
+            if (!res.ok) { err.textContent = data.error || 'Could not deactivate account'; deactBtn.disabled = false; return; }
+            window.location.reload();
           });
         }
+
         const disconnectBtn = document.getElementById('disconnectBtn');
         if (disconnectBtn) {
           disconnectBtn.addEventListener('click', async () => {

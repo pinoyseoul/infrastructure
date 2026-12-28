@@ -178,6 +178,19 @@ func main() {
 
 func (a *app) route(w http.ResponseWriter, r *http.Request) {
 	host := strings.ToLower(strings.Split(r.Host, ":")[0])
+	if r.URL.Path == "/.well-known/atproto-did" && host != "" && host != a.hostname {
+		var did string
+		err := a.db.QueryRow(
+			`SELECT did FROM openscience_orcid_links WHERE lower(handle) = lower($1) AND provider = 'external' LIMIT 1`,
+			host,
+		).Scan(&did)
+		if err == nil && did != "" {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = io.WriteString(w, did)
+			return
+		}
+	}
 	if host == a.hostname {
 		switch r.URL.Path {
 		case "/":
@@ -597,8 +610,10 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 
 	label := sanitizeLabel(strings.TrimSuffix(req.DesiredHandle, "."+a.baseDomain))
 	fullHandle := label + "." + a.baseDomain
-	if !a.isHandleFree(fullHandle) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "That @openscience.ph handle is already taken."})
+	var cocoonCount int
+	_ = a.db.QueryRow(`SELECT COUNT(*) FROM actors WHERE lower(handle) = lower($1)`, fullHandle).Scan(&cocoonCount)
+	if cocoonCount > 0 {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "That @openscience.ph handle is already hosted on Cocoon."})
 		return
 	}
 	if a.cfToken == "" || a.cfZoneID == "" {
@@ -606,18 +621,42 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Upsert _atproto.<handle> TXT record (accommodating retries / same-user merges)
+	txtName := "_atproto." + fullHandle
+	listReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(txtName)), nil)
+	listReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+	var existingRecID string
+	if lResp, lErr := client.Do(listReq); lErr == nil {
+		var cf struct {
+			Result []struct {
+				ID string `json:"id"`
+			} `json:"result"`
+		}
+		_ = json.NewDecoder(lResp.Body).Decode(&cf)
+		_ = lResp.Body.Close()
+		if len(cf.Result) > 0 {
+			existingRecID = cf.Result[0].ID
+		}
+	}
+
 	dnsPayload, _ := json.Marshal(map[string]any{
 		"type":    "TXT",
-		"name":    "_atproto." + fullHandle,
+		"name":    txtName,
 		"content": fmt.Sprintf(`"did=%s"`, resolved.DID),
 		"ttl":     1,
 	})
-	dReq, _ := http.NewRequest("POST", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", a.cfZoneID), bytes.NewReader(dnsPayload))
+	method := "POST"
+	cfURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", a.cfZoneID)
+	if existingRecID != "" {
+		method = "PUT"
+		cfURL = cfURL + "/" + existingRecID
+	}
+	dReq, _ := http.NewRequest(method, cfURL, bytes.NewReader(dnsPayload))
 	dReq.Header.Set("Authorization", "Bearer "+a.cfToken)
 	dReq.Header.Set("Content-Type", "application/json")
 	dResp, err := client.Do(dReq)
 	if err != nil || dResp.StatusCode >= 300 {
-		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not create DNS handle record."})
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not update DNS handle record."})
 		return
 	}
 	_ = dResp.Body.Close()
@@ -879,11 +918,26 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+func (a *app) isExternalHandleActive(handle, expectedDID string) bool {
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=" + url.QueryEscape(handle))
+	if err != nil || resp.StatusCode != 200 {
+		return false
+	}
+	defer resp.Body.Close()
+	var res struct {
+		DID string `json:"did"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&res)
+	return res.DID == expectedDID
+}
+
 func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	sess := a.readSession(r)
 	var link *orcidLinkRow
 	var suggestedLabel string
 	var needsEmail bool
+	var externalPending bool
 
 	if sess != nil {
 		link = a.getLink(sess.Orcid)
@@ -895,23 +949,27 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 			}
 			suggestedLabel = a.resolveAvailableLabel(firstName)
 			needsEmail = sess.Email == ""
+		} else if link.Provider == "external" {
+			externalPending = !a.isExternalHandleActive(link.Handle, link.DID)
 		}
 	}
 
 	data := struct {
-		Session        *sessionPayload
-		Link           *orcidLinkRow
-		SuggestedLabel string
-		NeedsEmail     bool
-		BaseDomain     string
-		Error          string
+		Session         *sessionPayload
+		Link            *orcidLinkRow
+		SuggestedLabel  string
+		NeedsEmail      bool
+		ExternalPending bool
+		BaseDomain      string
+		Error           string
 	}{
-		Session:        sess,
-		Link:           link,
-		SuggestedLabel: suggestedLabel,
-		NeedsEmail:     needsEmail,
-		BaseDomain:     a.baseDomain,
-		Error:          r.URL.Query().Get("error"),
+		Session:         sess,
+		Link:            link,
+		SuggestedLabel:  suggestedLabel,
+		NeedsEmail:      needsEmail,
+		ExternalPending: externalPending,
+		BaseDomain:      a.baseDomain,
+		Error:           r.URL.Query().Get("error"),
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -984,17 +1042,17 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
       </div>
     {{else if .Link}}
-      <h1>You're all set</h1>
+      <h1>{{if .ExternalPending}}Finish handle switch{{else}}You're all set{{end}}</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
       <div class="profile-box">
         <div>
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           {{if .Session.Affiliation}}<div class="meta">{{.Session.Affiliation}}</div>{{end}}
-          {{if eq .Link.Provider "external"}}<div class="meta">In Bluesky Settings, set your handle to <strong>{{.Link.Handle}}</strong>.</div>{{end}}
+          {{if .ExternalPending}}<div class="meta">In Bluesky Settings &rarr; Handle, enter <strong>{{.Link.Handle}}</strong> and tap Verify.</div>{{end}}
         </div>
         <button type="button" class="copy-btn" id="copyBtn">Copy</button>
       </div>
-      <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.Handle}}" target="_blank" rel="noopener">Open Bluesky</a>
+      <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">Open Bluesky</a>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
         <span class="toggle-link" id="unlinkBtn">Change handle</span>

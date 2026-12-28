@@ -3,6 +3,9 @@ name: OpenScience Bluesky - PubPub
 on:
   schedule:
     - cron: '17 */6 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/openscience-bluesky-pubpub.yml']
   workflow_dispatch:
 
 permissions:
@@ -77,6 +80,57 @@ jobs:
                       continue
               return None
 
+          def ensure_profile(jwt):
+              try:
+                  prof_raw, _ = fetch_bytes(f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.getRecord?repo={os.environ['BOT_DID']}&collection=app.bsky.actor.profile&rkey=self")
+                  prof = json.loads(prof_raw).get("value", {})
+              except Exception:
+                  prof = {}
+              if prof.get("avatar"):
+                  return
+              blob = upload_thumb("https://openscience.ph/logos/1/openscience_logo.png", jwt)
+              if blob:
+                  prof["avatar"] = blob
+              prof["$type"] = "app.bsky.actor.profile"
+              prof["displayName"] = "OpenScience.ph"
+              prof["description"] = "Open academic repository and diamond open-access journals for Philippine scholarship."
+              link_refs = []
+              for ltitle, lurl in [("Repository", "https://openscience.ph"), ("Journals", "https://journals.openscience.ph")]:
+                  try:
+                      lr = post_json(
+                          f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
+                          {
+                              "repo": os.environ["BOT_DID"],
+                              "collection": "app.bsky.actor.link",
+                              "validate": True,
+                              "record": {
+                                  "$type": "app.bsky.actor.link",
+                                  "title": ltitle,
+                                  "url": lurl,
+                                  "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                              },
+                          },
+                          jwt,
+                      )
+                      if lr.get("uri"):
+                          link_refs.append({"uri": lr["uri"], "cid": lr["cid"]})
+                  except Exception:
+                      pass
+              if link_refs:
+                  prof["links"] = link_refs
+              post_json(
+                  f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.putRecord",
+                  {"repo": os.environ["BOT_DID"], "collection": "app.bsky.actor.profile", "rkey": "self", "validate": True, "record": prof},
+                  jwt,
+              )
+
+          sess = post_json(
+              f"{os.environ['PDS_URL']}/xrpc/com.atproto.server.createSession",
+              {"identifier": os.environ["BOT_DID"], "password": os.environ["BOT_PASSWORD"]},
+          )
+          jwt = sess["accessJwt"]
+          ensure_profile(jwt)
+
           rss_bytes, _ = fetch_bytes(os.environ["RSS_URL"])
           root = ET.fromstring(rss_bytes)
           items = []
@@ -98,17 +152,6 @@ jobs:
           pending = [it for it in items if it["guid"] not in seen][:3]
           if not pending:
               raise SystemExit(0)
-
-          sess = post_json(
-              f"{os.environ['PDS_URL']}/xrpc/com.atproto.server.createSession",
-              {"identifier": os.environ["BOT_DID"], "password": os.environ["BOT_PASSWORD"]},
-          )
-          jwt = sess["accessJwt"]
-          if sess.get("handle") != "openscience.ph":
-              try:
-                  post_json(f"{os.environ['PDS_URL']}/xrpc/com.atproto.identity.updateHandle", {"handle": "openscience.ph"}, jwt)
-              except Exception:
-                  pass
 
           for it in pending:
               og = {}

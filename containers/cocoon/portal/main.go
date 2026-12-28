@@ -252,7 +252,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 			return
 		case "/logout":
 			a.clearSessionCookie(w)
-			http.Redirect(w, r, "/", http.StatusFound)
+			a.setSsoPauseCookie(w)
+			logoutTarget := fmt.Sprintf("https://journals.%s/api/logout?returnTo=%s", a.baseDomain, url.QueryEscape("https://"+a.hostname+"/"))
+			http.Redirect(w, r, logoutTarget, http.StatusFound)
 			return
 		}
 	}
@@ -269,6 +271,9 @@ func (a *app) signSession(p sessionPayload) string {
 }
 
 func (a *app) readSession(r *http.Request) *sessionPayload {
+	if p, err := r.Cookie("os_sso_pause"); err == nil && p.Value != "" {
+		return nil
+	}
 	c, err := r.Cookie("os_pds_session")
 	if err != nil {
 		return nil
@@ -318,11 +323,49 @@ func (a *app) clearSessionCookie(w http.ResponseWriter) {
 	})
 }
 
+func (a *app) clearSsoPauseCookie(w http.ResponseWriter) {
+	if a.baseDomain != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name:     "os_sso_pause",
+			Value:    "",
+			Domain:   "." + a.baseDomain,
+			Path:     "/",
+			MaxAge:   -1,
+			Secure:   true,
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     "os_sso_pause",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (a *app) setSsoPauseCookie(w http.ResponseWriter) {
+	buf := make([]byte, 6)
+	_, _ = rand.Read(buf)
+	http.SetCookie(w, &http.Cookie{
+		Name:     "os_sso_pause",
+		Value:    hex.EncodeToString(buf),
+		Domain:   "." + a.baseDomain,
+		Path:     "/",
+		MaxAge:   604800,
+		HttpOnly: false,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
 func (a *app) handleOrcidStart(w http.ResponseWriter, r *http.Request) {
 	if a.orcidID == "" {
 		http.Error(w, "ORCID is not configured", http.StatusInternalServerError)
 		return
 	}
+	a.clearSsoPauseCookie(w)
 	stateBuf := make([]byte, 16)
 	_, _ = rand.Read(stateBuf)
 	state := hex.EncodeToString(stateBuf)
@@ -393,6 +436,7 @@ func (a *app) handleOrcidCallback(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	a.clearSsoPauseCookie(w)
 	a.setSessionCookie(w, sessionPayload{
 		Orcid:       tok.Orcid,
 		Name:        strings.TrimSpace(tok.Name),
@@ -1691,6 +1735,11 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var profileLinks []profileLinkItem
 	var pubpubProfileURL string
 
+	if sess == nil {
+		if _, err := r.Cookie("os_pds_session"); err == nil {
+			a.clearSessionCookie(w)
+		}
+	}
 	if sess != nil {
 		pubpubProfileURL = a.getPubPubProfileURL(sess.Orcid)
 		link = a.getLink(sess.Orcid)
@@ -1894,6 +1943,31 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
       </div>
+      <script>
+        (function () {
+          try {
+            var getCookie = function (n) {
+              var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
+              return m ? decodeURIComponent(m[1]) : '';
+            };
+            sessionStorage.removeItem('os_pubpub_sync_attempted');
+            var orcidBtn = document.querySelector('a.btn-orcid');
+            if (orcidBtn) {
+              orcidBtn.addEventListener('click', function () {
+                sessionStorage.removeItem('os_pubpub_sync_attempted');
+                sessionStorage.removeItem('os_cocoon_sync_nonce');
+              });
+            }
+            if (new URLSearchParams(window.location.search).get('error')) return;
+            var orcidNonce = getCookie('os_orcid');
+            var hasPubPub = getCookie('pp-lic').length > 0 && orcidNonce.length > 0;
+            if (hasPubPub && !getCookie('os_sso_pause') && sessionStorage.getItem('os_cocoon_sync_nonce') !== orcidNonce) {
+              sessionStorage.setItem('os_cocoon_sync_nonce', orcidNonce);
+              window.location.replace('/auth/orcid');
+            }
+          } catch (e) {}
+        })();
+      </script>
     </div>
     {{else if .Link}}
       <div class="topbar">
@@ -2405,6 +2479,31 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         });
       </script>
     </div>
+    {{end}}
+    {{if .Session}}
+    <script>
+      (function () {
+        try {
+          var getCookie = function (n) {
+            var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
+            return m ? decodeURIComponent(m[1]) : '';
+          };
+          var logoutLink = document.querySelector('a[href="/logout"]');
+          if (logoutLink) {
+            logoutLink.addEventListener('click', function () {
+              sessionStorage.removeItem('os_cocoon_sync_nonce');
+              sessionStorage.setItem('os_pubpub_sync_attempted', '1');
+            });
+          }
+          if (getCookie('os_sso_pause')) return;
+          var hasPubPub = getCookie('pp-lic').length > 0 && getCookie('os_orcid').length > 0;
+          if (!hasPubPub && !sessionStorage.getItem('os_pubpub_sync_attempted')) {
+            sessionStorage.setItem('os_pubpub_sync_attempted', '1');
+            window.location.replace('https://journals.{{.BaseDomain}}/auth/orcid?returnTo=' + encodeURIComponent(window.location.href));
+          }
+        } catch (e) {}
+      })();
+    </script>
     {{end}}
   </main>
 </body>

@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -59,10 +61,11 @@ type profileLinkItem struct {
 }
 
 type orcidLinkRow struct {
-	Orcid    string
-	DID      string
-	Handle   string
-	Provider string
+	Orcid          string
+	DID            string
+	Handle         string
+	Provider       string
+	AppPasswordEnc string
 }
 
 type app struct {
@@ -123,6 +126,7 @@ func main() {
 			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		);
 		ALTER TABLE openscience_orcid_links ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'cocoon';
+		ALTER TABLE openscience_orcid_links ADD COLUMN IF NOT EXISTS app_password_enc TEXT NOT NULL DEFAULT '';
 	`); err != nil {
 		log.Fatalf("schema init: %v", err)
 	}
@@ -256,6 +260,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 			return
 		case "/api/verify-password":
 			a.handleVerifyPasswordAPI(w, r)
+			return
+		case "/api/clear-password":
+			a.handleClearPasswordAPI(w, r)
 			return
 		case "/api/update-profile":
 			a.handleUpdateProfileAPI(w, r)
@@ -566,13 +573,80 @@ func (a *app) findCocoonAccountByEmail(email string) (string, string) {
 func (a *app) getLink(orcid string) *orcidLinkRow {
 	var row orcidLinkRow
 	err := a.db.QueryRow(
-		`SELECT orcid, did, handle, provider FROM openscience_orcid_links WHERE orcid = $1 LIMIT 1`,
+		`SELECT orcid, did, handle, provider, COALESCE(app_password_enc, '') FROM openscience_orcid_links WHERE orcid = $1 LIMIT 1`,
 		orcid,
-	).Scan(&row.Orcid, &row.DID, &row.Handle, &row.Provider)
+	).Scan(&row.Orcid, &row.DID, &row.Handle, &row.Provider, &row.AppPasswordEnc)
 	if err != nil {
 		return nil
 	}
 	return &row
+}
+
+func (a *app) encryptSecret(plain string) string {
+	if plain == "" || len(a.sessionSecret) == 0 {
+		return ""
+	}
+	key := sha256.Sum256(a.sessionSecret)
+	block, err := aes.NewCipher(key[:])
+	if err != nil {
+		return ""
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return ""
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return ""
+	}
+	sealed := gcm.Seal(nonce, nonce, []byte(plain), nil)
+	return base64.RawURLEncoding.EncodeToString(sealed)
+}
+
+func (a *app) decryptSecret(enc string) string {
+	if enc == "" || len(a.sessionSecret) == 0 {
+		return ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(enc)
+	if err != nil {
+		return ""
+	}
+	key := sha256.Sum256(a.sessionSecret)
+	block, err := aes.NewCipher(key[:])
+	if err != nil {
+		return ""
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil || len(raw) < gcm.NonceSize() {
+		return ""
+	}
+	plain, err := gcm.Open(nil, raw[:gcm.NonceSize()], raw[gcm.NonceSize():], nil)
+	if err != nil {
+		return ""
+	}
+	return string(plain)
+}
+
+func (a *app) saveExternalAppPassword(orcid, pw string) {
+	if enc := a.encryptSecret(strings.TrimSpace(pw)); enc != "" {
+		_, _ = a.db.Exec(`UPDATE openscience_orcid_links SET app_password_enc = $1, updated_at = NOW() WHERE orcid = $2 AND provider = 'external'`, enc, orcid)
+	}
+}
+
+func (a *app) clearExternalAppPassword(orcid string) {
+	_, _ = a.db.Exec(`UPDATE openscience_orcid_links SET app_password_enc = '', updated_at = NOW() WHERE orcid = $1`, orcid)
+}
+
+func (a *app) resolveWritePassword(existing *orcidLinkRow, provided string) (string, bool) {
+	if p := strings.TrimSpace(provided); p != "" {
+		return p, false
+	}
+	if existing != nil && existing.Provider == "external" && existing.AppPasswordEnc != "" {
+		if dec := a.decryptSecret(existing.AppPasswordEnc); dec != "" {
+			return dec, true
+		}
+	}
+	return "", false
 }
 
 func (a *app) getPubPubProfileURL(orcid string) string {
@@ -902,8 +976,11 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		jwt, errMsg := a.pdsCreateSession(pdsURL, resolved.DID, pw)
 		if errMsg != "" {
 			warning = "Account linked, but Bluesky rejected the App Password: " + errMsg
-		} else if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, fullHandle, resolved.DID); uErr != "" {
-			warning = "Account linked, but Bluesky could not switch handle yet: " + uErr
+		} else {
+			a.saveExternalAppPassword(sess.Orcid, pw)
+			if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, fullHandle, resolved.DID); uErr != "" {
+				warning = "Account linked, but Bluesky could not switch handle yet: " + uErr
+			}
 		}
 	}
 
@@ -1036,6 +1113,23 @@ func (a *app) handleVerifyPasswordAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
 		return
 	}
+	if existing.Provider == "external" {
+		a.saveExternalAppPassword(sess.Orcid, req.Password)
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *app) handleClearPasswordAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	a.clearExternalAppPassword(sess.Orcid)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -1095,7 +1189,7 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_, targetDomain, newHandle := a.resolveHandleDomain(req.Handle, req.Domain, sess.Orcid)
-	pw := strings.TrimSpace(req.Password)
+	pw, fromDB := a.resolveWritePassword(existing, req.Password)
 	if strings.EqualFold(newHandle, existing.Handle) && (existing.Provider != "external" || pw == "") {
 		writeJSON(w, http.StatusOK, map[string]string{"handle": existing.Handle})
 		return
@@ -1104,14 +1198,21 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 	client := &http.Client{Timeout: 8 * time.Second}
 	if existing.Provider == "external" {
 		if pw == "" {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter and verify your Bluesky App Password first."})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Enter and verify your Bluesky App Password first."})
 			return
 		}
 		pdsURL := a.resolvePDS("external", existing.DID)
 		jwt, errMsg := a.pdsCreateSession(pdsURL, existing.DID, pw)
 		if errMsg != "" {
+			if fromDB {
+				a.clearExternalAppPassword(sess.Orcid)
+				errMsg = "Saved Bluesky App Password was rejected or revoked. Please enter a new App Password."
+			}
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
 			return
+		}
+		if !fromDB {
+			a.saveExternalAppPassword(sess.Orcid, pw)
 		}
 
 		var cocoonCount int
@@ -1337,17 +1438,25 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		displayName, description, password, linksJSON = req.DisplayName, req.Description, req.Password, req.Links
 	}
-	if password == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password (or Bluesky App Password) to save."})
+	resolvedPW, fromDB := a.resolveWritePassword(existing, password)
+	if resolvedPW == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Enter your password (or Bluesky App Password) to save."})
 		return
 	}
 
 	pdsURL := a.resolvePDS(existing.Provider, existing.DID)
 	client := &http.Client{Timeout: 10 * time.Second}
-	jwt, errMsg := a.pdsCreateSession(pdsURL, existing.DID, password)
+	jwt, errMsg := a.pdsCreateSession(pdsURL, existing.DID, resolvedPW)
 	if errMsg != "" {
+		if fromDB {
+			a.clearExternalAppPassword(sess.Orcid)
+			errMsg = "Saved Bluesky App Password was rejected or revoked. Please enter a new App Password."
+		}
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
 		return
+	}
+	if existing.Provider == "external" && !fromDB {
+		a.saveExternalAppPassword(sess.Orcid, resolvedPW)
 	}
 	sData := struct{ AccessJwt string }{AccessJwt: jwt}
 
@@ -1407,7 +1516,27 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	keptURIs := map[string]bool{}
 	if linksJSON != "" {
+		existingByKey := map[string]map[string]string{}
+		if lResp, lErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.listRecords?repo=%s&collection=app.bsky.actor.link&limit=100", pdsURL, url.QueryEscape(existing.DID))); lErr == nil {
+			if lResp.StatusCode == 200 {
+				var lr struct {
+					Records []struct {
+						URI   string          `json:"uri"`
+						CID   string          `json:"cid"`
+						Value profileLinkItem `json:"value"`
+					} `json:"records"`
+				}
+				_ = json.NewDecoder(lResp.Body).Decode(&lr)
+				for _, rec := range lr.Records {
+					k := strings.TrimSpace(rec.Value.Title) + "\x00" + strings.TrimSpace(rec.Value.URL)
+					existingByKey[k] = map[string]string{"uri": rec.URI, "cid": rec.CID}
+				}
+			}
+			_ = lResp.Body.Close()
+		}
+
 		var parsedLinks []profileLinkItem
 		if err := json.Unmarshal([]byte(linksJSON), &parsedLinks); err == nil {
 			var newRefs []map[string]string
@@ -1415,6 +1544,12 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 				u := strings.TrimSpace(item.URL)
 				t := strings.TrimSpace(item.Title)
 				if u == "" || t == "" {
+					continue
+				}
+				k := t + "\x00" + u
+				if ref, ok := existingByKey[k]; ok {
+					newRefs = append(newRefs, ref)
+					keptURIs[ref["uri"]] = true
 					continue
 				}
 				recBody, _ := json.Marshal(map[string]any{
@@ -1430,7 +1565,7 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 				})
 				lReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
 				lReq.Header.Set("Content-Type", "application/json")
-				lReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+				lReq.Header.Set("Authorization", "Bearer "+jwt)
 				if lResp, lErr := client.Do(lReq); lErr == nil {
 					if lResp.StatusCode == 200 {
 						var lr struct {
@@ -1440,6 +1575,7 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 						_ = json.NewDecoder(lResp.Body).Decode(&lr)
 						if lr.URI != "" {
 							newRefs = append(newRefs, map[string]string{"uri": lr.URI, "cid": lr.CID})
+							keptURIs[lr.URI] = true
 						}
 					}
 					_ = lResp.Body.Close()
@@ -1462,7 +1598,7 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 	})
 	pReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.putRecord", bytes.NewReader(putBody))
 	pReq.Header.Set("Content-Type", "application/json")
-	pReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+	pReq.Header.Set("Authorization", "Bearer "+jwt)
 	pResp, err := client.Do(pReq)
 	if err != nil || pResp.StatusCode != 200 {
 		if pResp != nil {
@@ -1474,6 +1610,9 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 	_ = pResp.Body.Close()
 	if linksJSON != "" {
 		for _, oldURI := range oldLinkURIs {
+			if keptURIs[oldURI] {
+				continue
+			}
 			parts := strings.Split(strings.TrimPrefix(oldURI, "at://"), "/")
 			if len(parts) == 3 && parts[1] == "app.bsky.actor.link" {
 				delBody, _ := json.Marshal(map[string]string{
@@ -1483,7 +1622,7 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 				})
 				dReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.deleteRecord", bytes.NewReader(delBody))
 				dReq.Header.Set("Content-Type", "application/json")
-				dReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+				dReq.Header.Set("Authorization", "Bearer "+jwt)
 				if dResp, dErr := client.Do(dReq); dErr == nil {
 					_ = dResp.Body.Close()
 				}
@@ -2004,10 +2143,10 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 						} `json:"value"`
 					}
 					_ = json.NewDecoder(gResp.Body).Decode(&gr)
-					if profileDisplayName == "" {
+					if gr.Value.DisplayName != "" {
 						profileDisplayName = gr.Value.DisplayName
 					}
-					if profileBio == "" {
+					if gr.Value.Description != "" {
 						profileBio = gr.Value.Description
 					}
 					if len(gr.Value.Links) > 0 {
@@ -2047,6 +2186,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 
 	var extraDomains []string
 	isPrimaryDomain := true
+	hasSavedAuth := false
 	if sess != nil {
 		allAllowed := a.allowedDomainsForUser(sess.Orcid)
 		if len(allAllowed) > 1 {
@@ -2054,10 +2194,13 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 		if link != nil {
 			isPrimaryDomain = strings.EqualFold(a.domainOfHandle(link.Handle), a.baseDomain)
+			hasSavedAuth = link.Provider == "external" && link.AppPasswordEnc != ""
 		}
 	}
+	if profileLinks == nil {
+		profileLinks = []profileLinkItem{}
+	}
 
-	linksJSONBytes, _ := json.Marshal(profileLinks)
 	data := struct {
 		Session            *sessionPayload
 		Link               *orcidLinkRow
@@ -2069,7 +2212,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		ProfileDisplayName string
 		ProfileBio         string
 		ProfileAvatar      string
-		ProfileLinksJSON   string
+		ProfileLinks       []profileLinkItem
+		HasSavedAuth       bool
 		PubPubProfileURL   string
 		Notice             string
 		BaseDomain         string
@@ -2087,7 +2231,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		ProfileDisplayName: profileDisplayName,
 		ProfileBio:         profileBio,
 		ProfileAvatar:      profileAvatar,
-		ProfileLinksJSON:   string(linksJSONBytes),
+		ProfileLinks:       profileLinks,
+		HasSavedAuth:       hasSavedAuth,
 		PubPubProfileURL:   pubpubProfileURL,
 		Notice:             r.URL.Query().Get("notice"),
 		BaseDomain:         a.baseDomain,
@@ -2385,6 +2530,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         const verifyPassBtn = document.getElementById('verifyPassBtn');
         const clearPassBtn = document.getElementById('clearPassBtn');
         const missingPassMsg = '{{if eq .Link.Provider "external"}}Enter and verify your Bluesky App Password first.{{else}}Enter your password first.{{end}}';
+        let hasSavedAuth = {{.HasSavedAuth}};
 
         const setUnlockedUI = (unlocked) => {
           authInputWrap.classList.toggle('hidden', unlocked);
@@ -2393,7 +2539,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         };
 
         sharedPassEl.value = sessionStorage.getItem('os_bsky_pw') || '';
-        setUnlockedUI(Boolean(sharedPassEl.value && sessionStorage.getItem('os_bsky_pw_ok') === '1'));
+        setUnlockedUI(hasSavedAuth || Boolean(sharedPassEl.value && sessionStorage.getItem('os_bsky_pw_ok') === '1'));
 
         sharedPassEl.addEventListener('input', () => {
           sessionStorage.setItem('os_bsky_pw', sharedPassEl.value);
@@ -2415,6 +2561,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             sharedPassEl.value = pw;
             sessionStorage.setItem('os_bsky_pw', pw);
             sessionStorage.setItem('os_bsky_pw_ok', '1');
+            hasSavedAuth = true;
             setUnlockedUI(true);
           } catch (ex) {
             authErr.textContent = ex.message;
@@ -2422,7 +2569,9 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             verifyPassBtn.disabled = false;
           }
         });
-        clearPassBtn.addEventListener('click', () => {
+        clearPassBtn.addEventListener('click', async () => {
+          await fetch('/api/clear-password', { method: 'POST' }).catch(() => {});
+          hasSavedAuth = false;
           sharedPassEl.value = '';
           sessionStorage.removeItem('os_bsky_pw');
           sessionStorage.removeItem('os_bsky_pw_ok');
@@ -2430,6 +2579,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           sharedPassEl.focus();
         });
         const getPass = () => sharedPassEl.value.trim();
+        const isUnlocked = () => Boolean(getPass() || hasSavedAuth);
 
         document.getElementById('copyBtn').addEventListener('click', async () => {
           const btn = document.getElementById('copyBtn');
@@ -2450,7 +2600,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         });
 
         const linksContainer = document.getElementById('linksContainer');
-        let currentLinks = {{.ProfileLinksJSON}} || [];
+        let currentLinks = {{.ProfileLinks}} || [];
         if (!Array.isArray(currentLinks)) currentLinks = [];
         const orcidURL = 'https://orcid.org/{{.Session.Orcid}}';
         const journalsURL = '{{.PubPubProfileURL}}';
@@ -2514,7 +2664,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           const btn = e.target.querySelector('button[type="submit"]');
           const err = document.getElementById('editErr');
           err.textContent = '';
-          if (!getPass()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
+          if (!isUnlocked()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
           btn.disabled = true;
           try {
             const payload = Object.fromEntries(new FormData(e.target).entries());
@@ -2525,6 +2675,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
               body: JSON.stringify(payload),
             });
             const data = await res.json();
+            if (res.status === 401) { hasSavedAuth = false; setUnlockedUI(false); }
             if (!res.ok) throw new Error(data.error || 'Could not update handle');
             window.location.href = '/?notice=' + encodeURIComponent('Handle updated.');
           } catch (ex) {
@@ -2538,7 +2689,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           const btn = e.target.querySelector('button[type="submit"]');
           const err = document.getElementById('profErr');
           err.textContent = '';
-          if (!getPass()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
+          if (!isUnlocked()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
           btn.disabled = true;
           try {
             const fd = new FormData(e.target);
@@ -2546,6 +2697,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             fd.set('links', JSON.stringify(currentLinks.filter(l => l.title && l.url)));
             const res = await fetch('/api/update-profile', { method: 'POST', body: fd });
             const data = await res.json();
+            if (res.status === 401) { hasSavedAuth = false; setUnlockedUI(false); }
             if (!res.ok) throw new Error(data.error || 'Could not save profile');
             window.location.href = '/?notice=' + encodeURIComponent('Profile saved.');
           } catch (ex) {

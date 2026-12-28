@@ -208,8 +208,14 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 		case "/api/link-existing":
 			a.handleLinkExistingAPI(w, r)
 			return
-		case "/api/unlink":
-			a.handleUnlinkAPI(w, r)
+		case "/api/update-handle":
+			a.handleUpdateHandleAPI(w, r)
+			return
+		case "/api/sync-profile":
+			a.handleSyncProfileAPI(w, r)
+			return
+		case "/api/disconnect":
+			a.handleDisconnectAPI(w, r)
 			return
 		case "/logout":
 			a.clearSessionCookie(w)
@@ -675,7 +681,203 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"handle": fullHandle, "provider": "external"})
 }
 
-func (a *app) handleUnlinkAPI(w http.ResponseWriter, r *http.Request) {
+func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	existing := a.getLink(sess.Orcid)
+	if existing == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No linked account found."})
+		return
+	}
+
+	var req struct {
+		Handle   string `json:"handle"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
+		return
+	}
+
+	label := sanitizeLabel(strings.TrimSuffix(req.Handle, "."+a.baseDomain))
+	newHandle := label + "." + a.baseDomain
+	if strings.EqualFold(newHandle, existing.Handle) {
+		writeJSON(w, http.StatusOK, map[string]string{"handle": existing.Handle})
+		return
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	if existing.Provider == "external" {
+		var cocoonCount int
+		_ = a.db.QueryRow(`SELECT COUNT(*) FROM actors WHERE lower(handle) = lower($1)`, newHandle).Scan(&cocoonCount)
+		if cocoonCount > 0 {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "That handle is already in use on Cocoon."})
+			return
+		}
+		if a.cfToken == "" || a.cfZoneID == "" {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "DNS handle linking is not configured."})
+			return
+		}
+
+		// Create/update new _atproto.<newHandle> TXT record first
+		newTxt := "_atproto." + newHandle
+		var existingRecID string
+		listReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(newTxt)), nil)
+		listReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+		if lResp, lErr := client.Do(listReq); lErr == nil {
+			var cf struct {
+				Result []struct {
+					ID string `json:"id"`
+				} `json:"result"`
+			}
+			_ = json.NewDecoder(lResp.Body).Decode(&cf)
+			_ = lResp.Body.Close()
+			if len(cf.Result) > 0 {
+				existingRecID = cf.Result[0].ID
+			}
+		}
+
+		dnsPayload, _ := json.Marshal(map[string]any{
+			"type":    "TXT",
+			"name":    newTxt,
+			"content": fmt.Sprintf(`"did=%s"`, existing.DID),
+			"ttl":     1,
+		})
+		method := "POST"
+		cfURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", a.cfZoneID)
+		if existingRecID != "" {
+			method = "PUT"
+			cfURL = cfURL + "/" + existingRecID
+		}
+		dReq, _ := http.NewRequest(method, cfURL, bytes.NewReader(dnsPayload))
+		dReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+		dReq.Header.Set("Content-Type", "application/json")
+		dResp, err := client.Do(dReq)
+		if err != nil || dResp.StatusCode >= 300 {
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not update DNS handle record."})
+			return
+		}
+		_ = dResp.Body.Close()
+
+		_, _ = a.db.Exec(
+			`UPDATE openscience_orcid_links SET handle = $1, updated_at = NOW() WHERE orcid = $2`,
+			newHandle, sess.Orcid,
+		)
+
+		// Remove old TXT record after new one is saved
+		oldTxt := "_atproto." + existing.Handle
+		oldReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(oldTxt)), nil)
+		oldReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+		if oResp, oErr := client.Do(oldReq); oErr == nil {
+			var cf struct {
+				Result []struct {
+					ID string `json:"id"`
+				} `json:"result"`
+			}
+			_ = json.NewDecoder(oResp.Body).Decode(&cf)
+			_ = oResp.Body.Close()
+			for _, rec := range cf.Result {
+				delReq, _ := http.NewRequest("DELETE", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", a.cfZoneID, rec.ID), nil)
+				delReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+				if delResp, dErr := client.Do(delReq); dErr == nil {
+					_ = delResp.Body.Close()
+				}
+			}
+		}
+
+		writeJSON(w, http.StatusOK, map[string]string{"handle": newHandle})
+		return
+	}
+
+	// Cocoon account: authenticate and call com.atproto.identity.updateHandle
+	if req.Password == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password to rename your handle."})
+		return
+	}
+	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
+	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
+	if err != nil || sResp.StatusCode != 200 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+		return
+	}
+	var sData struct {
+		AccessJwt string `json:"accessJwt"`
+	}
+	_ = json.NewDecoder(sResp.Body).Decode(&sData)
+	_ = sResp.Body.Close()
+
+	uBody, _ := json.Marshal(map[string]string{"handle": newHandle})
+	uReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.identity.updateHandle", bytes.NewReader(uBody))
+	uReq.Header.Set("Content-Type", "application/json")
+	uReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+	uResp, err := client.Do(uReq)
+	if err != nil || uResp.StatusCode != 200 {
+		if uResp != nil {
+			_ = uResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Could not update handle. It may already be taken."})
+		return
+	}
+	_ = uResp.Body.Close()
+
+	_, _ = a.db.Exec(
+		`UPDATE openscience_orcid_links SET handle = $1, updated_at = NOW() WHERE orcid = $2`,
+		newHandle, sess.Orcid,
+	)
+	writeJSON(w, http.StatusOK, map[string]string{"handle": newHandle})
+}
+
+func (a *app) handleSyncProfileAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	existing := a.getLink(sess.Orcid)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Profile sync is only for Cocoon accounts."})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Password == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password to sync your profile."})
+		return
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
+	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
+	if err != nil || sResp.StatusCode != 200 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+		return
+	}
+	var sData struct {
+		AccessJwt string `json:"accessJwt"`
+	}
+	_ = json.NewDecoder(sResp.Body).Decode(&sData)
+	_ = sResp.Body.Close()
+
+	if err := a.syncProfile(client, existing.DID, sData.AccessJwt, sess); err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not sync profile right now."})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *app) handleDisconnectAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -1050,12 +1252,42 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           {{if .Session.Affiliation}}<div class="meta">{{.Session.Affiliation}}</div>{{end}}
           {{if .ExternalPending}}<div class="meta">In Bluesky Settings &rarr; Handle, enter <strong>{{.Link.Handle}}</strong> and tap Verify.</div>{{end}}
         </div>
-        <button type="button" class="copy-btn" id="copyBtn">Copy</button>
+        <div style="display:flex; gap:6px; flex-shrink:0;">
+          <button type="button" class="copy-btn" id="copyBtn">Copy</button>
+          <button type="button" class="copy-btn" id="editHandleBtn">Edit</button>
+        </div>
       </div>
+      <form id="editHandleForm" class="hidden" style="margin-bottom: 18px;">
+        <label style="margin-top:0;">New handle</label>
+        <div class="handle-row">
+          <input type="text" name="handle" value="" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" placeholder="newname" />
+          <span class="handle-suffix">.{{.BaseDomain}}</span>
+        </div>
+        {{if eq .Link.Provider "cocoon"}}
+          <label>Confirm password
+            <input type="password" name="password" required placeholder="Your Bluesky password" />
+          </label>
+        {{end}}
+        <button type="submit" class="btn btn-primary" style="margin-top:12px;">Save handle</button>
+        <div id="editErr" class="err"></div>
+      </form>
+      {{if eq .Link.Provider "cocoon"}}
+        <form id="syncForm" class="hidden" style="margin-bottom: 18px;">
+          <label style="margin-top:0;">Confirm password to refresh ORCID links
+            <input type="password" name="password" required placeholder="Your Bluesky password" />
+          </label>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Sync ORCID profile</button>
+          <div id="syncErr" class="err"></div>
+        </form>
+      {{end}}
       <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">Open Bluesky</a>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
-        <span class="toggle-link" id="unlinkBtn">Change handle</span>
+        {{if eq .Link.Provider "cocoon"}}
+          <span class="toggle-link" id="syncToggle">Sync ORCID</span>
+        {{else}}
+          <span class="toggle-link" id="disconnectBtn">Disconnect</span>
+        {{end}}
         <a href="/logout">Sign out</a>
       </div>
       <script>
@@ -1065,11 +1297,62 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           btn.textContent = 'Copied';
           setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
         });
-        document.getElementById('unlinkBtn').addEventListener('click', async () => {
-          if (!confirm('Unlink @{{.Link.Handle}} from your ORCID so you can choose a different handle or account?')) return;
-          const res = await fetch('/api/unlink', { method: 'POST' });
-          if (res.ok) window.location.reload();
+        const editForm = document.getElementById('editHandleForm');
+        document.getElementById('editHandleBtn').addEventListener('click', () => {
+          editForm.classList.toggle('hidden');
         });
+        editForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = e.target.querySelector('button');
+          const err = document.getElementById('editErr');
+          err.textContent = '';
+          btn.disabled = true;
+          try {
+            const res = await fetch('/api/update-handle', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not update handle');
+            window.location.reload();
+          } catch (ex) {
+            err.textContent = ex.message;
+            btn.disabled = false;
+          }
+        });
+        const syncToggle = document.getElementById('syncToggle');
+        const syncForm = document.getElementById('syncForm');
+        if (syncToggle && syncForm) {
+          syncToggle.addEventListener('click', () => syncForm.classList.toggle('hidden'));
+          syncForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            const err = document.getElementById('syncErr');
+            err.textContent = '';
+            btn.disabled = true;
+            try {
+              const res = await fetch('/api/sync-profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Could not sync profile');
+              window.location.reload();
+            } catch (ex) {
+              err.textContent = ex.message;
+              btn.disabled = false;
+            }
+          });
+        }
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        if (disconnectBtn) {
+          disconnectBtn.addEventListener('click', async () => {
+            const res = await fetch('/api/disconnect', { method: 'POST' });
+            if (res.ok) window.location.reload();
+          });
+        }
       </script>
     {{else}}
       <h1>Create your account</h1>

@@ -902,7 +902,7 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		jwt, errMsg := a.pdsCreateSession(pdsURL, resolved.DID, pw)
 		if errMsg != "" {
 			warning = "Account linked, but Bluesky rejected the App Password: " + errMsg
-		} else if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, fullHandle); uErr != "" {
+		} else if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, fullHandle, resolved.DID); uErr != "" {
 			warning = "Account linked, but Bluesky could not switch handle yet: " + uErr
 		}
 	}
@@ -972,14 +972,39 @@ func (a *app) pdsUpdateHandle(pdsURL, accessJwt, newHandle string) string {
 	return ""
 }
 
-func (a *app) pdsUpdateHandleWithRetry(pdsURL, accessJwt, newHandle string) string {
+func (a *app) waitForTxtDNS(handle, expectedDID string) {
+	client := &http.Client{Timeout: 3 * time.Second}
+	qName := "_atproto." + handle
+	target := "did=" + expectedDID
+	for i := 0; i < 5; i++ {
+		resp, err := client.Get("https://dns.google/resolve?name=" + url.QueryEscape(qName) + "&type=TXT")
+		if err == nil {
+			var res struct {
+				Answer []struct {
+					Data string `json:"data"`
+				} `json:"Answer"`
+			}
+			_ = json.NewDecoder(resp.Body).Decode(&res)
+			_ = resp.Body.Close()
+			for _, ans := range res.Answer {
+				if strings.Contains(ans.Data, target) {
+					return
+				}
+			}
+		}
+		time.Sleep(1500 * time.Millisecond)
+	}
+}
+
+func (a *app) pdsUpdateHandleWithRetry(pdsURL, accessJwt, newHandle, expectedDID string) string {
+	a.waitForTxtDNS(newHandle, expectedDID)
 	var errMsg string
 	for i := 0; i < 3; i++ {
-		time.Sleep(1500 * time.Millisecond)
 		errMsg = a.pdsUpdateHandle(pdsURL, accessJwt, newHandle)
 		if errMsg == "" {
 			return ""
 		}
+		time.Sleep(1500 * time.Millisecond)
 	}
 	return errMsg
 }
@@ -1141,7 +1166,7 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = dResp.Body.Close()
 
-		if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, newHandle); uErr != "" {
+		if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, newHandle, existing.DID); uErr != "" {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": uErr})
 			return
 		}
@@ -1860,18 +1885,27 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func (a *app) isExternalHandleActive(handle, expectedDID string) bool {
-	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Get("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=" + url.QueryEscape(handle))
+func (a *app) resolveLivePLCHandle(did string) string {
+	client := &http.Client{Timeout: 4 * time.Second}
+	resp, err := client.Get("https://plc.directory/" + url.PathEscape(did))
 	if err != nil || resp.StatusCode != 200 {
-		return false
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		return ""
 	}
 	defer resp.Body.Close()
-	var res struct {
-		DID string `json:"did"`
+	var doc struct {
+		AlsoKnownAs []string `json:"alsoKnownAs"`
 	}
-	_ = json.NewDecoder(resp.Body).Decode(&res)
-	return res.DID == expectedDID
+	if err := json.NewDecoder(resp.Body).Decode(&doc); err == nil {
+		for _, aka := range doc.AlsoKnownAs {
+			if strings.HasPrefix(aka, "at://") {
+				return strings.TrimPrefix(aka, "at://")
+			}
+		}
+	}
+	return ""
 }
 
 func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
@@ -1880,6 +1914,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var suggestedLabel string
 	var needsEmail bool
 	var externalPending bool
+	var liveHandle string
 	var cocoonEmail string
 	var profileDisplayName string
 	var profileBio string
@@ -1906,7 +1941,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		} else {
 			pdsURL := a.resolvePDS(link.Provider, link.DID)
 			if link.Provider == "external" {
-				externalPending = !a.isExternalHandleActive(link.Handle, link.DID)
+				liveHandle = a.resolveLivePLCHandle(link.DID)
+				externalPending = liveHandle != "" && !strings.EqualFold(liveHandle, link.Handle)
 			} else {
 				_ = a.db.QueryRow(`SELECT COALESCE(email, '') FROM repos WHERE did = $1 LIMIT 1`, link.DID).Scan(&cocoonEmail)
 			}
@@ -1999,6 +2035,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		SuggestedLabel     string
 		NeedsEmail         bool
 		ExternalPending    bool
+		LiveHandle         string
 		CocoonEmail        string
 		ProfileDisplayName string
 		ProfileBio         string
@@ -2016,6 +2053,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		SuggestedLabel:     suggestedLabel,
 		NeedsEmail:         needsEmail,
 		ExternalPending:    externalPending,
+		LiveHandle:         liveHandle,
 		CocoonEmail:        cocoonEmail,
 		ProfileDisplayName: profileDisplayName,
 		ProfileBio:         profileBio,
@@ -2246,6 +2284,9 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           <button type="button" class="copy-btn" id="copyBtn">Copy</button>
         </div>
+        {{if .ExternalPending}}
+          <div class="err" style="margin-top:0; margin-bottom:12px;">Bluesky currently shows <strong>@{{.LiveHandle}}</strong>. Unlock and save below to sync <strong>@{{.Link.Handle}}</strong>.</div>
+        {{end}}
         <form id="editHandleForm">
           <label style="margin-top:0;">New handle</label>
           <div class="handle-row">

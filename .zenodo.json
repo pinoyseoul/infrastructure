@@ -4,17 +4,31 @@
   "creators": [
     {
       "name": "Ang, Nash",
-      "affiliation": "PinoySeoul Media Enterprise"
+      "affiliation": "PinoySeoul Media Enterprise",
+      "orcid": "0009-0001-7920-4027"
     }
   ],
   "access_right": "open",
   "license": "MIT",
+  "language": "eng",
   "keywords": [
     "systems architecture",
     "devops",
     "container orchestration",
     "media streaming",
     "gitops"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/pinoyseoul/infrastructure",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/orgs/pinoyseoul/projects/3",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
   ],
   "upload_type": "software"
 }

@@ -4,6 +4,7 @@ import passport from 'passport';
 import { Op } from 'sequelize';
 
 import { Collection, Community, User } from 'server/models';
+import { markOrcidVerified, isOrcidVerified } from 'server/atproto/cocoon';
 import { wrap } from 'server/wrap';
 import { isDevelopment } from 'utils/environment';
 
@@ -143,6 +144,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				return res.redirect('/login?orcid=error_orcid_in_use');
 			}
 			await User.update({ orcid: orcidId }, { where: { id: (req.user as any).id } });
+			await markOrcidVerified((req.user as any).id);
 			const hashedUserId = crypto.createHash('sha256').update((req.user as any).id).digest('hex').slice(0, 16);
 			const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
 			const orcidNonce = crypto.randomBytes(6).toString('hex');
@@ -175,8 +177,11 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 			});
 		}
 
-		// Safe Case 2: Existing user matched strictly by canonical ORCID ID
+		// Safe Case 2: Existing user matched strictly by OAuth-verified ORCID ID
 		let user = await User.findOne({ where: { orcid: orcidId } });
+		if (user && !(await isOrcidVerified(user.id))) {
+			user = null;
+		}
 
 		// Safe Case 3: Verified-only Email cross-match from ORCID API
 		let orcidEmail: string | null = null;
@@ -211,6 +216,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 					if (!emailMatch.orcid) {
 						await emailMatch.update({ orcid: orcidId });
 					}
+					await markOrcidVerified(emailMatch.id);
 					user = emailMatch;
 				}
 			}
@@ -244,6 +250,7 @@ router.get('/auth/orcid/callback', async (req: Request, res: Response, next: Nex
 				hash: '',
 				salt: '',
 			});
+			await markOrcidVerified(user.id);
 		}
 
 		// Establish session

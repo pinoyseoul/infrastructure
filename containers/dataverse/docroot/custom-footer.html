@@ -21,10 +21,12 @@
     border-radius: 8px !important;
     margin-top: 6px !important;
   }
+
   #navbarFixed .dropdown-menu.navbar-search .input-group {
     width: 100% !important;
     display: flex !important;
   }
+
   #navbarFixed .dropdown-menu.navbar-search #navbarsearch {
     background: #ffffff !important;
     color: #0f172a !important;
@@ -38,9 +40,11 @@
     flex: 1 !important;
     width: 100% !important;
   }
+
   #navbarFixed .dropdown-menu.navbar-search .input-group-btn {
     width: auto !important;
   }
+
   #navbarFixed .dropdown-menu.navbar-search .input-group-btn .btn {
     height: 38px !important;
     padding: 0 16px !important;
@@ -52,9 +56,11 @@
     align-items: center !important;
     justify-content: center !important;
   }
+
   #navbarFixed .dropdown-menu.navbar-search .input-group-btn .btn:hover {
     background: #f59e0b !important;
   }
+
   #navbarFixed .dropdown-menu.navbar-search .input-group-btn .btn .glyphicon {
     color: #ffffff !important;
   }
@@ -79,6 +85,7 @@
     transition: all 0.15s ease;
     margin-top: 6px;
   }
+
   .os-btn-inquiry:hover {
     background: #f59e0b;
     color: #ffffff !important;
@@ -101,8 +108,8 @@
       <div class="col-md-5 col-sm-12 os-footer-brand-col">
         <h4 class="os-footer-title">OpenScience.ph</h4>
         <p class="os-footer-lead">
-          An open scholarship repository and digital preservation commons stewarded by 
-          <strong>OBRA Incorporated</strong> in collaboration with Philippine higher education institutions.
+          An open scholarship repository and digital preservation commons for the Philippine higher education
+          institutions.
         </p>
         <p class="os-footer-mission">
           Advancing institutional research discoverability, sovereign preservation, and permanent academic access.
@@ -112,12 +119,16 @@
       <div class="col-md-3 col-sm-4 os-footer-col">
         <h5 class="os-footer-heading">Repository Standards</h5>
         <ul class="os-footer-menu">
-          <li>Persistent Resolvable Identifiers</li>
-          <li>Standardized Bibliographic Metadata</li>
-          <li>FAIR Research Data Principles</li>
-          <li>Diamond Open Access</li>
-          <li><a href="https://bluesky.openscience.ph" target="_blank" rel="noopener" style="color: inherit;">Researcher Bluesky Handles</a></li>
-          <li><a href="https://bsky.app/profile/openscience.ph" target="_blank" rel="noopener" style="color: inherit;">OpenScience.ph on Bluesky</a></li>
+          <li><a href="https://bluesky.openscience.ph" target="_blank" rel="noopener" style="color: inherit;">Get your
+              own Bluesky Handle</a></li>
+          <li><a href="https://bsky.app/profile/openscience.ph" target="_blank" rel="noopener"
+              style="color: inherit;">Follow us on Bluesky</a></li>
+          <li><a href="https://obraa.org" target="_blank" rel="noopener" style="color: inherit;">Asset Authenticity</a>
+          </li>
+          <li><a href="https://obra.openscience.ph" target="_blank" rel="noopener" style="color: inherit;">OBRA
+              Incorporated</a></li>
+          <li><a href="https://press.openscience.ph" target="_blank" rel="noopener" style="color: inherit;">OBRA
+              Incoporated Press</a></li>
         </ul>
       </div>
 
@@ -149,11 +160,11 @@
   (function initNav() {
     function injectItems() {
       // Clean up any legacy redundant links if present
-      $('#navbarFixed a').each(function() {
+      $('#navbarFixed a').each(function () {
         var txt = $(this).text().trim().toLowerCase();
         var href = ($(this).attr('href') || '').toLowerCase();
         if (txt === 'user guide' || txt === 'support' ||
-            href.indexOf('/user') !== -1 || href.indexOf('dataverse.org') !== -1) {
+          href.indexOf('/user') !== -1 || href.indexOf('dataverse.org') !== -1) {
           $(this).closest('li').remove();
         }
       });
@@ -164,16 +175,16 @@
     }
 
     // Auto-dismiss infinite loading spinner
-    $(document).ajaxStop(function() {
+    $(document).ajaxStop(function () {
       $('#ajaxStatusPanel_start').hide();
     });
-    $(document).ajaxComplete(function() {
+    $(document).ajaxComplete(function () {
       $('#ajaxStatusPanel_start').hide();
     });
-    $(document).ajaxError(function() {
+    $(document).ajaxError(function () {
       $('#ajaxStatusPanel_start').hide();
     });
-    setInterval(function() {
+    setInterval(function () {
       if ($('#ajaxStatusPanel_start').is(':visible')) {
         $('#ajaxStatusPanel_start').stop(true, true).fadeOut(200);
       }

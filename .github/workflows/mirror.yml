@@ -42,6 +42,7 @@ jobs:
           SYNC_FIELD: "PVTF_lADOA4eG_84BS-upzhAXSzs"
           SHA_FIELD: "PVTF_lADOA4eG_84BS-upzhAYC0I"
           SIZE_FIELD: "PVTF_lADOA4eG_84BS-upzhAYC0M"
+          CHAT_WEBHOOK: ${{ secrets.CHAT_WEBHOOK }}
         run: |
           NOW=$(date -u +"%Y-%m-%d %H:%M UTC")
           

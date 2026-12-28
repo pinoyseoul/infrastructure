@@ -1811,13 +1811,13 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--slate-50); color: var(--slate-900); min-height: 100vh; padding: 32px 16px; }
     .wrap { width: 100%; max-width: {{if and .Session .Link}}660px{{else}}440px{{end}}; margin: 0 auto; }
     .card { background: #fff; border: 1px solid var(--slate-200); border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(10, 25, 47, 0.04); margin-bottom: 16px; }
-    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--slate-200); margin-bottom: 20px; }
     .topbar-actions { display: flex; align-items: center; gap: 10px; font-size: 13px; }
     .topbar-actions a:not(.btn-sm):not(.btn-outline) { color: var(--slate-600); text-decoration: none; }
     .topbar-actions a:not(.btn-sm):not(.btn-outline):hover { text-decoration: underline; }
-    .btn-sm { height: 36px; padding: 0 14px; border-radius: 8px; background: var(--navy); color: #fff !important; font-weight: 600; font-size: 13px; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
+    .btn-sm { height: 38px; padding: 0 14px; border-radius: 8px; background: var(--navy); color: #fff !important; font-weight: 600; font-size: 13px; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
     .btn-sm:disabled { opacity: 0.6; cursor: wait; }
-    .btn-outline { height: 36px; padding: 0 14px; border-radius: 8px; background: #fff; color: var(--slate-900) !important; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .btn-outline { height: 38px; padding: 0 14px; border-radius: 8px; background: #fff; color: var(--slate-900) !important; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
     .btn-outline:hover { background: var(--slate-50); }
     .btn-danger-ghost { height: 32px; padding: 0 10px; border-radius: 6px; background: transparent; color: #b91c1c; border: 0; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; flex-shrink: 0; }
     .btn-danger-ghost:hover { background: #fef2f2; }
@@ -1831,6 +1831,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .page-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 20px; font-weight: 700; color: var(--navy); margin: 0 0 4px; }
     .section-desc { font-size: 13px; color: var(--slate-600); line-height: 1.5; margin: 0 0 14px; }
     .auth-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .auth-row input { height: 38px; padding: 0 12px; }
     .auth-unlocked-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .section-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; color: var(--navy); margin: 0 0 6px; }
     .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
@@ -1864,6 +1865,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .meta { font-size: 13px; color: var(--slate-600); margin-top: 4px; }
     .copy-btn { height: 32px; background: #fff; border: 1px solid #cbd5e1; color: var(--slate-900); border-radius: 6px; padding: 0 12px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
     .err { color: #b91c1c; font-size: 13px; margin-top: 12px; }
+    .err:empty { display: none; }
     .ok-banner { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 13px; padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; }
     details.app-info { margin-top: 14px; font-size: 13px; color: var(--slate-600); }
     details.app-info summary { cursor: pointer; font-weight: 500; }
@@ -1909,13 +1911,13 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       </div>
       <div class="page-header">
         <h1 class="page-title">Bluesky Settings</h1>
-        <p class="section-desc" style="margin-bottom:0;">Manage your verified <strong>@{{.Link.Handle}}</strong> handle and sync your ORCID and OpenScience Journals profile with Bluesky.</p>
+        <p class="section-desc" style="margin-bottom:0;">Manage your OpenScience.ph handle and Bluesky profile.</p>
       </div>
       {{if .Notice}}<div class="ok-banner">{{.Notice}}</div>{{end}}
 
       <div class="card" style="background: #f8fafc;">
-        <h2 class="section-title">{{if eq .Link.Provider "external"}}Connect Bluesky to edit{{else}}Unlock editing{{end}}</h2>
-        <p class="section-desc">{{if eq .Link.Provider "external"}}Your account is hosted on Bluesky, not OpenScience.ph. Enter a revocable Bluesky App Password below to authorize profile, link, and handle updates from this page. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy); font-weight:600;">Create App Password on Bluesky</a>{{else}}Enter your OpenScience.ph Bluesky password to update your profile, handle, or account email.{{end}}</p>
+        <h2 class="section-title">{{if eq .Link.Provider "external"}}Authorize Bluesky edits{{else}}Unlock editing{{end}}</h2>
+        <p class="section-desc">{{if eq .Link.Provider "external"}}Your account lives on bsky.social. Enter a Bluesky App Password to save profile or handle changes here. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy); font-weight:600;">Get App Password</a>{{else}}Enter your OpenScience.ph Bluesky password to update your profile, handle, or account email.{{end}}</p>
         <div id="authInputWrap" class="auth-row">
           <input type="password" id="sharedPass" placeholder="{{if eq .Link.Provider "external"}}xxxx-xxxx-xxxx-xxxx{{else}}Enter password{{end}}" style="flex:1; min-width:200px; margin-top:0; background:#fff;" />
           <button type="button" class="btn-sm" id="verifyPassBtn">Unlock</button>
@@ -1929,7 +1931,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 
       <div class="card">
         <h2 class="section-title">Profile</h2>
-        <p class="section-desc">Updates your public Bluesky bio, photo, and links. Use the buttons below to add your verified ORCID and OpenScience Journals links.</p>
+        <p class="section-desc">Changes here update your public Bluesky profile.</p>
         <form id="profileForm">
           <div class="avatar-row">
             {{if .ProfileAvatar}}
@@ -1966,7 +1968,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 
       <div class="card">
         <h2 class="section-title">Handle</h2>
-        <p class="section-desc">Your <strong>@{{.Link.Handle}}</strong> handle verifies your academic identity on Bluesky. Saving a handle here updates your OpenScience.ph verification record and switches it on Bluesky when unlocked.</p>
+        <p class="section-desc">Your OpenScience.ph handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.</p>
         <div class="profile-box" style="margin-bottom:14px;">
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           <button type="button" class="copy-btn" id="copyBtn">Copy</button>
@@ -2013,9 +2015,9 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       {{end}}
 
       <div class="danger-zone">
-        <div>
+        <div style="flex:1; min-width:220px;">
           <div style="font-size:13px; font-weight:600; color:var(--slate-900);">{{if eq .Link.Provider "cocoon"}}Deactivate account{{else}}Unlink handle{{end}}</div>
-          <div class="meta" style="margin-top:2px;">{{if eq .Link.Provider "cocoon"}}Deactivate your OpenScience.ph Bluesky account.{{else}}Removes @{{.Link.Handle}} from this ORCID so you can connect a different Bluesky account or create a new one.{{end}}</div>
+          <div class="meta" style="margin-top:2px;">{{if eq .Link.Provider "cocoon"}}Deactivate your OpenScience.ph Bluesky account.{{else}}Remove @{{.Link.Handle}} from this ORCID.{{end}}</div>
         </div>
         {{if eq .Link.Provider "cocoon"}}
           <button type="button" class="btn-danger-ghost" id="deactBtn">Deactivate</button>

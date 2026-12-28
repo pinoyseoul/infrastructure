@@ -704,6 +704,23 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var cocoonHandle string
+	_ = a.db.QueryRow(`SELECT COALESCE(handle, '') FROM actors WHERE did = $1 LIMIT 1`, resolved.DID).Scan(&cocoonHandle)
+	if cocoonHandle != "" {
+		_, err = a.db.Exec(
+			`INSERT INTO openscience_orcid_links (orcid, did, handle, provider, status)
+			 VALUES ($1, $2, $3, 'cocoon', 'profile_synced')
+			 ON CONFLICT (orcid) DO UPDATE SET did = EXCLUDED.did, handle = EXCLUDED.handle, provider = 'cocoon', status = 'profile_synced', updated_at = NOW()`,
+			sess.Orcid, resolved.DID, cocoonHandle,
+		)
+		if err != nil {
+			writeJSON(w, http.StatusConflict, map[string]string{"error": "That Bluesky account is already linked."})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"handle": cocoonHandle, "provider": "cocoon"})
+		return
+	}
+
 	label := sanitizeLabel(strings.TrimSuffix(req.DesiredHandle, "."+a.baseDomain))
 	fullHandle := label + "." + a.baseDomain
 	var cocoonCount int
@@ -2480,7 +2497,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       </script>
     </div>
     {{end}}
-    {{if .Session}}
+    {{if and .Session .Link}}
     <script>
       (function () {
         try {

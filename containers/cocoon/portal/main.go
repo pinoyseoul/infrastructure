@@ -2150,6 +2150,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 						profileBio = gr.Value.Description
 					}
 					if len(gr.Value.Links) > 0 {
+						profileLinks = nil
 						byURI := map[string]profileLinkItem{}
 						if lResp, lErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.listRecords?repo=%s&collection=app.bsky.actor.link&limit=50", pdsURL, url.QueryEscape(link.DID))); lErr == nil {
 							if lResp.StatusCode == 200 {
@@ -2408,7 +2409,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <button type="button" class="btn-sm" id="verifyPassBtn">Unlock</button>
         </div>
         <div id="authUnlocked" class="auth-unlocked-row hidden">
-          <span style="font-size:13px; font-weight:600; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:6px 12px; border-radius:8px;">{{if eq .Link.Provider "external"}}Connected — ready to save changes{{else}}Unlocked — ready to save changes{{end}}</span>
+          <span style="font-size:13px; font-weight:600; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:6px 12px; border-radius:8px;">{{if eq .Link.Provider "external"}}Connected, ready to save changes{{else}}Unlocked, ready to save changes{{end}}</span>
           <button type="button" class="btn-outline" id="clearPassBtn" style="height:32px; padding:0 12px; font-size:12px;">Lock</button>
         </div>
         <div id="authErr" class="err" style="margin-top:8px;"></div>

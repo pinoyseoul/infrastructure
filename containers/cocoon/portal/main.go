@@ -229,6 +229,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 		case "/api/sync-profile":
 			a.handleSyncProfileAPI(w, r)
 			return
+		case "/api/verify-password":
+			a.handleVerifyPasswordAPI(w, r)
+			return
 		case "/api/update-profile":
 			a.handleUpdateProfileAPI(w, r)
 			return
@@ -721,28 +724,110 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Password != "" {
+	var warning string
+	if pw := strings.TrimSpace(req.Password); pw != "" {
 		pdsURL := a.resolvePDS("external", resolved.DID)
-		sBody, _ := json.Marshal(map[string]string{"identifier": resolved.DID, "password": req.Password})
-		if sResp, sErr := client.Post(pdsURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody)); sErr == nil && sResp.StatusCode == 200 {
-			var sData struct {
-				AccessJwt string `json:"accessJwt"`
-			}
-			_ = json.NewDecoder(sResp.Body).Decode(&sData)
-			_ = sResp.Body.Close()
-			uBody, _ := json.Marshal(map[string]string{"handle": fullHandle})
-			uReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.identity.updateHandle", bytes.NewReader(uBody))
-			uReq.Header.Set("Content-Type", "application/json")
-			uReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
-			if uResp, uErr := client.Do(uReq); uErr == nil {
-				_ = uResp.Body.Close()
-			}
-		} else if sResp != nil {
-			_ = sResp.Body.Close()
+		jwt, errMsg := a.pdsCreateSession(pdsURL, resolved.DID, pw)
+		if errMsg != "" {
+			warning = "Account linked, but Bluesky rejected the App Password: " + errMsg
+		} else if uErr := a.pdsUpdateHandle(pdsURL, jwt, fullHandle); uErr != "" {
+			warning = "Account linked, but Bluesky could not switch handle yet: " + uErr
 		}
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{"handle": fullHandle, "provider": "external"})
+	resp := map[string]string{"handle": fullHandle, "provider": "external"}
+	if warning != "" {
+		resp["warning"] = warning
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (a *app) pdsCreateSession(pdsURL, identifier, password string) (string, string) {
+	pw := strings.TrimSpace(password)
+	if pw == "" {
+		return "", "Password is required."
+	}
+	client := &http.Client{Timeout: 10 * time.Second}
+	sBody, _ := json.Marshal(map[string]string{"identifier": identifier, "password": pw})
+	sResp, err := client.Post(pdsURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
+	if err != nil {
+		return "", "Could not reach Bluesky server."
+	}
+	defer sResp.Body.Close()
+	if sResp.StatusCode != 200 {
+		var pErr struct {
+			Error   string `json:"error"`
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(sResp.Body).Decode(&pErr)
+		if pErr.Error == "AuthFactorTokenRequired" {
+			return "", "Two-factor authentication is enabled on Bluesky. Create an App Password instead."
+		}
+		if pErr.Message != "" {
+			return "", pErr.Message
+		}
+		return "", "Incorrect password or App Password."
+	}
+	var sData struct {
+		AccessJwt string `json:"accessJwt"`
+	}
+	_ = json.NewDecoder(sResp.Body).Decode(&sData)
+	return sData.AccessJwt, ""
+}
+
+func (a *app) pdsUpdateHandle(pdsURL, accessJwt, newHandle string) string {
+	client := &http.Client{Timeout: 10 * time.Second}
+	uBody, _ := json.Marshal(map[string]string{"handle": newHandle})
+	uReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.identity.updateHandle", bytes.NewReader(uBody))
+	uReq.Header.Set("Content-Type", "application/json")
+	uReq.Header.Set("Authorization", "Bearer "+accessJwt)
+	uResp, err := client.Do(uReq)
+	if err != nil {
+		return "Could not reach Bluesky server to update handle."
+	}
+	defer uResp.Body.Close()
+	if uResp.StatusCode >= 300 {
+		var pErr struct {
+			Error   string `json:"error"`
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(uResp.Body).Decode(&pErr)
+		if pErr.Message != "" {
+			return pErr.Message
+		}
+		return "Could not update handle on Bluesky yet (DNS may still be propagating)."
+	}
+	return ""
+}
+
+func (a *app) handleVerifyPasswordAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	existing := a.getLink(sess.Orcid)
+	if existing == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No linked account found."})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
+		return
+	}
+	pdsURL := a.resolvePDS(existing.Provider, existing.DID)
+	if _, errMsg := a.pdsCreateSession(pdsURL, existing.DID, req.Password); errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *app) resolvePDS(provider, did string) string {
@@ -801,7 +886,8 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 
 	label := sanitizeLabel(strings.TrimSuffix(req.Handle, "."+a.baseDomain))
 	newHandle := label + "." + a.baseDomain
-	if strings.EqualFold(newHandle, existing.Handle) {
+	pw := strings.TrimSpace(req.Password)
+	if strings.EqualFold(newHandle, existing.Handle) && (existing.Provider != "external" || pw == "") {
 		writeJSON(w, http.StatusOK, map[string]string{"handle": existing.Handle})
 		return
 	}
@@ -865,29 +951,22 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 		)
 
 		// If App Password was provided, also switch handle directly on their external PDS
-		if req.Password != "" {
+		if pw != "" {
 			pdsURL := a.resolvePDS("external", existing.DID)
-			sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
-			if sResp, sErr := client.Post(pdsURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody)); sErr == nil && sResp.StatusCode == 200 {
-				var sData struct {
-					AccessJwt string `json:"accessJwt"`
-				}
-				_ = json.NewDecoder(sResp.Body).Decode(&sData)
-				_ = sResp.Body.Close()
-				uBody, _ := json.Marshal(map[string]string{"handle": newHandle})
-				uReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.identity.updateHandle", bytes.NewReader(uBody))
-				uReq.Header.Set("Content-Type", "application/json")
-				uReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
-				if uResp, uErr := client.Do(uReq); uErr == nil {
-					_ = uResp.Body.Close()
-				}
-			} else if sResp != nil {
-				_ = sResp.Body.Close()
+			jwt, errMsg := a.pdsCreateSession(pdsURL, existing.DID, pw)
+			if errMsg != "" {
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
+				return
+			}
+			if uErr := a.pdsUpdateHandle(pdsURL, jwt, newHandle); uErr != "" {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": uErr})
+				return
 			}
 		}
 
-		// Remove old TXT record after new one is saved
-		oldTxt := "_atproto." + existing.Handle
+		// Remove old TXT record after new one is saved (only if handle changed)
+		if !strings.EqualFold(newHandle, existing.Handle) {
+			oldTxt := "_atproto." + existing.Handle
 		oldReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(oldTxt)), nil)
 		oldReq.Header.Set("Authorization", "Bearer "+a.cfToken)
 		if oResp, oErr := client.Do(oldReq); oErr == nil {
@@ -906,27 +985,23 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
+		}
 
 		writeJSON(w, http.StatusOK, map[string]string{"handle": newHandle})
 		return
 	}
 
 	// Cocoon account: authenticate and call com.atproto.identity.updateHandle
-	if req.Password == "" {
+	if pw == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password to rename your handle."})
 		return
 	}
-	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
-	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
-	if err != nil || sResp.StatusCode != 200 {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+	jwt, errMsg := a.pdsCreateSession(cocoonInternalURL, existing.DID, pw)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
 		return
 	}
-	var sData struct {
-		AccessJwt string `json:"accessJwt"`
-	}
-	_ = json.NewDecoder(sResp.Body).Decode(&sData)
-	_ = sResp.Body.Close()
+	sData := struct{ AccessJwt string }{AccessJwt: jwt}
 
 	uBody, _ := json.Marshal(map[string]string{"handle": newHandle})
 	uReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.identity.updateHandle", bytes.NewReader(uBody))
@@ -1054,17 +1129,12 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 
 	pdsURL := a.resolvePDS(existing.Provider, existing.DID)
 	client := &http.Client{Timeout: 10 * time.Second}
-	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": password})
-	sResp, err := client.Post(pdsURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
-	if err != nil || sResp.StatusCode != 200 {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password or App Password."})
+	jwt, errMsg := a.pdsCreateSession(pdsURL, existing.DID, password)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
 		return
 	}
-	var sData struct {
-		AccessJwt string `json:"accessJwt"`
-	}
-	_ = json.NewDecoder(sResp.Body).Decode(&sData)
-	_ = sResp.Body.Close()
+	sData := struct{ AccessJwt string }{AccessJwt: jwt}
 
 	var prof map[string]any
 	gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(existing.DID)))
@@ -1200,17 +1270,12 @@ func (a *app) handleUpdateEmailAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	client := &http.Client{Timeout: 8 * time.Second}
-	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
-	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
-	if err != nil || sResp.StatusCode != 200 {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+	jwt, errMsg := a.pdsCreateSession(cocoonInternalURL, existing.DID, req.Password)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
 		return
 	}
-	var sData struct {
-		AccessJwt string `json:"accessJwt"`
-	}
-	_ = json.NewDecoder(sResp.Body).Decode(&sData)
-	_ = sResp.Body.Close()
+	sData := struct{ AccessJwt string }{AccessJwt: jwt}
 
 	eBody, _ := json.Marshal(map[string]string{"email": strings.ToLower(strings.TrimSpace(req.Email))})
 	eReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.updateEmail", bytes.NewReader(eBody))
@@ -1314,17 +1379,12 @@ func (a *app) handleDeactivateAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	client := &http.Client{Timeout: 8 * time.Second}
-	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
-	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
-	if err != nil || sResp.StatusCode != 200 {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+	jwt, errMsg := a.pdsCreateSession(cocoonInternalURL, existing.DID, req.Password)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
 		return
 	}
-	var sData struct {
-		AccessJwt string `json:"accessJwt"`
-	}
-	_ = json.NewDecoder(sResp.Body).Decode(&sData)
-	_ = sResp.Body.Close()
+	sData := struct{ AccessJwt string }{AccessJwt: jwt}
 
 	dReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.deactivateAccount", bytes.NewBufferString(`{}`))
 	dReq.Header.Set("Content-Type", "application/json")
@@ -1844,6 +1904,22 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       </div>
       {{if .Notice}}<div class="ok-banner">{{.Notice}}</div>{{end}}
 
+      <div class="auth-bar">
+        <div style="flex:1; min-width:220px;">
+          <div style="font-size:13px; font-weight:600; color:var(--navy);">{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Password{{end}}</div>
+          <div class="meta" style="margin-top:2px;">{{if eq .Link.Provider "external"}}Required to save changes. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy); font-weight:500;">Get App Password</a>{{else}}Required to authorize changes on this page.{{end}}</div>
+          <div id="authErr" class="err" style="margin-top:6px;"></div>
+        </div>
+        <div id="authInputWrap" style="display:flex; align-items:center; gap:8px;">
+          <input type="password" id="sharedPass" placeholder="Enter password" style="width:200px; margin-top:0; background:#fff;" />
+          <button type="button" class="btn-outline" id="verifyPassBtn">Verify</button>
+        </div>
+        <div id="authUnlocked" class="hidden" style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:13px; font-weight:600; color:#065f46; background:#ecfdf5; border:1px solid #a7f3d0; padding:6px 12px; border-radius:8px;">Unlocked</span>
+          <button type="button" class="btn-outline" id="clearPassBtn" style="height:32px; padding:0 10px; font-size:12px;">Clear</button>
+        </div>
+      </div>
+
       <div class="card">
         <h2 class="section-title">Profile</h2>
         <form id="profileForm">
@@ -1899,18 +1975,10 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         </form>
       </div>
 
-      <div class="auth-bar">
-        <div>
-          <div style="font-size:13px; font-weight:600; color:var(--navy);">{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Password{{end}}</div>
-          <div class="meta" style="margin-top:2px;">{{if eq .Link.Provider "external"}}Required to save changes. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy); font-weight:500;">Get App Password</a>{{else}}Required to authorize changes on this page.{{end}}</div>
-        </div>
-        <input type="password" id="sharedPass" placeholder="Enter password" style="width:220px; margin-top:0; background:#fff;" />
-      </div>
-
       {{if eq .Link.Provider "cocoon"}}
       <div class="card">
         <h2 class="section-title">Account</h2>
-        <p class="sub" style="margin-bottom:14px;">Server: <strong>bluesky.{{.BaseDomain}}</strong> · Handle: <strong>@{{.Link.Handle}}</strong></p>
+        <p class="sub" style="margin-bottom:14px;">Server: <strong>bluesky.{{.BaseDomain}}</strong></p>
         <form id="emailForm">
           <label style="margin-top:0;">Email
             <input type="email" name="email" value="{{.CocoonEmail}}" required />
@@ -1950,11 +2018,57 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 
       <script>
         const sharedPassEl = document.getElementById('sharedPass');
+        const authInputWrap = document.getElementById('authInputWrap');
+        const authUnlocked = document.getElementById('authUnlocked');
+        const authErr = document.getElementById('authErr');
+        const verifyPassBtn = document.getElementById('verifyPassBtn');
+        const clearPassBtn = document.getElementById('clearPassBtn');
+        const missingPassMsg = '{{if eq .Link.Provider "external"}}Enter and verify your Bluesky App Password first.{{else}}Enter your password first.{{end}}';
+
+        const setUnlockedUI = (unlocked) => {
+          authInputWrap.classList.toggle('hidden', unlocked);
+          authUnlocked.classList.toggle('hidden', !unlocked);
+          if (unlocked) authErr.textContent = '';
+        };
+
         sharedPassEl.value = sessionStorage.getItem('os_bsky_pw') || '';
+        setUnlockedUI(Boolean(sharedPassEl.value && sessionStorage.getItem('os_bsky_pw_ok') === '1'));
+
         sharedPassEl.addEventListener('input', () => {
           sessionStorage.setItem('os_bsky_pw', sharedPassEl.value);
+          sessionStorage.removeItem('os_bsky_pw_ok');
         });
-        const getPass = () => sharedPassEl.value;
+        verifyPassBtn.addEventListener('click', async () => {
+          authErr.textContent = '';
+          const pw = sharedPassEl.value.trim();
+          if (!pw) { authErr.textContent = missingPassMsg; sharedPassEl.focus(); return; }
+          verifyPassBtn.disabled = true;
+          try {
+            const res = await fetch('/api/verify-password', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: pw }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not verify password');
+            sharedPassEl.value = pw;
+            sessionStorage.setItem('os_bsky_pw', pw);
+            sessionStorage.setItem('os_bsky_pw_ok', '1');
+            setUnlockedUI(true);
+          } catch (ex) {
+            authErr.textContent = ex.message;
+          } finally {
+            verifyPassBtn.disabled = false;
+          }
+        });
+        clearPassBtn.addEventListener('click', () => {
+          sharedPassEl.value = '';
+          sessionStorage.removeItem('os_bsky_pw');
+          sessionStorage.removeItem('os_bsky_pw_ok');
+          setUnlockedUI(false);
+          sharedPassEl.focus();
+        });
+        const getPass = () => sharedPassEl.value.trim();
 
         document.getElementById('copyBtn').addEventListener('click', async () => {
           const btn = document.getElementById('copyBtn');
@@ -1987,6 +2101,13 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         };
         const renderLinks = () => {
           linksContainer.innerHTML = '';
+          if (currentLinks.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'meta';
+            empty.style.marginTop = '6px';
+            empty.textContent = 'No links added yet.';
+            linksContainer.appendChild(empty);
+          }
           currentLinks.forEach((item, idx) => {
             const row = document.createElement('div');
             row.className = 'link-row';
@@ -1997,7 +2118,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             u.type = 'url'; u.placeholder = 'https://...'; u.value = item.url || '';
             u.addEventListener('input', () => { currentLinks[idx].url = u.value; refreshPills(); });
             const rm = document.createElement('button');
-            rm.type = 'button'; rm.className = 'btn-outline'; rm.textContent = 'Remove';
+            rm.type = 'button'; rm.className = 'btn-danger-ghost'; rm.textContent = 'Remove';
             rm.addEventListener('click', () => { currentLinks.splice(idx, 1); renderLinks(); });
             row.append(t, u, rm);
             linksContainer.appendChild(row);
@@ -2055,7 +2176,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           const btn = e.target.querySelector('button[type="submit"]');
           const err = document.getElementById('profErr');
           err.textContent = '';
-          if (!getPass()) { err.textContent = 'Enter your password at the top first.'; sharedPassEl.focus(); return; }
+          if (!getPass()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
           btn.disabled = true;
           try {
             const fd = new FormData(e.target);
@@ -2078,7 +2199,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             const btn = e.target.querySelector('button[type="submit"]');
             const err = document.getElementById('emailErr');
             err.textContent = '';
-            if (!getPass()) { err.textContent = 'Enter your password at the top first.'; sharedPassEl.focus(); return; }
+            if (!getPass()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
             btn.disabled = true;
             try {
               const payload = Object.fromEntries(new FormData(e.target).entries());
@@ -2137,7 +2258,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           deactBtn.addEventListener('click', async () => {
             const err = document.getElementById('dangerErr');
             err.textContent = '';
-            if (!getPass()) { err.textContent = 'Enter your password at the top first.'; sharedPassEl.focus(); return; }
+            if (!getPass()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
             deactBtn.disabled = true;
             const res = await fetch('/api/deactivate', {
               method: 'POST',
@@ -2238,7 +2359,11 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Could not link account');
-            window.location.reload();
+            if (data.warning) {
+              window.location.href = '/?notice=' + encodeURIComponent(data.warning);
+            } else {
+              window.location.reload();
+            }
           } catch (ex) {
             err.textContent = ex.message;
             btn.disabled = false;

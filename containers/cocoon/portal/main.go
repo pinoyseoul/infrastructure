@@ -53,10 +53,10 @@ type sessionPayload struct {
 }
 
 type orcidLinkRow struct {
-	Orcid  string
-	DID    string
-	Handle string
-	Status string
+	Orcid    string
+	DID      string
+	Handle   string
+	Provider string
 }
 
 type app struct {
@@ -66,6 +66,8 @@ type app struct {
 	orcidID       string
 	orcidSecret   string
 	adminPass     string
+	cfToken       string
+	cfZoneID      string
 	hostname      string
 	baseDomain    string
 }
@@ -104,10 +106,12 @@ func main() {
 			orcid TEXT PRIMARY KEY,
 			did TEXT NOT NULL UNIQUE,
 			handle TEXT NOT NULL UNIQUE,
-			status TEXT NOT NULL DEFAULT 'pending',
+			provider TEXT NOT NULL DEFAULT 'cocoon',
+			status TEXT NOT NULL DEFAULT 'profile_synced',
 			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		);
+		ALTER TABLE openscience_orcid_links ADD COLUMN IF NOT EXISTS provider TEXT NOT NULL DEFAULT 'cocoon';
 	`); err != nil {
 		log.Fatalf("schema init: %v", err)
 	}
@@ -139,6 +143,8 @@ func main() {
 		orcidID:       os.Getenv("ORCID_CLIENT_ID"),
 		orcidSecret:   os.Getenv("ORCID_CLIENT_SECRET"),
 		adminPass:     os.Getenv("COCOON_ADMIN_PASSWORD"),
+		cfToken:       strings.TrimSpace(os.Getenv("CLOUDFLARE_API_TOKEN")),
+		cfZoneID:      strings.TrimSpace(os.Getenv("CLOUDFLARE_ZONE_TAG")),
 		hostname:      hostname,
 		baseDomain:    baseDomain,
 	}
@@ -321,12 +327,11 @@ func (a *app) handleOrcidCallback(w http.ResponseWriter, r *http.Request) {
 	email := fetchOrcidEmail(tok.Orcid, tok.AccessToken)
 	affiliation := fetchOrcidAffiliation(tok.Orcid)
 
-	// If ORCID isn't bound yet, check if an existing Cocoon account shares this verified email
 	if a.getLink(tok.Orcid) == nil && email != "" {
 		if existingDID, existingHandle := a.findCocoonAccountByEmail(email); existingDID != "" {
 			_, _ = a.db.Exec(
-				`INSERT INTO openscience_orcid_links (orcid, did, handle, status)
-				 VALUES ($1, $2, $3, 'profile_synced')
+				`INSERT INTO openscience_orcid_links (orcid, did, handle, provider, status)
+				 VALUES ($1, $2, $3, 'cocoon', 'profile_synced')
 				 ON CONFLICT (orcid) DO NOTHING`,
 				tok.Orcid, existingDID, existingHandle,
 			)
@@ -437,9 +442,9 @@ func (a *app) findCocoonAccountByEmail(email string) (string, string) {
 func (a *app) getLink(orcid string) *orcidLinkRow {
 	var row orcidLinkRow
 	err := a.db.QueryRow(
-		`SELECT orcid, did, handle, status FROM openscience_orcid_links WHERE orcid = $1 LIMIT 1`,
+		`SELECT orcid, did, handle, provider FROM openscience_orcid_links WHERE orcid = $1 LIMIT 1`,
 		orcid,
-	).Scan(&row.Orcid, &row.DID, &row.Handle, &row.Status)
+	).Scan(&row.Orcid, &row.DID, &row.Handle, &row.Provider)
 	if err != nil {
 		return nil
 	}
@@ -447,8 +452,8 @@ func (a *app) getLink(orcid string) *orcidLinkRow {
 }
 
 var (
-	nonLabelRe   = regexp.MustCompile(`[^a-z0-9-]+`)
-	accentRepl   = strings.NewReplacer(
+	nonLabelRe = regexp.MustCompile(`[^a-z0-9-]+`)
+	accentRepl = strings.NewReplacer(
 		"á", "a", "à", "a", "â", "a", "ä", "a", "ã", "a", "å", "a",
 		"é", "e", "è", "e", "ê", "e", "ë", "e",
 		"í", "i", "ì", "i", "î", "i", "ï", "i",
@@ -476,9 +481,38 @@ func sanitizeLabel(raw string) string {
 	return label
 }
 
+func (a *app) isHandleFree(fullHandle string) bool {
+	var count int
+	_ = a.db.QueryRow(`SELECT COUNT(*) FROM actors WHERE lower(handle) = lower($1)`, fullHandle).Scan(&count)
+	if count > 0 {
+		return false
+	}
+	_ = a.db.QueryRow(`SELECT COUNT(*) FROM openscience_orcid_links WHERE lower(handle) = lower($1)`, fullHandle).Scan(&count)
+	if count > 0 {
+		return false
+	}
+	if a.cfToken != "" && a.cfZoneID != "" {
+		txtName := "_atproto." + fullHandle
+		req, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(txtName)), nil)
+		req.Header.Set("Authorization", "Bearer "+a.cfToken)
+		client := &http.Client{Timeout: 4 * time.Second}
+		resp, err := client.Do(req)
+		if err == nil {
+			var cf struct {
+				Result []any `json:"result"`
+			}
+			_ = json.NewDecoder(resp.Body).Decode(&cf)
+			_ = resp.Body.Close()
+			if len(cf.Result) > 0 {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func (a *app) resolveAvailableLabel(firstName string) string {
 	base := sanitizeLabel(firstName)
-	client := &http.Client{Timeout: 3 * time.Second}
 	for i := 0; i < 15; i++ {
 		cand := base
 		if i > 0 {
@@ -492,13 +526,8 @@ func (a *app) resolveAvailableLabel(firstName string) string {
 		if len(cand) < minHandleLen || reservedHandles[cand] {
 			continue
 		}
-		full := cand + "." + a.baseDomain
-		resp, err := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.identity.resolveHandle?handle=%s", cocoonInternalURL, url.QueryEscape(full)))
-		if err == nil {
-			_ = resp.Body.Close()
-			if resp.StatusCode == 400 || resp.StatusCode == 404 {
-				return cand
-			}
+		if a.isHandleFree(cand + "." + a.baseDomain) {
+			return cand
 		}
 	}
 	return base
@@ -508,7 +537,7 @@ func friendlyCocoonError(raw string) string {
 	lower := strings.ToLower(raw)
 	switch {
 	case strings.Contains(lower, "email") && (strings.Contains(lower, "exist") || strings.Contains(lower, "taken") || strings.Contains(lower, "use")):
-		return "An account with this email already exists. Use 'Link existing account' below."
+		return "An account with this email already exists."
 	case strings.Contains(lower, "handle") || strings.Contains(lower, "reserved"):
 		return "That handle is unavailable. Please try a different one."
 	case strings.Contains(lower, "password"):
@@ -530,47 +559,78 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		Handle   string `json:"handle"`
-		Password string `json:"password"`
+		ExistingHandle string `json:"existingHandle"`
+		DesiredHandle  string `json:"desiredHandle"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
 		return
 	}
 
-	handle := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(req.Handle, "@")))
-	if !strings.Contains(handle, ".") {
-		handle = handle + "." + a.baseDomain
-	}
-
-	client := &http.Client{Timeout: 8 * time.Second}
-	sBody, _ := json.Marshal(map[string]string{"identifier": handle, "password": req.Password})
-	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
-	if err != nil || sResp.StatusCode != 200 {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Handle or password did not match."})
+	existingHandle := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(req.ExistingHandle, "@")))
+	if existingHandle == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your current Bluesky handle."})
 		return
 	}
-	var sData struct {
-		DID       string `json:"did"`
-		Handle    string `json:"handle"`
-		AccessJwt string `json:"accessJwt"`
+	if !strings.Contains(existingHandle, ".") {
+		existingHandle = existingHandle + ".bsky.social"
 	}
-	_ = json.NewDecoder(sResp.Body).Decode(&sData)
-	_ = sResp.Body.Close()
+
+	client := &http.Client{Timeout: 6 * time.Second}
+	resResp, err := client.Get("https://public.api.bsky.app/xrpc/com.atproto.identity.resolveHandle?handle=" + url.QueryEscape(existingHandle))
+	if err != nil || resResp.StatusCode != 200 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Could not find that Bluesky handle."})
+		return
+	}
+	var resolved struct {
+		DID string `json:"did"`
+	}
+	_ = json.NewDecoder(resResp.Body).Decode(&resolved)
+	_ = resResp.Body.Close()
+	if resolved.DID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Could not resolve that Bluesky account."})
+		return
+	}
+
+	label := sanitizeLabel(strings.TrimSuffix(req.DesiredHandle, "."+a.baseDomain))
+	fullHandle := label + "." + a.baseDomain
+	if !a.isHandleFree(fullHandle) {
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "That @openscience.ph handle is already taken."})
+		return
+	}
+	if a.cfToken == "" || a.cfZoneID == "" {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "DNS handle linking is not configured."})
+		return
+	}
+
+	dnsPayload, _ := json.Marshal(map[string]any{
+		"type":    "TXT",
+		"name":    "_atproto." + fullHandle,
+		"content": fmt.Sprintf(`"did=%s"`, resolved.DID),
+		"ttl":     1,
+	})
+	dReq, _ := http.NewRequest("POST", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", a.cfZoneID), bytes.NewReader(dnsPayload))
+	dReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+	dReq.Header.Set("Content-Type", "application/json")
+	dResp, err := client.Do(dReq)
+	if err != nil || dResp.StatusCode >= 300 {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not create DNS handle record."})
+		return
+	}
+	_ = dResp.Body.Close()
 
 	_, err = a.db.Exec(
-		`INSERT INTO openscience_orcid_links (orcid, did, handle, status)
-		 VALUES ($1, $2, $3, 'profile_synced')
-		 ON CONFLICT (orcid) DO UPDATE SET did = EXCLUDED.did, handle = EXCLUDED.handle, status = 'profile_synced', updated_at = NOW()`,
-		sess.Orcid, sData.DID, sData.Handle,
+		`INSERT INTO openscience_orcid_links (orcid, did, handle, provider, status)
+		 VALUES ($1, $2, $3, 'external', 'profile_synced')
+		 ON CONFLICT (orcid) DO UPDATE SET did = EXCLUDED.did, handle = EXCLUDED.handle, provider = 'external', status = 'profile_synced', updated_at = NOW()`,
+		sess.Orcid, resolved.DID, fullHandle,
 	)
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "That handle is already linked to another ORCID iD."})
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "That Bluesky account is already linked."})
 		return
 	}
 
-	_ = a.syncProfile(client, sData.DID, sData.AccessJwt, sess)
-	writeJSON(w, http.StatusOK, map[string]string{"handle": sData.Handle})
+	writeJSON(w, http.StatusOK, map[string]string{"handle": fullHandle, "provider": "external"})
 }
 
 func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
@@ -612,149 +672,91 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	existing := a.getLink(sess.Orcid)
-	if existing != nil && existing.Status == "profile_synced" {
+	if existing := a.getLink(sess.Orcid); existing != nil {
 		writeJSON(w, http.StatusOK, map[string]string{"handle": existing.Handle})
 		return
 	}
 
-	var did, handle, accessJwt string
 	client := &http.Client{Timeout: 8 * time.Second}
+	invReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.createInviteCode", bytes.NewBufferString(`{"useCount":1}`))
+	invReq.Header.Set("Content-Type", "application/json")
+	invReq.SetBasicAuth("admin", a.adminPass)
+	invResp, err := client.Do(invReq)
+	if err != nil || invResp.StatusCode != 200 {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not prepare your account right now."})
+		return
+	}
+	var invData struct {
+		Code string `json:"code"`
+	}
+	_ = json.NewDecoder(invResp.Body).Decode(&invData)
+	_ = invResp.Body.Close()
 
-	if existing == nil {
-		if _, err := a.db.Exec(
-			`INSERT INTO openscience_orcid_links (orcid, did, handle, status) VALUES ($1, $2, $3, 'pending')`,
-			sess.Orcid, "pending:"+sess.Orcid, "pending:"+sess.Orcid,
-		); err != nil {
-			writeJSON(w, http.StatusConflict, map[string]string{"error": "Account creation is already in progress. Please refresh."})
-			return
+	base := sanitizeLabel(strings.TrimSuffix(req.Handle, "."+a.baseDomain))
+	var did, handle, accessJwt, lastErr string
+	for i := 0; i < 10; i++ {
+		cand := base
+		if i > 0 {
+			suf := fmt.Sprintf("%d", i+1)
+			head := base
+			if len(head) > maxHandleLen-len(suf) {
+				head = head[:maxHandleLen-len(suf)]
+			}
+			cand = strings.TrimRight(head, "-") + suf
 		}
-
-		cleanupPending := true
-		defer func() {
-			if cleanupPending {
-				_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1 AND status = 'pending'`, sess.Orcid)
-			}
-		}()
-
-		invReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.createInviteCode", bytes.NewBufferString(`{"useCount":1}`))
-		invReq.Header.Set("Content-Type", "application/json")
-		invReq.SetBasicAuth("admin", a.adminPass)
-		invResp, err := client.Do(invReq)
-		if err != nil || invResp.StatusCode != 200 {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not prepare your account right now."})
-			return
+		if len(cand) < minHandleLen || reservedHandles[cand] {
+			continue
 		}
-		var invData struct {
-			Code string `json:"code"`
+		fullHandle := cand + "." + a.baseDomain
+		if !a.isHandleFree(fullHandle) {
+			continue
 		}
-		_ = json.NewDecoder(invResp.Body).Decode(&invData)
-		_ = invResp.Body.Close()
-
-		base := sanitizeLabel(strings.TrimSuffix(req.Handle, "."+a.baseDomain))
-		var lastErr string
-		for i := 0; i < 10; i++ {
-			cand := base
-			if i > 0 {
-				suf := fmt.Sprintf("%d", i+1)
-				head := base
-				if len(head) > maxHandleLen-len(suf) {
-					head = head[:maxHandleLen-len(suf)]
-				}
-				cand = strings.TrimRight(head, "-") + suf
-			}
-			if len(cand) < minHandleLen || reservedHandles[cand] {
-				continue
-			}
-			fullHandle := cand + "." + a.baseDomain
-			payload, _ := json.Marshal(map[string]string{
-				"handle":     fullHandle,
-				"email":      email,
-				"password":   req.Password,
-				"inviteCode": invData.Code,
-			})
-			cResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createAccount", "application/json", bytes.NewReader(payload))
-			if err != nil {
-				lastErr = err.Error()
-				continue
-			}
-			bodyBytes, _ := io.ReadAll(cResp.Body)
-			_ = cResp.Body.Close()
-			if cResp.StatusCode == 200 {
-				var created struct {
-					DID       string `json:"did"`
-					Handle    string `json:"handle"`
-					AccessJwt string `json:"accessJwt"`
-				}
-				_ = json.Unmarshal(bodyBytes, &created)
-				did, handle, accessJwt = created.DID, created.Handle, created.AccessJwt
-				break
-			}
-			lastErr = string(bodyBytes)
-			if !strings.Contains(strings.ToLower(lastErr), "handle") && !strings.Contains(strings.ToLower(lastErr), "reserved") {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": friendlyCocoonError(lastErr)})
-				return
-			}
+		payload, _ := json.Marshal(map[string]string{
+			"handle":     fullHandle,
+			"email":      email,
+			"password":   req.Password,
+			"inviteCode": invData.Code,
+		})
+		cResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createAccount", "application/json", bytes.NewReader(payload))
+		if err != nil {
+			lastErr = err.Error()
+			continue
 		}
-		if did == "" {
+		bodyBytes, _ := io.ReadAll(cResp.Body)
+		_ = cResp.Body.Close()
+		if cResp.StatusCode == 200 {
+			var created struct {
+				DID       string `json:"did"`
+				Handle    string `json:"handle"`
+				AccessJwt string `json:"accessJwt"`
+			}
+			_ = json.Unmarshal(bodyBytes, &created)
+			did, handle, accessJwt = created.DID, created.Handle, created.AccessJwt
+			break
+		}
+		lastErr = string(bodyBytes)
+		if !strings.Contains(strings.ToLower(lastErr), "handle") && !strings.Contains(strings.ToLower(lastErr), "reserved") {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": friendlyCocoonError(lastErr)})
 			return
 		}
-
-		cleanupPending = false
-		_, _ = a.db.Exec(
-			`UPDATE openscience_orcid_links SET did = $1, handle = $2, status = 'account_created', updated_at = NOW() WHERE orcid = $3`,
-			did, handle, sess.Orcid,
-		)
-	} else {
-		did, handle = existing.DID, existing.Handle
-		sBody, _ := json.Marshal(map[string]string{"identifier": handle, "password": req.Password})
-		sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
-		if err != nil || sResp.StatusCode != 200 {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Password did not match your existing handle."})
-			return
-		}
-		var sData struct {
-			AccessJwt string `json:"accessJwt"`
-		}
-		_ = json.NewDecoder(sResp.Body).Decode(&sData)
-		_ = sResp.Body.Close()
-		accessJwt = sData.AccessJwt
 	}
-
-	if err := a.syncProfile(client, did, accessJwt, sess); err != nil {
-		// Retry once before failing
-		if err2 := a.syncProfile(client, did, accessJwt, sess); err2 != nil {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Account created, but profile setup needs one more try."})
-			return
-		}
+	if did == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": friendlyCocoonError(lastErr)})
+		return
 	}
 
 	_, _ = a.db.Exec(
-		`UPDATE openscience_orcid_links SET status = 'profile_synced', updated_at = NOW() WHERE orcid = $1`,
-		sess.Orcid,
+		`INSERT INTO openscience_orcid_links (orcid, did, handle, provider, status)
+		 VALUES ($1, $2, $3, 'cocoon', 'profile_synced')
+		 ON CONFLICT (orcid) DO UPDATE SET did = EXCLUDED.did, handle = EXCLUDED.handle, updated_at = NOW()`,
+		sess.Orcid, did, handle,
 	)
+	_ = a.syncProfile(client, did, accessJwt, sess)
 	writeJSON(w, http.StatusOK, map[string]string{"handle": handle})
 }
 
 func (a *app) syncProfile(client *http.Client, did, accessJwt string, sess *sessionPayload) error {
 	orcidURL := "https://orcid.org/" + sess.Orcid
-
-	// Preserve existing avatar/banner/description/links if user already edited their Bluesky profile
-	var existingProfile map[string]any
-	gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", cocoonInternalURL, url.QueryEscape(did)))
-	if gErr == nil && gResp.StatusCode == 200 {
-		var gr struct {
-			Value map[string]any `json:"value"`
-		}
-		_ = json.NewDecoder(gResp.Body).Decode(&gr)
-		_ = gResp.Body.Close()
-		existingProfile = gr.Value
-	}
-	if existingProfile == nil {
-		existingProfile = map[string]any{}
-	}
-
 	var links []map[string]string
 	for _, item := range []struct{ url, title string }{
 		{orcidURL, "ORCID"},
@@ -796,19 +798,19 @@ func (a *app) syncProfile(client *http.Client, did, accessJwt string, sess *sess
 		displayName = displayName[:64]
 	}
 
-	existingProfile["$type"] = "app.bsky.actor.profile"
-	existingProfile["displayName"] = displayName
-	if existingProfile["description"] == nil || existingProfile["description"] == "" {
-		if sess.Affiliation != "" {
-			desc := sess.Affiliation
-			if len(desc) > 256 {
-				desc = desc[:256]
-			}
-			existingProfile["description"] = desc
-		}
+	prof := map[string]any{
+		"$type":       "app.bsky.actor.profile",
+		"displayName": displayName,
 	}
-	if len(links) > 0 && existingProfile["links"] == nil {
-		existingProfile["links"] = links
+	if sess.Affiliation != "" {
+		desc := sess.Affiliation
+		if len(desc) > 256 {
+			desc = desc[:256]
+		}
+		prof["description"] = desc
+	}
+	if len(links) > 0 {
+		prof["links"] = links
 	}
 
 	putBody, _ := json.Marshal(map[string]any{
@@ -816,7 +818,7 @@ func (a *app) syncProfile(client *http.Client, did, accessJwt string, sess *sess
 		"collection": "app.bsky.actor.profile",
 		"rkey":       "self",
 		"validate":   true,
-		"record":     existingProfile,
+		"record":     prof,
 	})
 	pReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.putRecord", bytes.NewReader(putBody))
 	pReq.Header.Set("Content-Type", "application/json")
@@ -826,9 +828,6 @@ func (a *app) syncProfile(client *http.Client, did, accessJwt string, sess *sess
 		return err
 	}
 	_ = pResp.Body.Close()
-	if pResp.StatusCode != 200 {
-		return fmt.Errorf("putRecord status %d", pResp.StatusCode)
-	}
 	return nil
 }
 
@@ -942,13 +941,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
       </div>
-    {{else if and .Link (eq .Link.Status "profile_synced")}}
+    {{else if .Link}}
       <h1>You're all set</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
       <div class="profile-box">
         <div>
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           {{if .Session.Affiliation}}<div class="meta">{{.Session.Affiliation}}</div>{{end}}
+          {{if eq .Link.Provider "external"}}<div class="meta">In Bluesky Settings, set your handle to <strong>{{.Link.Handle}}</strong>.</div>{{end}}
         </div>
         <button type="button" class="copy-btn" id="copyBtn">Copy</button>
       </div>
@@ -966,20 +966,18 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         });
       </script>
     {{else}}
-      <h1>{{if .Link}}Finish setup{{else}}Create your account{{end}}</h1>
+      <h1>Create your account</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
       <form id="claimForm">
-        {{if not .Link}}
-          <label>Handle</label>
-          <div class="handle-row">
-            <input type="text" name="handle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
-            <span class="handle-suffix">.{{.BaseDomain}}</span>
-          </div>
-          {{if .NeedsEmail}}
-            <label>Email
-              <input type="email" name="email" required placeholder="you@university.edu" />
-            </label>
-          {{end}}
+        <label>Handle</label>
+        <div class="handle-row">
+          <input type="text" name="handle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
+          <span class="handle-suffix">.{{.BaseDomain}}</span>
+        </div>
+        {{if .NeedsEmail}}
+          <label>Email
+            <input type="email" name="email" required placeholder="you@university.edu" />
+          </label>
         {{end}}
         <label>Password
           <input type="password" name="password" required minlength="8" placeholder="At least 8 characters" />
@@ -988,56 +986,54 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <input type="checkbox" name="consent" value="true" required />
           <span>Show my name, affiliation, and ORCID on my Bluesky profile.</span>
         </label>
-        <button type="submit" class="btn btn-primary" style="margin-top: 20px;">{{if .Link}}Finish setup{{else}}Create account{{end}}</button>
+        <button type="submit" class="btn btn-primary" style="margin-top: 20px;">Create account</button>
         <div id="err" class="err"></div>
       </form>
-      {{if not .Link}}
-        <form id="linkForm" class="hidden" style="margin-top: 16px;">
-          <label>Existing handle
-            <input type="text" name="handle" required placeholder="name.{{.BaseDomain}}" />
-          </label>
-          <label>Password
-            <input type="password" name="password" required />
-          </label>
-          <button type="submit" class="btn btn-primary" style="margin-top: 16px;">Link account</button>
-          <div id="linkErr" class="err"></div>
-        </form>
-      {{end}}
+      <form id="linkForm" class="hidden" style="margin-top: 8px;">
+        <label>Your current Bluesky handle
+          <input type="text" name="existingHandle" required placeholder="name.bsky.social" />
+        </label>
+        <label>Desired OpenScience.ph handle</label>
+        <div class="handle-row">
+          <input type="text" name="desiredHandle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
+          <span class="handle-suffix">.{{.BaseDomain}}</span>
+        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top: 18px;">Use this handle</button>
+        <div id="linkErr" class="err"></div>
+      </form>
       <div class="footer">
-        {{if not .Link}}<span class="toggle-link" id="toggleLink">Already have an account?</span>{{else}}<span></span>{{end}}
+        <span class="toggle-link" id="toggleLink">I already have a Bluesky account</span>
         <a href="/logout">Sign out</a>
       </div>
       <script>
         const claimForm = document.getElementById('claimForm');
         const linkForm = document.getElementById('linkForm');
         const toggleLink = document.getElementById('toggleLink');
-        if (toggleLink && linkForm) {
-          toggleLink.addEventListener('click', () => {
-            const linking = linkForm.classList.toggle('hidden');
-            claimForm.classList.toggle('hidden', !linking);
-            toggleLink.textContent = linking ? 'Already have an account?' : 'Create a new account instead';
-          });
-          linkForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = e.target.querySelector('button');
-            const err = document.getElementById('linkErr');
-            err.textContent = '';
-            btn.disabled = true;
-            try {
-              const res = await fetch('/api/link-existing', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
-              });
-              const data = await res.json();
-              if (!res.ok) throw new Error(data.error || 'Could not link account');
-              window.location.reload();
-            } catch (ex) {
-              err.textContent = ex.message;
-              btn.disabled = false;
-            }
-          });
-        }
+        toggleLink.addEventListener('click', () => {
+          const linking = linkForm.classList.toggle('hidden');
+          claimForm.classList.toggle('hidden', !linking);
+          toggleLink.textContent = linking ? 'I already have a Bluesky account' : 'Create a new account instead';
+        });
+        linkForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const btn = e.target.querySelector('button');
+          const err = document.getElementById('linkErr');
+          err.textContent = '';
+          btn.disabled = true;
+          try {
+            const res = await fetch('/api/link-existing', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Could not link account');
+            window.location.reload();
+          } catch (ex) {
+            err.textContent = ex.message;
+            btn.disabled = false;
+          }
+        });
         claimForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           const btn = e.target.querySelector('button');

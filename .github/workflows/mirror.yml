@@ -44,146 +44,222 @@ jobs:
           SIZE_FIELD: "PVTF_lADOA4eG_84BS-upzhAYC0M"
           CHAT_WEBHOOK: ${{ secrets.CHAT_WEBHOOK }}
         run: |
+          set -euo pipefail
           NOW=$(date -u +"%Y-%m-%d %H:%M UTC")
-          
-          # Fetch board items
-          echo "Fetching board items..."
-          BOARD_ITEMS=$(gh api graphql -f query='
-            query($project: ID!) {
-              node(id: $project) {
-                ... on ProjectV2 {
-                  items(first: 100) {
-                    nodes {
-                      id
-                      isArchived
-                      fieldValues(first: 10) {
-                        nodes { ... on ProjectV2ItemFieldTextValue { text } }
+
+          # Parse mirror-list.txt into: FULL_ID <TAB> source <TAB> TARGET_IMAGE
+          parse_entries() {
+            while IFS= read -r line || [ -n "$line" ]; do
+              [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+              IFS='|' read -r source target_name <<< "$line"
+              source="$(echo "$source" | xargs)"
+              target_name="$(echo "${target_name:-}" | xargs)"
+              if [ -z "$target_name" ]; then
+                target_name="$(echo "$source" | awk -F"/" '{print $NF}' | cut -d':' -f1)"
+              fi
+              if [[ "$source" == *":"* ]]; then
+                tag="${source##*:}"
+                FULL_ID="$target_name:$tag"
+                TARGET_IMAGE="ghcr.io/pinoyseoul/$target_name:$tag"
+              else
+                FULL_ID="$target_name"
+                TARGET_IMAGE="ghcr.io/pinoyseoul/$target_name"
+              fi
+              printf '%s\t%s\t%s\n' "$FULL_ID" "$source" "$TARGET_IMAGE"
+            done < mirror-list.txt
+          }
+
+          # Resolve the manifest (index) digest for a registry image without pulling layers.
+          image_digest() {
+            docker buildx imagetools inspect "$1" --format '{{json .}}' 2>/dev/null \
+              | jq -rs 'if type == "array" then (.[0].manifest.digest // .[0].digest) else (.manifest.digest // .digest) end // empty' 2>/dev/null \
+              | head -n 1 || true
+          }
+
+          # Fetch board items (paginated, no 100-item ceiling).
+          BOARD_ITEMS='[]'
+          CURSOR=""
+          while :; do
+            if [ -z "$CURSOR" ]; then
+              PAGE=$(gh api graphql -f query='
+                query($project: ID!) {
+                  node(id: $project) {
+                    ... on ProjectV2 {
+                      items(first: 100) {
+                        pageInfo { hasNextPage endCursor }
+                        nodes {
+                          id
+                          isArchived
+                          content {
+                            __typename
+                            ... on DraftIssue { title }
+                            ... on Issue { title }
+                            ... on PullRequest { title }
+                          }
+                          fieldValues(first: 20) {
+                            nodes {
+                              __typename
+                              ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { name } } }
+                              ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
+                            }
+                          }
+                        }
                       }
                     }
                   }
-                }
-              }
-            }' -f project=$PROJECT_ID --jq '.data.node.items.nodes')
-
-          while IFS= read -r line || [ -n "$line" ]; do
-            [[ -z "$line" || "$line" =~ ^# ]] && continue
-            
-            # 1. Parse source | target
-            source=$(echo "$line" | cut -d'|' -f1 | xargs)
-            target_name=$(echo "$line" | cut -d'|' -f2 | xargs)
-            if [ -z "$target_name" ]; then
-                target_name=$(echo $source | awk -F"/" '{print $NF}' | cut -d':' -f1)
-            fi
-
-            # 2. Extract Tag Exactly
-            if [[ "$source" == *":"* ]]; then
-                tag=$(echo $source | awk -F":" '{print $NF}')
-                FULL_ID="$target_name:$tag"
-                TARGET_IMAGE="ghcr.io/pinoyseoul/$target_name:$tag"
+                }' -f project="$PROJECT_ID")
             else
-                FULL_ID="$target_name"
-                TARGET_IMAGE="ghcr.io/pinoyseoul/$target_name"
+              PAGE=$(gh api graphql -f query='
+                query($project: ID!, $cursor: String!) {
+                  node(id: $project) {
+                    ... on ProjectV2 {
+                      items(first: 100, after: $cursor) {
+                        pageInfo { hasNextPage endCursor }
+                        nodes {
+                          id
+                          isArchived
+                          content {
+                            __typename
+                            ... on DraftIssue { title }
+                            ... on Issue { title }
+                            ... on PullRequest { title }
+                          }
+                          fieldValues(first: 20) {
+                            nodes {
+                              __typename
+                              ... on ProjectV2ItemFieldTextValue { text field { ... on ProjectV2FieldCommon { name } } }
+                              ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }' -f project="$PROJECT_ID" -f cursor="$CURSOR")
             fi
+            if [ -z "$PAGE" ] || ! echo "$PAGE" | jq -e '.data.node.items.nodes' >/dev/null 2>&1; then
+              echo "::error::Failed to fetch project board items"
+              exit 1
+            fi
+            PAGE_NODES=$(echo "$PAGE" | jq -c '.data.node.items.nodes')
+            BOARD_ITEMS=$(jq -cn --argjson acc "$BOARD_ITEMS" --argjson page "$PAGE_NODES" '$acc + $page')
+            HAS_NEXT=$(echo "$PAGE" | jq -r '.data.node.items.pageInfo.hasNextPage')
+            CURSOR=$(echo "$PAGE" | jq -r '.data.node.items.pageInfo.endCursor // empty')
+            if [ "$HAS_NEXT" != "true" ] || [ -z "$CURSOR" ]; then break; fi
+          done
+          echo "Fetched $(echo "$BOARD_ITEMS" | jq 'length') board items"
 
+          FAILED=()
+          while IFS=$'\t' read -r FULL_ID source TARGET_IMAGE; do
             echo "::group::Processing $FULL_ID ($source)"
-            
-            # 3. Metadata Inspection
-            UPSTREAM_DIGEST="unknown"
-            IMAGE_SIZE="N/A"
-            echo "Inspecting metadata..."
-            if docker buildx imagetools inspect "$source" --format "{{json .}}" > metadata.raw 2>/dev/null; then
-                if jq -s . metadata.raw >/dev/null 2>&1; then
-                    UPSTREAM_DIGEST=$(jq -s -r 'if type == "array" and length > 0 then .[0].manifest.digest // .[0].digest else .manifest.digest // .digest end' metadata.raw 2>/dev/null || echo "unknown")
-                fi
-            fi
-            rm -f metadata.raw
 
-            LOCAL_DIGEST="none"
-            if docker buildx imagetools inspect "$TARGET_IMAGE" --format "{{json .Manifest}}" > local.raw 2>/dev/null; then
-                 LOCAL_DIGEST=$(jq -r '.digest // "none"' local.raw 2>/dev/null || echo "none")
-            fi
-            rm -f local.raw
-            
-            # 4. Mirror Logic (STRICT: Mirror only the provided tag)
-            if [ "$UPSTREAM_DIGEST" = "$LOCAL_DIGEST" ] && [ "$UPSTREAM_DIGEST" != "unknown" ]; then
+            UPSTREAM_DIGEST="$(image_digest "$source")"
+            LOCAL_DIGEST="$(image_digest "$TARGET_IMAGE")"
+
+            IMAGE_SIZE=""
+            SYNCED=false
+            if [ -n "$UPSTREAM_DIGEST" ] && [ "$UPSTREAM_DIGEST" = "$LOCAL_DIGEST" ]; then
               echo "✅ Match: $FULL_ID"
             else
               echo "🚀 Syncing $FULL_ID..."
-              if docker pull -q "$source"; then
-                docker tag "$source" "$TARGET_IMAGE"
-                docker push "$TARGET_IMAGE"
-                
-                # Get Accurate Uncompressed Size
-                SIZE_BYTES=$(docker image inspect "$source" --format '{{.Size}}' 2>/dev/null || echo "0")
-                if [ "$SIZE_BYTES" != "0" ]; then
-                    IMAGE_SIZE="$(awk "BEGIN {print int($SIZE_BYTES/1048576)}") MB"
-                fi
+              if docker buildx imagetools create --tag "$TARGET_IMAGE" "$source"; then
+                SYNCED=true
               else
-                echo "::error::Failed to pull $source"
+                echo "::error::Failed to mirror $source -> $TARGET_IMAGE"
+                FAILED+=("$source")
                 echo "::endgroup::"
                 continue
               fi
+              if docker pull -q "$source" >/dev/null 2>&1; then
+                SIZE_BYTES=$(docker image inspect "$source" --format '{{.Size}}' 2>/dev/null || echo "0")
+                if [ "$SIZE_BYTES" != "0" ] && [ -n "$SIZE_BYTES" ]; then
+                  IMAGE_SIZE="$(awk "BEGIN {print int($SIZE_BYTES/1048576)} MB")"
+                fi
+                docker rmi "$source" >/dev/null 2>&1 || true
+              fi
             fi
-            
-            # 5. Dashboard Sync
-            ITEM_DATA=$(echo "$BOARD_ITEMS" | jq -c ".[] | select(.fieldValues.nodes[].text? == \"$FULL_ID\")" | head -n 1)
-            ITEM_ID=$(echo "$ITEM_DATA" | jq -r ".id // empty")
-            IS_ARCHIVED=$(echo "$ITEM_DATA" | jq -r ".isArchived // false")
 
-            if [ "$IS_ARCHIVED" = "true" ]; then
-                gh api graphql -f query='mutation($p:ID!,$i:ID!){unarchiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}' -f p=$PROJECT_ID -f i=$ITEM_ID --silent || true
+            # Resolve the existing board item by title (content.title), deduplicating extras.
+            MATCHES=$(echo "$BOARD_ITEMS" | jq -c --arg name "$FULL_ID" '[.[] | select((.content.title // "") == $name)]')
+            MATCH_COUNT=$(echo "$MATCHES" | jq 'length')
+            ITEM_ID=""
+            EXISTING_SIZE=""
+            if [ "$MATCH_COUNT" -gt 0 ]; then
+              PRIMARY=$(echo "$MATCHES" | jq -c 'sort_by([(if .isArchived then 0 else 1 end), ((.fieldValues.nodes[]? | select(.field.name == "Last Sync") | .text) // "")]) | .[-1]')
+              ITEM_ID=$(echo "$PRIMARY" | jq -r '.id')
+              EXISTING_SIZE=$(echo "$PRIMARY" | jq -r 'first(.fieldValues.nodes[]? | select(.field.name == "Package Size") | .text) // ""')
+              PRIMARY_ARCHIVED=$(echo "$PRIMARY" | jq -r '.isArchived')
+              if [ "$PRIMARY_ARCHIVED" = "true" ]; then
+                if ! gh api graphql -f query='mutation($p:ID!,$i:ID!){unarchiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}' -f p="$PROJECT_ID" -f i="$ITEM_ID" >/dev/null; then
+                  echo "::warning::Failed to unarchive board item $FULL_ID ($ITEM_ID)"
+                fi
+              fi
+              while IFS= read -r dup; do
+                DUP_ID=$(echo "$dup" | jq -r '.id')
+                DUP_ARCHIVED=$(echo "$dup" | jq -r '.isArchived')
+                if [ "$DUP_ID" != "$ITEM_ID" ] && [ "$DUP_ARCHIVED" != "true" ]; then
+                  echo "Archiving duplicate board item for $FULL_ID: $DUP_ID"
+                  if ! gh api graphql -f query='mutation($p:ID!,$i:ID!){archiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}' -f p="$PROJECT_ID" -f i="$DUP_ID" >/dev/null; then
+                    echo "::warning::Failed to archive duplicate board item $FULL_ID ($DUP_ID)"
+                  fi
+                fi
+              done < <(echo "$MATCHES" | jq -c '.[]')
             fi
 
             if [ -z "$ITEM_ID" ]; then
-              ITEM_ID=$(gh api graphql -f query='
+              if ! ITEM_ID=$(gh api graphql -f query='
                 mutation($project: ID!, $title: String!) {
                   addProjectV2DraftIssue(input: {projectId: $project, title: $title}) {
                     projectItem { id }
                   }
-                }' -f project=$PROJECT_ID -f title="$FULL_ID" --jq '.data.addProjectV2DraftIssue.projectItem.id' 2>/dev/null || echo "")
+                }' -f project="$PROJECT_ID" -f title="$FULL_ID" --jq '.data.addProjectV2DraftIssue.projectItem.id'); then
+                echo "::error::Failed to create board item for $FULL_ID"
+                echo "::endgroup::"
+                exit 1
+              fi
+              BOARD_ITEMS=$(echo "$BOARD_ITEMS" | jq -c --arg id "$ITEM_ID" --arg title "$FULL_ID" '. + [{id:$id, isArchived:false, content:{title:$title}, fieldValues:{nodes:[]}}]')
             fi
 
-            if [ -n "$ITEM_ID" ]; then
-                SHORT_SHA=$(echo $UPSTREAM_DIGEST | cut -c1-12)
-                gh api graphql -f query='
-                  mutation($p:ID!, $i:ID!, $f1:ID!, $v1:String!, $f2:ID!, $v2:String!, $f3:ID!, $v3:String!) {
-                    m1: updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f1,value:{text:$v1}}){projectV2Item{id}}
-                    m2: updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f2,value:{text:$v2}}){projectV2Item{id}}
-                    m3: updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f3,value:{text:$v3}}){projectV2Item{id}}
-                  }' -f p=$PROJECT_ID -f i=$ITEM_ID -f f1=$SYNC_FIELD -f v1="$NOW" -f f2=$SHA_FIELD -f v2="$SHORT_SHA" -f f3=$SIZE_FIELD -f v3="$IMAGE_SIZE" --silent || true
+            SHORT_SHA=$(echo "$UPSTREAM_DIGEST" | cut -c1-12)
+            if [ -z "$SHORT_SHA" ]; then SHORT_SHA="unknown"; fi
+            FINAL_SIZE="${IMAGE_SIZE:-${EXISTING_SIZE:-N/A}}"
+
+            if ! gh api graphql -f query='
+              mutation($p:ID!,$i:ID!,$f1:ID!,$v1:String!,$f2:ID!,$v2:String!,$f3:ID!,$v3:String!) {
+                m1: updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f1,value:{text:$v1}}){projectV2Item{id}}
+                m2: updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f2,value:{text:$v2}}){projectV2Item{id}}
+                m3: updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f3,value:{text:$v3}}){projectV2Item{id}}
+              }' -f p="$PROJECT_ID" -f i="$ITEM_ID" -f f1="$SYNC_FIELD" -f v1="$NOW" -f f2="$SHA_FIELD" -f v2="$SHORT_SHA" -f f3="$SIZE_FIELD" -f v3="$FINAL_SIZE" >/dev/null; then
+              echo "::error::Failed to update board item for $FULL_ID ($ITEM_ID)"
+              echo "::endgroup::"
+              exit 1
             fi
 
-            docker rmi "$source" "$TARGET_IMAGE" 2>/dev/null || true
+            docker rmi "$TARGET_IMAGE" >/dev/null 2>&1 || true
             echo "::endgroup::"
-            
-          done < mirror-list.txt
+          done < <(parse_entries)
 
-          # 6. Cleanup
+          # Cleanup: archive board items that are no longer in mirror-list.txt.
           echo "Performing board cleanup..."
-          MIRROR_NAMES=$(while read -r line || [ -n "$line" ]; do
-            [[ -z "$line" || "$line" =~ ^# ]] && continue
-            source=$(echo "$line" | cut -d'|' -f1 | xargs)
-            target_name=$(echo "$line" | cut -d'|' -f2 | xargs)
-            if [ -z "$target_name" ]; then
-                target_name=$(echo $source | awk -F"/" "{print \$NF}" | cut -d":" -f1)
+          MIRROR_NAMES=$(parse_entries | cut -f1)
+          while IFS= read -r item; do
+            ITEM_ID=$(echo "$item" | jq -r '.id')
+            ITEM_NAME=$(echo "$item" | jq -r '.content.title // empty')
+            ARCHIVED=$(echo "$item" | jq -r '.isArchived')
+            if [ "$ARCHIVED" = "true" ]; then continue; fi
+            if [ -z "$ITEM_NAME" ]; then continue; fi
+            if ! echo "$MIRROR_NAMES" | grep -Fxq -- "$ITEM_NAME"; then
+              if [ "$ITEM_NAME" != "Core Mirror Engine" ]; then
+                echo "Archiving orphaned item: $ITEM_NAME"
+                if ! gh api graphql -f query='mutation($p:ID!,$i:ID!){archiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}' -f p="$PROJECT_ID" -f i="$ITEM_ID" >/dev/null; then
+                  echo "::warning::Failed to archive orphaned item $ITEM_NAME ($ITEM_ID)"
+                fi
+              fi
             fi
-            # Use exact identity logic as the main loop
-            if [[ "$source" == *":"* ]]; then
-                tag=$(echo $source | awk -F":" '{print $NF}')
-                echo "$target_name:$tag"
-            else
-                echo "$target_name"
-            fi
-          done < mirror-list.txt)
-          
-          echo "$BOARD_ITEMS" | jq -c ".[]" | while read item; do
-            ITEM_NAME=$(echo "$item" | jq -r ".fieldValues.nodes[].text" | grep -v "^$" | head -n 1)
-            ITEM_ID=$(echo "$item" | jq -r ".id")
-            if ! echo "$MIRROR_NAMES" | grep -qx "$ITEM_NAME"; then
-               if [ "$ITEM_NAME" != "Core Mirror Engine" ] && [ -n "$ITEM_NAME" ]; then
-                 echo "Archiving orphaned item: $ITEM_NAME"
-                 gh api graphql -f query='mutation($p:ID!,$i:ID!){archiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}' -f p=$PROJECT_ID -f i=$ITEM_ID --silent || true
-               fi
-            fi
-          done
+          done < <(echo "$BOARD_ITEMS" | jq -c '.[]')
 
+          if [ "${#FAILED[@]}" -gt 0 ]; then
+            echo "::error::Mirror failed for ${#FAILED[@]} image(s): ${FAILED[*]}"
+            exit 1
+          fi
+          echo "Mirror sync complete with no failures."

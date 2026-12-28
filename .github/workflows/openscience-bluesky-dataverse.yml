@@ -154,6 +154,7 @@ jobs:
           desc = " ".join(str(item.get("description") or "").split())
           thumb_url = item.get("image_url") or ""
 
+          affiliations = []
           try:
               ds = fetch_json(f"https://openscience.ph/api/datasets/:persistentId?persistentId={urllib.parse.quote(gid)}")
               lv = ds.get("data", {}).get("latestVersion", {})
@@ -163,10 +164,13 @@ jobs:
                   if f.get("typeName") == "author" and isinstance(f.get("value"), list):
                       for a in f["value"]:
                           aname = (a.get("authorName", {}).get("value") or "").strip()
+                          aff = (a.get("authorAffiliation", {}).get("value") or "").strip()
                           scheme = (a.get("authorIdentifierScheme", {}).get("value") or "").upper()
                           ident = (a.get("authorIdentifier", {}).get("value") or "").strip()
                           if aname:
                               rich_authors.append({"name": first_last(aname), "orcid": ident if scheme == "ORCID" and ident else ""})
+                          if aff and aff not in affiliations:
+                              affiliations.append(aff)
                   elif f.get("typeName") == "dsDescription" and isinstance(f.get("value"), list) and not desc:
                       desc = " ".join(str(f["value"][0].get("dsDescriptionValue", {}).get("value", "")).split())
               if rich_authors:
@@ -199,12 +203,13 @@ jobs:
           if authors:
               lead_with_by = f"{lead} by "
               names_preview, _ = format_authors_and_facets(authors, 0, "")
-              body_summary = word_trunc(desc or title, max(40, 295 - len(lead_with_by) - len(names_preview) - 2))
-              text = f"{lead_with_by}{names_preview}: {body_summary}"
+              aff_str = f" ({affiliations[0]})" if affiliations and affiliations[0].lower() != collection.lower() else ""
+              prefix = f"{lead_with_by}{names_preview}{aff_str}: "
+              text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
               _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
           else:
-              body_summary = word_trunc(desc or title, max(40, 295 - len(lead) - 2))
-              text = f"{lead}: {body_summary}"
+              prefix = f"{lead}: "
+              text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
 
           card_desc = desc or (" · ".join([p for p in [collection, names_preview] if p])) or title
           external = {

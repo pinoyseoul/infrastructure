@@ -181,12 +181,12 @@ jobs:
               if authors:
                   lead_with_by = f"{lead} by "
                   names_preview, _ = format_authors_and_facets(authors, 0, "")
-                  body_summary = word_trunc(desc or title, max(40, 295 - len(lead_with_by) - len(names_preview) - 2))
-                  text = f"{lead_with_by}{names_preview}: {body_summary}"
+                  prefix = f"{lead_with_by}{names_preview}: "
+                  text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
                   _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
               else:
-                  body_summary = word_trunc(desc or title, max(40, 295 - len(lead) - 2))
-                  text = f"{lead}: {body_summary}"
+                  prefix = f"{lead}: "
+                  text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
 
               card_desc = desc or (" · ".join([p for p in [site, names_preview] if p])) or title
               external = {

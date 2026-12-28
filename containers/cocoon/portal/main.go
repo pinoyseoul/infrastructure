@@ -66,6 +66,7 @@ type orcidLinkRow struct {
 
 type app struct {
 	db            *sql.DB
+	pubpubDB      *sql.DB
 	proxy         *httputil.ReverseProxy
 	sessionSecret []byte
 	orcidID       string
@@ -141,8 +142,17 @@ func main() {
 		baseDomain = "openscience.ph"
 	}
 
+	var pubpubDB *sql.DB
+	if ppDSN := strings.TrimSpace(os.Getenv("PUBPUB_DATABASE_URL")); ppDSN != "" {
+		if ppConn, ppErr := sql.Open("postgres", ppDSN); ppErr == nil {
+			pubpubDB = ppConn
+			defer pubpubDB.Close()
+		}
+	}
+
 	a := &app{
 		db:            db,
+		pubpubDB:      pubpubDB,
 		proxy:         proxy,
 		sessionSecret: []byte(os.Getenv("COCOON_SESSION_SECRET")),
 		orcidID:       os.Getenv("ORCID_CLIENT_ID"),
@@ -493,6 +503,18 @@ func (a *app) getLink(orcid string) *orcidLinkRow {
 	return &row
 }
 
+func (a *app) getPubPubProfileURL(orcid string) string {
+	if a.pubpubDB == nil || orcid == "" {
+		return ""
+	}
+	var slug string
+	err := a.pubpubDB.QueryRow(`SELECT COALESCE(slug, '') FROM "Users" WHERE orcid = $1 LIMIT 1`, orcid).Scan(&slug)
+	if err != nil || strings.TrimSpace(slug) == "" {
+		return ""
+	}
+	return "https://journals.openscience.ph/user/" + strings.TrimSpace(slug)
+}
+
 var (
 	nonLabelRe = regexp.MustCompile(`[^a-z0-9-]+`)
 	accentRepl = strings.NewReplacer(
@@ -603,6 +625,7 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ExistingHandle string `json:"existingHandle"`
 		DesiredHandle  string `json:"desiredHandle"`
+		Password       string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
@@ -696,6 +719,27 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeJSON(w, http.StatusConflict, map[string]string{"error": "That Bluesky account is already linked."})
 		return
+	}
+
+	if req.Password != "" {
+		pdsURL := a.resolvePDS("external", resolved.DID)
+		sBody, _ := json.Marshal(map[string]string{"identifier": resolved.DID, "password": req.Password})
+		if sResp, sErr := client.Post(pdsURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody)); sErr == nil && sResp.StatusCode == 200 {
+			var sData struct {
+				AccessJwt string `json:"accessJwt"`
+			}
+			_ = json.NewDecoder(sResp.Body).Decode(&sData)
+			_ = sResp.Body.Close()
+			uBody, _ := json.Marshal(map[string]string{"handle": fullHandle})
+			uReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.identity.updateHandle", bytes.NewReader(uBody))
+			uReq.Header.Set("Content-Type", "application/json")
+			uReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+			if uResp, uErr := client.Do(uReq); uErr == nil {
+				_ = uResp.Body.Close()
+			}
+		} else if sResp != nil {
+			_ = sResp.Body.Close()
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{"handle": fullHandle, "provider": "external"})
@@ -1462,11 +1506,12 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 
 func (a *app) syncProfileOnPDS(client *http.Client, pdsURL, did, accessJwt string, sess *sessionPayload) error {
 	orcidURL := "https://orcid.org/" + sess.Orcid
+	linkItems := []struct{ url, title string }{{orcidURL, "ORCID"}}
+	if ppURL := a.getPubPubProfileURL(sess.Orcid); ppURL != "" {
+		linkItems = append(linkItems, struct{ url, title string }{ppURL, "OpenScience Journals"})
+	}
 	var links []map[string]string
-	for _, item := range []struct{ url, title string }{
-		{orcidURL, "ORCID"},
-		{"https://journals.openscience.ph", "OpenScience Journals"},
-	} {
+	for _, item := range linkItems {
 		recBody, _ := json.Marshal(map[string]any{
 			"repo":       did,
 			"collection": "app.bsky.actor.link",
@@ -1584,8 +1629,10 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var profileBio string
 	var profileAvatar string
 	var profileLinks []profileLinkItem
+	var pubpubProfileURL string
 
 	if sess != nil {
+		pubpubProfileURL = a.getPubPubProfileURL(sess.Orcid)
 		link = a.getLink(sess.Orcid)
 		if link == nil {
 			fields := strings.Fields(sess.Name)
@@ -1656,6 +1703,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		ProfileBio         string
 		ProfileAvatar      string
 		ProfileLinksJSON   string
+		PubPubProfileURL   string
 		Notice             string
 		BaseDomain         string
 		Error              string
@@ -1670,6 +1718,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		ProfileBio:         profileBio,
 		ProfileAvatar:      profileAvatar,
 		ProfileLinksJSON:   string(linksJSONBytes),
+		PubPubProfileURL:   pubpubProfileURL,
 		Notice:             r.URL.Query().Get("notice"),
 		BaseDomain:         a.baseDomain,
 		Error:              r.URL.Query().Get("error"),
@@ -1774,15 +1823,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     {{else if .Link}}
       <div class="topbar">
         <div>
-          <div class="brand-row" style="margin-bottom:4px;">
+          <a class="brand-row" href="https://openscience.ph" style="margin-bottom:4px; text-decoration:none;">
             <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
             <span class="brand-name">OpenScience.ph</span>
-          </div>
+          </a>
           <div class="meta">{{if .Session.Name}}{{.Session.Name}} · {{end}}{{.Session.Orcid}}</div>
         </div>
         <div class="topbar-actions">
           <a class="btn-sm" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">View on Bluesky</a>
-          <a href="https://openscience.ph">Repository</a>
           <a href="/logout">Sign out</a>
         </div>
       </div>
@@ -1792,7 +1840,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
           <div>
             <h2 class="section-title" style="margin-bottom:2px;">{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Password{{end}}</h2>
-            <div class="meta" style="margin-top:0;">{{if eq .Link.Provider "external"}}Used for saving handle, profile, and link changes.{{else}}Used to authorize changes on this page.{{end}}</div>
+            <div class="meta" style="margin-top:0;">{{if eq .Link.Provider "external"}}Used to save changes. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy);">Get App Password</a>{{else}}Used to authorize changes on this page.{{end}}</div>
           </div>
           <input type="password" id="sharedPass" placeholder="Enter password" style="width:220px; margin-top:0;" />
         </div>
@@ -1812,7 +1860,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           </div>
           <div class="actions-end">
             <div id="editErr" class="err" style="margin-top:0; margin-right:auto;"></div>
-            <button type="submit" class="btn-sm">Save handle</button>
+            <button type="submit" class="btn-sm">Save</button>
           </div>
         </form>
       </div>
@@ -1844,7 +1892,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <div class="pill-row">
             <button type="button" class="pill-btn" id="addLinkBtn">+ Add link</button>
             <button type="button" class="pill-btn" id="addOrcidBtn">+ ORCID</button>
-            <button type="button" class="pill-btn" id="addJournalsBtn">+ OpenScience Journals</button>
+            {{if .PubPubProfileURL}}<button type="button" class="pill-btn" id="addJournalsBtn">+ OpenScience Journals</button>{{end}}
           </div>
           <div class="actions-end">
             <div id="profErr" class="err" style="margin-top:0; margin-right:auto;"></div>
@@ -1925,6 +1973,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         const linksContainer = document.getElementById('linksContainer');
         let currentLinks = {{.ProfileLinksJSON}} || [];
         if (!Array.isArray(currentLinks)) currentLinks = [];
+        const orcidURL = 'https://orcid.org/{{.Session.Orcid}}';
+        const journalsURL = '{{.PubPubProfileURL}}';
+        const addOrcidBtn = document.getElementById('addOrcidBtn');
+        const addJournalsBtn = document.getElementById('addJournalsBtn');
+        const refreshPills = () => {
+          if (addOrcidBtn) addOrcidBtn.classList.toggle('hidden', currentLinks.some(l => l.url === orcidURL));
+          if (addJournalsBtn) addJournalsBtn.classList.toggle('hidden', !journalsURL || currentLinks.some(l => l.url === journalsURL));
+        };
         const renderLinks = () => {
           linksContainer.innerHTML = '';
           currentLinks.forEach((item, idx) => {
@@ -1935,13 +1991,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             t.addEventListener('input', () => { currentLinks[idx].title = t.value; });
             const u = document.createElement('input');
             u.type = 'url'; u.placeholder = 'https://...'; u.value = item.url || '';
-            u.addEventListener('input', () => { currentLinks[idx].url = u.value; });
+            u.addEventListener('input', () => { currentLinks[idx].url = u.value; refreshPills(); });
             const rm = document.createElement('button');
             rm.type = 'button'; rm.className = 'btn-outline'; rm.textContent = 'Remove';
             rm.addEventListener('click', () => { currentLinks.splice(idx, 1); renderLinks(); });
             row.append(t, u, rm);
             linksContainer.appendChild(row);
           });
+          refreshPills();
         };
         renderLinks();
 
@@ -1949,20 +2006,22 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           currentLinks.push({ title: '', url: '' });
           renderLinks();
         });
-        document.getElementById('addOrcidBtn').addEventListener('click', () => {
-          const url = 'https://orcid.org/{{.Session.Orcid}}';
-          if (!currentLinks.some(l => l.url === url)) {
-            currentLinks.push({ title: 'ORCID', url });
-            renderLinks();
-          }
-        });
-        document.getElementById('addJournalsBtn').addEventListener('click', () => {
-          const url = 'https://journals.openscience.ph';
-          if (!currentLinks.some(l => l.url === url)) {
-            currentLinks.push({ title: 'OpenScience Journals', url });
-            renderLinks();
-          }
-        });
+        if (addOrcidBtn) {
+          addOrcidBtn.addEventListener('click', () => {
+            if (!currentLinks.some(l => l.url === orcidURL)) {
+              currentLinks.push({ title: 'ORCID', url: orcidURL });
+              renderLinks();
+            }
+          });
+        }
+        if (addJournalsBtn && journalsURL) {
+          addJournalsBtn.addEventListener('click', () => {
+            if (!currentLinks.some(l => l.url === journalsURL)) {
+              currentLinks.push({ title: 'OpenScience Journals', url: journalsURL });
+              renderLinks();
+            }
+          });
+        }
 
         document.getElementById('editHandleForm').addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -2133,6 +2192,9 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <input type="text" name="desiredHandle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
           <span class="handle-suffix">.{{.BaseDomain}}</span>
         </div>
+        <label>Bluesky App Password <span class="hint">(optional, <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy);">Get App Password</a>)</span>
+          <input type="password" name="password" placeholder="Switches your handle automatically" />
+        </label>
         <button type="submit" class="btn btn-primary" style="margin-top: 18px;">Use this handle</button>
         <div id="linkErr" class="err"></div>
       </form>

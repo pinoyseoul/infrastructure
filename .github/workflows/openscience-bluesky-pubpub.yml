@@ -2,7 +2,7 @@ name: OpenScience Bluesky - PubPub
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 */6 * * *'
   workflow_dispatch:
 
 permissions:

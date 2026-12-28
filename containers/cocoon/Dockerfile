@@ -1,16 +1,9 @@
 # ==============================================================================
 # OpenScience.ph Sovereign Cocoon ATProto PDS Container
 # Target: ghcr.io/pinoyseoul/cocoon:latest
-# Base: https://github.com/haileyok/cocoon
+# Base: ghcr.io/haileyok/cocoon:latest
 # ==============================================================================
-FROM golang:1.27.5-bookworm AS cocoon-builder
-
-WORKDIR /src
-RUN git clone --depth 1 https://github.com/haileyok/cocoon.git .
-ENV CGO_CFLAGS="-g -O2 -DHAVE_FDATASYNC=1"
-RUN GIT_VERSION=$(git describe --tags --long --always || echo "dev-local") && \
-    go mod tidy && \
-    go build -ldflags "-X main.Version=$GIT_VERSION" -o /cocoon ./cmd/cocoon
+FROM ghcr.io/haileyok/cocoon:latest AS cocoon-base
 
 FROM golang:1.23-bookworm AS portal-builder
 WORKDIR /portal
@@ -25,7 +18,7 @@ RUN apt-get update && \
 
 WORKDIR /
 RUN mkdir -p /data/cocoon
-COPY --from=cocoon-builder /cocoon /cocoon
+COPY --from=cocoon-base /cocoon /cocoon
 COPY --from=portal-builder /openscience-pds-portal /openscience-pds-portal
 
 ENTRYPOINT ["dumb-init", "--"]

@@ -214,6 +214,12 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 		case "/api/sync-profile":
 			a.handleSyncProfileAPI(w, r)
 			return
+		case "/api/update-profile":
+			a.handleUpdateProfileAPI(w, r)
+			return
+		case "/api/deactivate":
+			a.handleDeactivateAPI(w, r)
+			return
 		case "/api/disconnect":
 			a.handleDisconnectAPI(w, r)
 			return
@@ -877,6 +883,144 @@ func (a *app) handleSyncProfileAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	existing := a.getLink(sess.Orcid)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Profile editing is for Cocoon accounts."})
+		return
+	}
+	var req struct {
+		DisplayName string `json:"displayName"`
+		Description string `json:"description"`
+		Password    string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Password == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password to save profile changes."})
+		return
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
+	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
+	if err != nil || sResp.StatusCode != 200 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+		return
+	}
+	var sData struct {
+		AccessJwt string `json:"accessJwt"`
+	}
+	_ = json.NewDecoder(sResp.Body).Decode(&sData)
+	_ = sResp.Body.Close()
+
+	var prof map[string]any
+	gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", cocoonInternalURL, url.QueryEscape(existing.DID)))
+	if gErr == nil && gResp.StatusCode == 200 {
+		var gr struct {
+			Value map[string]any `json:"value"`
+		}
+		_ = json.NewDecoder(gResp.Body).Decode(&gr)
+		_ = gResp.Body.Close()
+		prof = gr.Value
+	}
+	if prof == nil {
+		prof = map[string]any{}
+	}
+	prof["$type"] = "app.bsky.actor.profile"
+	dn := strings.TrimSpace(req.DisplayName)
+	if len(dn) > 64 {
+		dn = dn[:64]
+	}
+	prof["displayName"] = dn
+	desc := strings.TrimSpace(req.Description)
+	if len(desc) > 256 {
+		desc = desc[:256]
+	}
+	prof["description"] = desc
+
+	putBody, _ := json.Marshal(map[string]any{
+		"repo":       existing.DID,
+		"collection": "app.bsky.actor.profile",
+		"rkey":       "self",
+		"validate":   true,
+		"record":     prof,
+	})
+	pReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.putRecord", bytes.NewReader(putBody))
+	pReq.Header.Set("Content-Type", "application/json")
+	pReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+	pResp, err := client.Do(pReq)
+	if err != nil || pResp.StatusCode != 200 {
+		if pResp != nil {
+			_ = pResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not update profile right now."})
+		return
+	}
+	_ = pResp.Body.Close()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *app) handleDeactivateAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+	existing := a.getLink(sess.Orcid)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No Cocoon account found."})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Password == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your password to deactivate this account."})
+		return
+	}
+
+	client := &http.Client{Timeout: 8 * time.Second}
+	sBody, _ := json.Marshal(map[string]string{"identifier": existing.DID, "password": req.Password})
+	sResp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(sBody))
+	if err != nil || sResp.StatusCode != 200 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Incorrect password."})
+		return
+	}
+	var sData struct {
+		AccessJwt string `json:"accessJwt"`
+	}
+	_ = json.NewDecoder(sResp.Body).Decode(&sData)
+	_ = sResp.Body.Close()
+
+	dReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.deactivateAccount", bytes.NewBufferString(`{}`))
+	dReq.Header.Set("Content-Type", "application/json")
+	dReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+	dResp, err := client.Do(dReq)
+	if err != nil || dResp.StatusCode >= 300 {
+		if dResp != nil {
+			_ = dResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not deactivate account right now."})
+		return
+	}
+	_ = dResp.Body.Close()
+
+	_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func (a *app) handleDisconnectAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -1140,6 +1284,9 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var suggestedLabel string
 	var needsEmail bool
 	var externalPending bool
+	var cocoonEmail string
+	var profileDisplayName string
+	var profileBio string
 
 	if sess != nil {
 		link = a.getLink(sess.Orcid)
@@ -1153,25 +1300,52 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 			needsEmail = sess.Email == ""
 		} else if link.Provider == "external" {
 			externalPending = !a.isExternalHandleActive(link.Handle, link.DID)
+		} else if link.Provider == "cocoon" {
+			_ = a.db.QueryRow(`SELECT COALESCE(email, '') FROM repos WHERE did = $1 LIMIT 1`, link.DID).Scan(&cocoonEmail)
+			client := &http.Client{Timeout: 3 * time.Second}
+			if gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", cocoonInternalURL, url.QueryEscape(link.DID))); gErr == nil && gResp.StatusCode == 200 {
+				var gr struct {
+					Value struct {
+						DisplayName string `json:"displayName"`
+						Description string `json:"description"`
+					} `json:"value"`
+				}
+				_ = json.NewDecoder(gResp.Body).Decode(&gr)
+				_ = gResp.Body.Close()
+				profileDisplayName = gr.Value.DisplayName
+				profileBio = gr.Value.Description
+			}
+			if profileDisplayName == "" {
+				profileDisplayName = sess.Name
+			}
+			if profileBio == "" {
+				profileBio = sess.Affiliation
+			}
 		}
 	}
 
 	data := struct {
-		Session         *sessionPayload
-		Link            *orcidLinkRow
-		SuggestedLabel  string
-		NeedsEmail      bool
-		ExternalPending bool
-		BaseDomain      string
-		Error           string
+		Session            *sessionPayload
+		Link               *orcidLinkRow
+		SuggestedLabel     string
+		NeedsEmail         bool
+		ExternalPending    bool
+		CocoonEmail        string
+		ProfileDisplayName string
+		ProfileBio         string
+		BaseDomain         string
+		Error              string
 	}{
-		Session:         sess,
-		Link:            link,
-		SuggestedLabel:  suggestedLabel,
-		NeedsEmail:      needsEmail,
-		ExternalPending: externalPending,
-		BaseDomain:      a.baseDomain,
-		Error:           r.URL.Query().Get("error"),
+		Session:            sess,
+		Link:               link,
+		SuggestedLabel:     suggestedLabel,
+		NeedsEmail:         needsEmail,
+		ExternalPending:    externalPending,
+		CocoonEmail:        cocoonEmail,
+		ProfileDisplayName: profileDisplayName,
+		ProfileBio:         profileBio,
+		BaseDomain:         a.baseDomain,
+		Error:              r.URL.Query().Get("error"),
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1209,7 +1383,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .btn-orcid { background: #a6ce39; color: #0f172a; }
     .btn-primary { background: var(--navy); color: #fff; }
     label { display: block; margin-top: 16px; font-size: 13px; font-weight: 600; color: var(--slate-900); }
-    input[type="text"], input[type="email"], input[type="password"] { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--slate-200); border-radius: 8px; font-size: 15px; font-family: inherit; }
+    input[type="text"], input[type="email"], input[type="password"], textarea { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--slate-200); border-radius: 8px; font-size: 15px; font-family: inherit; }
     .handle-row { display: flex; align-items: center; margin-top: 6px; }
     .handle-row input { margin-top: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .handle-suffix { background: var(--slate-50); border: 1px solid var(--slate-200); border-left: 0; padding: 10px 12px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; font-size: 14px; color: var(--slate-600); }
@@ -1250,6 +1424,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <div>
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           {{if .Session.Affiliation}}<div class="meta">{{.Session.Affiliation}}</div>{{end}}
+          {{if .CocoonEmail}}<div class="meta">Email: {{.CocoonEmail}}</div>{{end}}
           {{if .ExternalPending}}<div class="meta">In Bluesky Settings &rarr; Handle, enter <strong>{{.Link.Handle}}</strong> and tap Verify.</div>{{end}}
         </div>
         <div style="display:flex; gap:6px; flex-shrink:0;">
@@ -1272,6 +1447,19 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <div id="editErr" class="err"></div>
       </form>
       {{if eq .Link.Provider "cocoon"}}
+        <form id="profileForm" class="hidden" style="margin-bottom: 18px;">
+          <label style="margin-top:0;">Display name
+            <input type="text" name="displayName" value="{{.ProfileDisplayName}}" maxlength="64" required />
+          </label>
+          <label>Bio
+            <textarea name="description" rows="3" maxlength="256">{{.ProfileBio}}</textarea>
+          </label>
+          <label>Confirm password
+            <input type="password" name="password" required placeholder="Your Bluesky password" />
+          </label>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Save profile</button>
+          <div id="profErr" class="err"></div>
+        </form>
         <form id="syncForm" class="hidden" style="margin-bottom: 18px;">
           <label style="margin-top:0;">Confirm password to refresh ORCID links
             <input type="password" name="password" required placeholder="Your Bluesky password" />
@@ -1279,12 +1467,21 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <button type="submit" class="btn btn-primary" style="margin-top:12px;">Sync ORCID profile</button>
           <div id="syncErr" class="err"></div>
         </form>
+        <form id="deactivateForm" class="hidden" style="margin-bottom: 18px;">
+          <label style="margin-top:0;">Confirm password to deactivate this Cocoon account
+            <input type="password" name="password" required placeholder="Your Bluesky password" />
+          </label>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px; background:#b91c1c;">Deactivate account</button>
+          <div id="deactErr" class="err"></div>
+        </form>
       {{end}}
       <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">Open Bluesky</a>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
         {{if eq .Link.Provider "cocoon"}}
+          <span class="toggle-link" id="profToggle">Edit profile</span>
           <span class="toggle-link" id="syncToggle">Sync ORCID</span>
+          <span class="toggle-link" id="deactToggle">Deactivate</span>
         {{else}}
           <span class="toggle-link" id="disconnectBtn">Disconnect</span>
         {{end}}
@@ -1321,6 +1518,31 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             btn.disabled = false;
           }
         });
+        const profToggle = document.getElementById('profToggle');
+        const profForm = document.getElementById('profileForm');
+        if (profToggle && profForm) {
+          profToggle.addEventListener('click', () => profForm.classList.toggle('hidden'));
+          profForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            const err = document.getElementById('profErr');
+            err.textContent = '';
+            btn.disabled = true;
+            try {
+              const res = await fetch('/api/update-profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Could not update profile');
+              window.location.reload();
+            } catch (ex) {
+              err.textContent = ex.message;
+              btn.disabled = false;
+            }
+          });
+        }
         const syncToggle = document.getElementById('syncToggle');
         const syncForm = document.getElementById('syncForm');
         if (syncToggle && syncForm) {
@@ -1339,6 +1561,31 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
               });
               const data = await res.json();
               if (!res.ok) throw new Error(data.error || 'Could not sync profile');
+              window.location.reload();
+            } catch (ex) {
+              err.textContent = ex.message;
+              btn.disabled = false;
+            }
+          });
+        }
+        const deactToggle = document.getElementById('deactToggle');
+        const deactForm = document.getElementById('deactivateForm');
+        if (deactToggle && deactForm) {
+          deactToggle.addEventListener('click', () => deactForm.classList.toggle('hidden'));
+          deactForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            const err = document.getElementById('deactErr');
+            err.textContent = '';
+            btn.disabled = true;
+            try {
+              const res = await fetch('/api/deactivate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Could not deactivate account');
               window.location.reload();
             } catch (ex) {
               err.textContent = ex.message;

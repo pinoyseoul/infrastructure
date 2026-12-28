@@ -756,30 +756,35 @@ func (a *app) syncProfile(client *http.Client, did, accessJwt string, sess *sess
 	}
 
 	var links []map[string]string
-	recBody, _ := json.Marshal(map[string]any{
-		"repo":       did,
-		"collection": "app.bsky.actor.link",
-		"validate":   true,
-		"record": map[string]string{
-			"$type":     "app.bsky.actor.link",
-			"url":       orcidURL,
-			"title":     "ORCID",
-			"createdAt": time.Now().UTC().Format(time.RFC3339),
-		},
-	})
-	lReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
-	lReq.Header.Set("Content-Type", "application/json")
-	lReq.Header.Set("Authorization", "Bearer "+accessJwt)
-	lResp, err := client.Do(lReq)
-	if err == nil && lResp.StatusCode == 200 {
-		var lr struct {
-			URI string `json:"uri"`
-			CID string `json:"cid"`
-		}
-		_ = json.NewDecoder(lResp.Body).Decode(&lr)
-		_ = lResp.Body.Close()
-		if lr.URI != "" {
-			links = append(links, map[string]string{"uri": lr.URI, "cid": lr.CID})
+	for _, item := range []struct{ url, title string }{
+		{orcidURL, "ORCID"},
+		{"https://journals.openscience.ph", "OpenScience Journals"},
+	} {
+		recBody, _ := json.Marshal(map[string]any{
+			"repo":       did,
+			"collection": "app.bsky.actor.link",
+			"validate":   true,
+			"record": map[string]string{
+				"$type":     "app.bsky.actor.link",
+				"url":       item.url,
+				"title":     item.title,
+				"createdAt": time.Now().UTC().Format(time.RFC3339),
+			},
+		})
+		lReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
+		lReq.Header.Set("Content-Type", "application/json")
+		lReq.Header.Set("Authorization", "Bearer "+accessJwt)
+		lResp, err := client.Do(lReq)
+		if err == nil && lResp.StatusCode == 200 {
+			var lr struct {
+				URI string `json:"uri"`
+				CID string `json:"cid"`
+			}
+			_ = json.NewDecoder(lResp.Body).Decode(&lr)
+			_ = lResp.Body.Close()
+			if lr.URI != "" {
+				links = append(links, map[string]string{"uri": lr.URI, "cid": lr.CID})
+			}
 		}
 	}
 

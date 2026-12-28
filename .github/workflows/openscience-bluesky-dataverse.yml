@@ -1,0 +1,112 @@
+name: OpenScience Bluesky - Dataverse
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openscience-bluesky-dataverse
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/.cache/bluesky-dataverse
+          key: bluesky-dataverse-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-dataverse-
+
+      - name: Select next new dataset
+        id: scan
+        shell: python
+        env:
+          SEEN_FILE: ${{ github.workspace }}/.cache/bluesky-dataverse/seen.json
+          SEARCH_URL: https://openscience.ph/api/search?q=*&type=dataset&sort=date&order=desc&per_page=100
+        run: |
+          import json, os, pathlib, urllib.request
+
+          seen_path = pathlib.Path(os.environ["SEEN_FILE"])
+          seen_path.parent.mkdir(parents=True, exist_ok=True)
+
+          first_run = not seen_path.exists()
+          seen = {} if first_run else json.loads(seen_path.read_text(encoding="utf-8"))
+
+          req = urllib.request.Request(
+              os.environ["SEARCH_URL"],
+              headers={"User-Agent": "openscience-bluesky-bot"},
+          )
+          with urllib.request.urlopen(req, timeout=30) as response:
+              payload = json.load(response)
+
+          items = [
+              item for item in payload["data"]["items"]
+              if item.get("type") == "dataset"
+              and item.get("global_id")
+              and item.get("url")
+          ]
+
+          has_new, gid, ver, text = "false", "", "", ""
+
+          if first_run:
+              for item in items:
+                  seen[item["global_id"]] = item.get("versionId")
+              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+          else:
+              pending = [item for item in items if item["global_id"] not in seen]
+              if pending:
+                  item = pending[0]
+                  gid = item["global_id"]
+                  ver = str(item.get("versionId") or "")
+                  title = " ".join(str(item.get("name") or "Untitled dataset").split())
+                  url = item["url"]
+                  prefix = "New dataset on OpenScience.ph: "
+                  room = max(0, 260 - len(prefix) - len(url) - 3)
+                  if len(title) > room:
+                      title = title[:max(0, room - 1)].rstrip() + "…"
+                  text = f"{prefix}{title} — {url}"
+                  has_new = "true"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"has_new={has_new}\n")
+              out.write(f"gid={gid}\n")
+              out.write(f"ver={ver}\n")
+              out.write(f"text={text}\n")
+
+      - name: Post to Cocoon
+        id: post
+        if: steps.scan.outputs.has_new == 'true'
+        uses: cbrgm/bluesky-github-action@v1
+        with:
+          pds-url: https://bluesky.openscience.ph
+          handle: ${{ secrets.BLUESKY_HANDLE }}
+          password: ${{ secrets.BLUESKY_DATAVERSE_APP_PASSWORD }}
+          text: ${{ steps.scan.outputs.text }}
+          enable-embeds: false
+
+      - name: Mark dataset as posted
+        if: steps.post.outcome == 'success'
+        shell: python
+        env:
+          SEEN_FILE: ${{ github.workspace }}/.cache/bluesky-dataverse/seen.json
+          GID: ${{ steps.scan.outputs.gid }}
+          VER: ${{ steps.scan.outputs.ver }}
+        run: |
+          import json, os, pathlib
+          path = pathlib.Path(os.environ["SEEN_FILE"])
+          seen = json.loads(path.read_text(encoding="utf-8"))
+          seen[os.environ["GID"]] = os.environ["VER"]
+          path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.cache/bluesky-dataverse
+          key: bluesky-dataverse-${{ github.run_id }}-${{ github.run_attempt }}

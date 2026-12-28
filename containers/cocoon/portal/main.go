@@ -1396,6 +1396,17 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	prof["description"] = desc
 
+	var oldLinkURIs []string
+	if rawLinks, ok := prof["links"].([]any); ok {
+		for _, item := range rawLinks {
+			if m, ok := item.(map[string]any); ok {
+				if u, _ := m["uri"].(string); u != "" {
+					oldLinkURIs = append(oldLinkURIs, u)
+				}
+			}
+		}
+	}
+
 	if linksJSON != "" {
 		var parsedLinks []profileLinkItem
 		if err := json.Unmarshal([]byte(linksJSON), &parsedLinks); err == nil {
@@ -1461,6 +1472,24 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = pResp.Body.Close()
+	if linksJSON != "" {
+		for _, oldURI := range oldLinkURIs {
+			parts := strings.Split(strings.TrimPrefix(oldURI, "at://"), "/")
+			if len(parts) == 3 && parts[1] == "app.bsky.actor.link" {
+				delBody, _ := json.Marshal(map[string]string{
+					"repo":       existing.DID,
+					"collection": "app.bsky.actor.link",
+					"rkey":       parts[2],
+				})
+				dReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.deleteRecord", bytes.NewReader(delBody))
+				dReq.Header.Set("Content-Type", "application/json")
+				dReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+				if dResp, dErr := client.Do(dReq); dErr == nil {
+					_ = dResp.Body.Close()
+				}
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

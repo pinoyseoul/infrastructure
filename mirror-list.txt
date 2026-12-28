@@ -52,4 +52,3 @@ chrislusf/seaweedfs:latest | seaweedfs
 postgres:14-alpine | postgres
 rabbitmq:3.13-alpine | rabbitmq
 solr:9 | solr
-ghcr.io/haileyok/cocoon:latest | cocoon

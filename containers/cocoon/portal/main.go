@@ -22,6 +22,7 @@ import (
 	"os/signal"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -74,8 +75,12 @@ type app struct {
 	adminPass     string
 	cfToken       string
 	cfZoneID      string
+	cfZoneCache   map[string]string
+	cfZoneMu      sync.RWMutex
 	hostname      string
 	baseDomain    string
+	extraDomains  []string
+	allowedOrcids map[string]bool
 }
 
 func main() {
@@ -137,9 +142,26 @@ func main() {
 	if hostname == "" {
 		hostname = "bluesky.openscience.ph"
 	}
-	baseDomain := strings.TrimPrefix(strings.TrimSpace(os.Getenv("COCOON_HANDLE_DOMAINS")), ".")
-	if baseDomain == "" {
-		baseDomain = "openscience.ph"
+	baseDomain := "openscience.ph"
+	if rawDomains := strings.TrimSpace(os.Getenv("COCOON_HANDLE_DOMAINS")); rawDomains != "" {
+		first := strings.TrimPrefix(strings.TrimSpace(strings.Split(rawDomains, ",")[0]), ".")
+		if first != "" {
+			baseDomain = first
+		}
+	}
+	var extraDomains []string
+	for _, d := range strings.Split(os.Getenv("EXTRA_HANDLE_DOMAINS"), ",") {
+		d = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(d), "."))
+		if d != "" && d != strings.ToLower(baseDomain) {
+			extraDomains = append(extraDomains, d)
+		}
+	}
+	allowedOrcids := map[string]bool{}
+	for _, o := range strings.Split(os.Getenv("EXTRA_DOMAIN_ALLOWED_ORCIDS"), ",") {
+		o = strings.TrimSpace(o)
+		if o != "" {
+			allowedOrcids[o] = true
+		}
 	}
 
 	var pubpubDB *sql.DB
@@ -160,8 +182,11 @@ func main() {
 		adminPass:     os.Getenv("COCOON_ADMIN_PASSWORD"),
 		cfToken:       strings.TrimSpace(os.Getenv("CLOUDFLARE_API_TOKEN")),
 		cfZoneID:      strings.TrimSpace(os.Getenv("CLOUDFLARE_ZONE_TAG")),
+		cfZoneCache:   map[string]string{},
 		hostname:      hostname,
 		baseDomain:    baseDomain,
+		extraDomains:  extraDomains,
+		allowedOrcids: allowedOrcids,
 	}
 
 	mux := http.NewServeMux()
@@ -592,6 +617,90 @@ func sanitizeLabel(raw string) string {
 	return label
 }
 
+func (a *app) allowedDomainsForUser(orcid string) []string {
+	domains := []string{a.baseDomain}
+	if len(a.extraDomains) == 0 {
+		return domains
+	}
+	if len(a.allowedOrcids) > 0 && !a.allowedOrcids[orcid] {
+		return domains
+	}
+	return append(domains, a.extraDomains...)
+}
+
+func (a *app) resolveHandleDomain(rawHandle, requestedDomain, orcid string) (string, string, string) {
+	allowed := a.allowedDomainsForUser(orcid)
+	chosen := a.baseDomain
+	reqDom := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(requestedDomain), "."))
+	for _, d := range allowed {
+		if reqDom != "" && strings.EqualFold(reqDom, d) {
+			chosen = d
+			break
+		}
+	}
+	h := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(rawHandle, "@")))
+	for _, d := range allowed {
+		if strings.HasSuffix(h, "."+d) {
+			if reqDom == "" {
+				chosen = d
+			}
+			h = strings.TrimSuffix(h, "."+d)
+			break
+		}
+	}
+	label := sanitizeLabel(h)
+	return label, chosen, label + "." + chosen
+}
+
+func (a *app) domainOfHandle(handle string) string {
+	h := strings.ToLower(strings.TrimSpace(handle))
+	for _, d := range append([]string{a.baseDomain}, a.extraDomains...) {
+		if strings.HasSuffix(h, "."+d) {
+			return d
+		}
+	}
+	return a.baseDomain
+}
+
+func (a *app) zoneIDForDomain(domain string) string {
+	d := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(domain), "."))
+	if d == "" || strings.EqualFold(d, a.baseDomain) {
+		return a.cfZoneID
+	}
+	a.cfZoneMu.RLock()
+	if z, ok := a.cfZoneCache[d]; ok {
+		a.cfZoneMu.RUnlock()
+		return z
+	}
+	a.cfZoneMu.RUnlock()
+	if a.cfToken == "" {
+		return ""
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	req, _ := http.NewRequest("GET", "https://api.cloudflare.com/client/v4/zones?name="+url.QueryEscape(d), nil)
+	req.Header.Set("Authorization", "Bearer "+a.cfToken)
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode != 200 {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		return ""
+	}
+	defer resp.Body.Close()
+	var res struct {
+		Result []struct {
+			ID string `json:"id"`
+		} `json:"result"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err == nil && len(res.Result) > 0 {
+		a.cfZoneMu.Lock()
+		a.cfZoneCache[d] = res.Result[0].ID
+		a.cfZoneMu.Unlock()
+		return res.Result[0].ID
+	}
+	return ""
+}
+
 func (a *app) isHandleFree(fullHandle string) bool {
 	var count int
 	_ = a.db.QueryRow(`SELECT COUNT(*) FROM actors WHERE lower(handle) = lower($1)`, fullHandle).Scan(&count)
@@ -602,9 +711,10 @@ func (a *app) isHandleFree(fullHandle string) bool {
 	if count > 0 {
 		return false
 	}
-	if a.cfToken != "" && a.cfZoneID != "" {
+	zoneID := a.zoneIDForDomain(a.domainOfHandle(fullHandle))
+	if a.cfToken != "" && zoneID != "" {
 		txtName := "_atproto." + fullHandle
-		req, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(txtName)), nil)
+		req, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", zoneID, url.QueryEscape(txtName)), nil)
 		req.Header.Set("Authorization", "Bearer "+a.cfToken)
 		client := &http.Client{Timeout: 4 * time.Second}
 		resp, err := client.Do(req)
@@ -672,6 +782,7 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		ExistingHandle string `json:"existingHandle"`
 		DesiredHandle  string `json:"desiredHandle"`
+		Domain         string `json:"domain"`
 		Password       string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -721,22 +832,22 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	label := sanitizeLabel(strings.TrimSuffix(req.DesiredHandle, "."+a.baseDomain))
-	fullHandle := label + "." + a.baseDomain
+	_, targetDomain, fullHandle := a.resolveHandleDomain(req.DesiredHandle, req.Domain, sess.Orcid)
 	var cocoonCount int
 	_ = a.db.QueryRow(`SELECT COUNT(*) FROM actors WHERE lower(handle) = lower($1)`, fullHandle).Scan(&cocoonCount)
 	if cocoonCount > 0 {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": "That @openscience.ph handle is already hosted on Cocoon."})
+		writeJSON(w, http.StatusConflict, map[string]string{"error": "That handle is already hosted on Cocoon."})
 		return
 	}
-	if a.cfToken == "" || a.cfZoneID == "" {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "DNS handle linking is not configured."})
+	zoneID := a.zoneIDForDomain(targetDomain)
+	if a.cfToken == "" || zoneID == "" {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "DNS handle linking is not configured for " + targetDomain + "."})
 		return
 	}
 
 	// Upsert _atproto.<handle> TXT record (accommodating retries / same-user merges)
 	txtName := "_atproto." + fullHandle
-	listReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(txtName)), nil)
+	listReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", zoneID, url.QueryEscape(txtName)), nil)
 	listReq.Header.Set("Authorization", "Bearer "+a.cfToken)
 	var existingRecID string
 	if lResp, lErr := client.Do(listReq); lErr == nil {
@@ -759,7 +870,7 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		"ttl":     1,
 	})
 	method := "POST"
-	cfURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", a.cfZoneID)
+	cfURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", zoneID)
 	if existingRecID != "" {
 		method = "PUT"
 		cfURL = cfURL + "/" + existingRecID
@@ -938,6 +1049,7 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		Handle   string `json:"handle"`
+		Domain   string `json:"domain"`
 		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -945,8 +1057,7 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	label := sanitizeLabel(strings.TrimSuffix(req.Handle, "."+a.baseDomain))
-	newHandle := label + "." + a.baseDomain
+	_, targetDomain, newHandle := a.resolveHandleDomain(req.Handle, req.Domain, sess.Orcid)
 	pw := strings.TrimSpace(req.Password)
 	if strings.EqualFold(newHandle, existing.Handle) && (existing.Provider != "external" || pw == "") {
 		writeJSON(w, http.StatusOK, map[string]string{"handle": existing.Handle})
@@ -961,15 +1072,16 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusConflict, map[string]string{"error": "That handle is already in use on Cocoon."})
 			return
 		}
-		if a.cfToken == "" || a.cfZoneID == "" {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "DNS handle linking is not configured."})
+		zoneID := a.zoneIDForDomain(targetDomain)
+		if a.cfToken == "" || zoneID == "" {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "DNS handle linking is not configured for " + targetDomain + "."})
 			return
 		}
 
 		// Create/update new _atproto.<newHandle> TXT record first
 		newTxt := "_atproto." + newHandle
 		var existingRecID string
-		listReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(newTxt)), nil)
+		listReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", zoneID, url.QueryEscape(newTxt)), nil)
 		listReq.Header.Set("Authorization", "Bearer "+a.cfToken)
 		if lResp, lErr := client.Do(listReq); lErr == nil {
 			var cf struct {
@@ -991,7 +1103,7 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 			"ttl":     1,
 		})
 		method := "POST"
-		cfURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", a.cfZoneID)
+		cfURL := fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records", zoneID)
 		if existingRecID != "" {
 			method = "PUT"
 			cfURL = cfURL + "/" + existingRecID
@@ -1027,25 +1139,28 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 
 		// Remove old TXT record after new one is saved (only if handle changed)
 		if !strings.EqualFold(newHandle, existing.Handle) {
+			oldZoneID := a.zoneIDForDomain(a.domainOfHandle(existing.Handle))
 			oldTxt := "_atproto." + existing.Handle
-		oldReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(oldTxt)), nil)
-		oldReq.Header.Set("Authorization", "Bearer "+a.cfToken)
-		if oResp, oErr := client.Do(oldReq); oErr == nil {
-			var cf struct {
-				Result []struct {
-					ID string `json:"id"`
-				} `json:"result"`
-			}
-			_ = json.NewDecoder(oResp.Body).Decode(&cf)
-			_ = oResp.Body.Close()
-			for _, rec := range cf.Result {
-				delReq, _ := http.NewRequest("DELETE", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", a.cfZoneID, rec.ID), nil)
-				delReq.Header.Set("Authorization", "Bearer "+a.cfToken)
-				if delResp, dErr := client.Do(delReq); dErr == nil {
-					_ = delResp.Body.Close()
+			if oldZoneID != "" {
+				oldReq, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", oldZoneID, url.QueryEscape(oldTxt)), nil)
+				oldReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+				if oResp, oErr := client.Do(oldReq); oErr == nil {
+					var cf struct {
+						Result []struct {
+							ID string `json:"id"`
+						} `json:"result"`
+					}
+					_ = json.NewDecoder(oResp.Body).Decode(&cf)
+					_ = oResp.Body.Close()
+					for _, rec := range cf.Result {
+						delReq, _ := http.NewRequest("DELETE", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", oldZoneID, rec.ID), nil)
+						delReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+						if delResp, dErr := client.Do(delReq); dErr == nil {
+							_ = delResp.Body.Close()
+						}
+					}
 				}
 			}
-		}
 		}
 
 		writeJSON(w, http.StatusOK, map[string]string{"handle": newHandle})
@@ -1516,6 +1631,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		Handle   string `json:"handle"`
+		Domain   string `json:"domain"`
 		Email    string `json:"email"`
 		Password string `json:"password"`
 		Consent  bool   `json:"consent"`
@@ -1562,7 +1678,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(invResp.Body).Decode(&invData)
 	_ = invResp.Body.Close()
 
-	base := sanitizeLabel(strings.TrimSuffix(req.Handle, "."+a.baseDomain))
+	base, targetDomain, _ := a.resolveHandleDomain(req.Handle, req.Domain, sess.Orcid)
 	var did, handle, accessJwt, lastErr string
 	for i := 0; i < 10; i++ {
 		cand := base
@@ -1577,7 +1693,7 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 		if len(cand) < minHandleLen || reservedHandles[cand] {
 			continue
 		}
-		fullHandle := cand + "." + a.baseDomain
+		fullHandle := cand + "." + targetDomain
 		if !a.isHandleFree(fullHandle) {
 			continue
 		}
@@ -1817,6 +1933,18 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var extraDomains []string
+	isPrimaryDomain := true
+	if sess != nil {
+		allAllowed := a.allowedDomainsForUser(sess.Orcid)
+		if len(allAllowed) > 1 {
+			extraDomains = allAllowed[1:]
+		}
+		if link != nil {
+			isPrimaryDomain = strings.EqualFold(a.domainOfHandle(link.Handle), a.baseDomain)
+		}
+	}
+
 	linksJSONBytes, _ := json.Marshal(profileLinks)
 	data := struct {
 		Session            *sessionPayload
@@ -1832,6 +1960,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		PubPubProfileURL   string
 		Notice             string
 		BaseDomain         string
+		ExtraDomains       []string
+		IsPrimaryDomain    bool
 		Error              string
 	}{
 		Session:            sess,
@@ -1847,6 +1977,8 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		PubPubProfileURL:   pubpubProfileURL,
 		Notice:             r.URL.Query().Get("notice"),
 		BaseDomain:         a.baseDomain,
+		ExtraDomains:       extraDomains,
+		IsPrimaryDomain:    isPrimaryDomain,
 		Error:              r.URL.Query().Get("error"),
 	}
 
@@ -1924,6 +2056,9 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .handle-row { display: flex; align-items: center; margin-top: 6px; }
     .handle-row input { margin-top: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
     .handle-suffix { background: var(--slate-50); border: 1px solid var(--slate-200); border-left: 0; padding: 10px 12px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; font-size: 14px; color: var(--slate-600); }
+    .handle-suffix-select { background: var(--slate-50); border: 1px solid var(--slate-200); border-left: 0; padding: 10px 10px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; font-size: 14px; color: var(--slate-900); font-family: inherit; cursor: pointer; }
+    .domain-toggle { display: inline-block; margin-top: 6px; font-size: 12px; color: var(--slate-500); cursor: pointer; text-decoration: none; background: none; border: 0; padding: 0; font-family: inherit; }
+    .domain-toggle:hover { color: var(--navy); text-decoration: underline; }
     .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-size: 13px; color: var(--slate-600); font-weight: 400; }
     .consent input { margin-top: 3px; }
     .profile-box { background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -2002,7 +2137,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       </div>
       <div class="page-header">
         <h1 class="page-title">Bluesky Settings</h1>
-        <p class="section-desc" style="margin-bottom:0;">Manage your OpenScience.ph handle and Bluesky profile.</p>
+        <p class="section-desc" style="margin-bottom:0;">{{if .IsPrimaryDomain}}Manage your OpenScience.ph handle and Bluesky profile.{{else}}Manage your Bluesky handle and profile.{{end}}</p>
       </div>
       {{if .Notice}}<div class="ok-banner">{{.Notice}}</div>{{end}}
 
@@ -2059,7 +2194,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 
       <div class="card">
         <h2 class="section-title">Handle</h2>
-        <p class="section-desc">Your OpenScience.ph handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.</p>
+        <p class="section-desc">{{if .IsPrimaryDomain}}Your OpenScience.ph handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.{{else}}Your verified handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.{{end}}</p>
         <div class="profile-box" style="margin-bottom:14px;">
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           <button type="button" class="copy-btn" id="copyBtn">Copy</button>
@@ -2069,7 +2204,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <div class="handle-row">
             <input type="text" name="handle" value="" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" placeholder="yourname" />
             <span class="handle-suffix">.{{.BaseDomain}}</span>
+            {{if .ExtraDomains}}
+              <select name="domain" class="handle-suffix-select hidden" disabled>
+                <option value="{{.BaseDomain}}">.{{.BaseDomain}}</option>
+                {{range .ExtraDomains}}<option value="{{.}}">.{{.}}</option>{{end}}
+              </select>
+            {{end}}
           </div>
+          {{if .ExtraDomains}}<button type="button" class="domain-toggle">Use another domain</button>{{end}}
           <div class="actions-end">
             <div id="editErr" class="err" style="margin-top:0; margin-right:auto;"></div>
             <button type="submit" class="btn-sm">Save</button>
@@ -2398,7 +2540,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <div class="handle-row">
           <input type="text" name="handle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
           <span class="handle-suffix">.{{.BaseDomain}}</span>
+          {{if .ExtraDomains}}
+            <select name="domain" class="handle-suffix-select hidden" disabled>
+              <option value="{{.BaseDomain}}">.{{.BaseDomain}}</option>
+              {{range .ExtraDomains}}<option value="{{.}}">.{{.}}</option>{{end}}
+            </select>
+          {{end}}
         </div>
+        {{if .ExtraDomains}}<button type="button" class="domain-toggle">Use another domain</button>{{end}}
         {{if .NeedsEmail}}
           <label>Email
             <input type="email" name="email" required placeholder="you@university.edu" />
@@ -2422,7 +2571,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <div class="handle-row">
           <input type="text" name="desiredHandle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
           <span class="handle-suffix">.{{.BaseDomain}}</span>
+          {{if .ExtraDomains}}
+            <select name="domain" class="handle-suffix-select hidden" disabled>
+              <option value="{{.BaseDomain}}">.{{.BaseDomain}}</option>
+              {{range .ExtraDomains}}<option value="{{.}}">.{{.}}</option>{{end}}
+            </select>
+          {{end}}
         </div>
+        {{if .ExtraDomains}}<button type="button" class="domain-toggle">Use another domain</button>{{end}}
         <label>Bluesky App Password <span class="hint">(optional, <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy);">Get App Password</a>)</span>
           <input type="password" name="password" placeholder="Switches your handle automatically" />
         </label>
@@ -2496,6 +2652,24 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         });
       </script>
     </div>
+    {{end}}
+    {{if .Session}}
+    <script>
+      document.querySelectorAll('.domain-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var row = btn.previousElementSibling;
+          var span = row && row.querySelector('.handle-suffix');
+          var sel = row && row.querySelector('.handle-suffix-select');
+          if (!span || !sel) return;
+          var usingExtra = sel.classList.contains('hidden');
+          span.classList.toggle('hidden', usingExtra);
+          sel.classList.toggle('hidden', !usingExtra);
+          sel.disabled = !usingExtra;
+          if (!usingExtra) sel.value = '{{.BaseDomain}}';
+          btn.textContent = usingExtra ? 'Use .{{.BaseDomain}}' : 'Use another domain';
+        });
+      });
+    </script>
     {{end}}
     {{if and .Session .Link}}
     <script>

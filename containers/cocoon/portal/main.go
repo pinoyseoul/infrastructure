@@ -1752,13 +1752,21 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .wrap { width: 100%; max-width: {{if and .Session .Link}}660px{{else}}440px{{end}}; margin: 0 auto; }
     .card { background: #fff; border: 1px solid var(--slate-200); border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(10, 25, 47, 0.04); margin-bottom: 16px; }
     .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-    .topbar-actions { display: flex; align-items: center; gap: 14px; font-size: 13px; }
-    .topbar-actions a { color: var(--slate-600); text-decoration: none; }
-    .topbar-actions a:hover { text-decoration: underline; }
-    .btn-sm { padding: 8px 14px; border-radius: 8px; background: var(--navy); color: #fff !important; font-weight: 600; font-size: 13px; text-decoration: none !important; display: inline-flex; align-items: center; border: 0; cursor: pointer; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .topbar-actions a:not(.btn-sm):not(.btn-outline) { color: var(--slate-600); text-decoration: none; }
+    .topbar-actions a:not(.btn-sm):not(.btn-outline):hover { text-decoration: underline; }
+    .btn-sm { height: 36px; padding: 0 14px; border-radius: 8px; background: var(--navy); color: #fff !important; font-weight: 600; font-size: 13px; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
     .btn-sm:disabled { opacity: 0.6; cursor: wait; }
-    .btn-outline { background: #fff; color: var(--slate-900) !important; border: 1px solid var(--slate-200); padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
-    .btn-danger-outline { background: #fff; color: #b91c1c !important; border: 1px solid #fecaca; padding: 7px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-outline { height: 36px; padding: 0 14px; border-radius: 8px; background: #fff; color: var(--slate-900) !important; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 600; text-decoration: none !important; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .btn-outline:hover { background: var(--slate-50); }
+    .btn-danger-ghost { height: 32px; padding: 0 10px; border-radius: 6px; background: transparent; color: #b91c1c; border: 0; font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; flex-shrink: 0; }
+    .btn-danger-ghost:hover { background: #fef2f2; }
+    .auth-bar { background: #f1f5f9; border: 1px solid var(--slate-200); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .danger-zone { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--slate-200); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #f1f5f9; padding: 4px; border-radius: 10px; margin-bottom: 18px; }
+    .tab-btn { border: 0; background: transparent; padding: 8px 10px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--slate-600); cursor: pointer; font-family: inherit; }
+    .tab-btn.active { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(10, 25, 47, 0.08); }
+    .hint { font-weight: 400; color: var(--slate-500); font-size: 12px; }
     .section-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; color: var(--navy); margin: 0 0 14px; }
     .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
     .avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
@@ -1789,7 +1797,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .profile-box { background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .handle-badge { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 700; color: var(--navy); word-break: break-all; }
     .meta { font-size: 13px; color: var(--slate-600); margin-top: 4px; }
-    .copy-btn { background: #fff; border: 1px solid var(--slate-200); color: var(--slate-600); border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
+    .copy-btn { height: 32px; background: #fff; border: 1px solid #cbd5e1; color: var(--slate-900); border-radius: 6px; padding: 0 12px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
     .err { color: #b91c1c; font-size: 13px; margin-top: 12px; }
     .ok-banner { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 13px; padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; }
     details.app-info { margin-top: 14px; font-size: 13px; color: var(--slate-600); }
@@ -1831,39 +1839,10 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         </div>
         <div class="topbar-actions">
           <a class="btn-sm" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">View on Bluesky</a>
-          <a href="/logout">Sign out</a>
+          <a class="btn-outline" href="/logout">Sign out</a>
         </div>
       </div>
       {{if .Notice}}<div class="ok-banner">{{.Notice}}</div>{{end}}
-
-      <div class="card">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-          <div>
-            <h2 class="section-title" style="margin-bottom:2px;">{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Password{{end}}</h2>
-            <div class="meta" style="margin-top:0;">{{if eq .Link.Provider "external"}}Used to save changes. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy);">Get App Password</a>{{else}}Used to authorize changes on this page.{{end}}</div>
-          </div>
-          <input type="password" id="sharedPass" placeholder="Enter password" style="width:220px; margin-top:0;" />
-        </div>
-      </div>
-
-      <div class="card">
-        <h2 class="section-title">Handle</h2>
-        <div class="profile-box" style="margin-bottom:14px;">
-          <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
-          <button type="button" class="copy-btn" id="copyBtn">Copy</button>
-        </div>
-        <form id="editHandleForm">
-          <label style="margin-top:0;">New handle</label>
-          <div class="handle-row">
-            <input type="text" name="handle" value="" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" placeholder="yourname" />
-            <span class="handle-suffix">.{{.BaseDomain}}</span>
-          </div>
-          <div class="actions-end">
-            <div id="editErr" class="err" style="margin-top:0; margin-right:auto;"></div>
-            <button type="submit" class="btn-sm">Save</button>
-          </div>
-        </form>
-      </div>
 
       <div class="card">
         <h2 class="section-title">Profile</h2>
@@ -1876,7 +1855,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
               <img src="" alt="Avatar" class="avatar-img hidden" id="avatarPreview" />
             {{end}}
             <div>
-              <label for="avatarInput" class="btn-outline" style="margin-top:0; display:inline-block;">Change photo</label>
+              <label for="avatarInput" class="btn-outline" style="margin-top:0;">Change photo</label>
               <input type="file" id="avatarInput" name="avatar" accept="image/png,image/jpeg,image/webp" class="hidden" />
               <div class="meta">PNG, JPG, or WebP up to 2 MB</div>
             </div>
@@ -1899,6 +1878,33 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             <button type="submit" class="btn-sm">Save profile</button>
           </div>
         </form>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">Handle</h2>
+        <div class="profile-box" style="margin-bottom:14px;">
+          <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
+          <button type="button" class="copy-btn" id="copyBtn">Copy</button>
+        </div>
+        <form id="editHandleForm">
+          <label style="margin-top:0;">New handle</label>
+          <div class="handle-row">
+            <input type="text" name="handle" value="" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" placeholder="yourname" />
+            <span class="handle-suffix">.{{.BaseDomain}}</span>
+          </div>
+          <div class="actions-end">
+            <div id="editErr" class="err" style="margin-top:0; margin-right:auto;"></div>
+            <button type="submit" class="btn-sm">Save</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="auth-bar">
+        <div>
+          <div style="font-size:13px; font-weight:600; color:var(--navy);">{{if eq .Link.Provider "external"}}Bluesky App Password{{else}}Password{{end}}</div>
+          <div class="meta" style="margin-top:2px;">{{if eq .Link.Provider "external"}}Required to save changes. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy); font-weight:500;">Get App Password</a>{{else}}Required to authorize changes on this page.{{end}}</div>
+        </div>
+        <input type="password" id="sharedPass" placeholder="Enter password" style="width:220px; margin-top:0; background:#fff;" />
       </div>
 
       {{if eq .Link.Provider "cocoon"}}
@@ -1929,20 +1935,18 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       </div>
       {{end}}
 
-      <div class="card">
-        <div class="danger-row">
-          <div>
-            <h2 class="section-title" style="margin-bottom:2px;">{{if eq .Link.Provider "cocoon"}}Deactivate{{else}}Disconnect{{end}}</h2>
-            <div class="meta" style="margin-top:0;">{{if eq .Link.Provider "cocoon"}}Deactivate your Cocoon account on OpenScience.ph.{{else}}Stop using @{{.Link.Handle}} with this ORCID.{{end}}</div>
-          </div>
-          {{if eq .Link.Provider "cocoon"}}
-            <button type="button" class="btn-danger-outline" id="deactBtn">Deactivate</button>
-          {{else}}
-            <button type="button" class="btn-danger-outline" id="disconnectBtn">Disconnect</button>
-          {{end}}
+      <div class="danger-zone">
+        <div>
+          <div style="font-size:13px; font-weight:600; color:var(--slate-900);">{{if eq .Link.Provider "cocoon"}}Deactivate account{{else}}Unlink handle{{end}}</div>
+          <div class="meta" style="margin-top:2px;">{{if eq .Link.Provider "cocoon"}}Deactivate your OpenScience.ph Bluesky account.{{else}}Remove @{{.Link.Handle}} from this ORCID.{{end}}</div>
         </div>
-        <div id="dangerErr" class="err"></div>
+        {{if eq .Link.Provider "cocoon"}}
+          <button type="button" class="btn-danger-ghost" id="deactBtn">Deactivate</button>
+        {{else}}
+          <button type="button" class="btn-danger-ghost" id="disconnectBtn">Unlink</button>
+        {{end}}
       </div>
+      <div id="dangerErr" class="err"></div>
 
       <script>
         const sharedPassEl = document.getElementById('sharedPass');
@@ -2160,8 +2164,12 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
         <span class="brand-name">OpenScience.ph</span>
       </div>
-      <h1>Create your account</h1>
+      <h1>Get your OpenScience.ph handle</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn active" id="tabCreate">Create new account</button>
+        <button type="button" class="tab-btn" id="tabLink">Use existing Bluesky</button>
+      </div>
       <form id="claimForm">
         <label>Handle</label>
         <div class="handle-row">
@@ -2199,18 +2207,23 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <div id="linkErr" class="err"></div>
       </form>
       <div class="footer">
-        <span class="toggle-link" id="toggleLink">I already have a Bluesky account</span>
+        <a href="https://openscience.ph">Back to OpenScience.ph</a>
         <a href="/logout">Sign out</a>
       </div>
       <script>
         const claimForm = document.getElementById('claimForm');
         const linkForm = document.getElementById('linkForm');
-        const toggleLink = document.getElementById('toggleLink');
-        toggleLink.addEventListener('click', () => {
-          const linking = linkForm.classList.toggle('hidden');
-          claimForm.classList.toggle('hidden', !linking);
-          toggleLink.textContent = linking ? 'I already have a Bluesky account' : 'Create a new account instead';
-        });
+        const tabCreate = document.getElementById('tabCreate');
+        const tabLink = document.getElementById('tabLink');
+        const setTab = (mode) => {
+          const isLink = mode === 'link';
+          claimForm.classList.toggle('hidden', isLink);
+          linkForm.classList.toggle('hidden', !isLink);
+          tabCreate.classList.toggle('active', !isLink);
+          tabLink.classList.toggle('active', isLink);
+        };
+        tabCreate.addEventListener('click', () => setTab('create'));
+        tabLink.addEventListener('click', () => setTab('link'));
         linkForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           const btn = e.target.querySelector('button');

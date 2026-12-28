@@ -25,8 +25,7 @@ postgres:15 | postgres
 temporalio/auto-setup:latest | auto-setup
 temporalio/ui:latest | ui
 cloudflare/cloudflared:latest | cloudflared
-containrrr/watchtower | watchtower
-containrrr/watchtower:latest | watchtower-latest
+nickfedor/watchtower:latest | watchtower
 nicolargo/glances:latest-full | glances
 python:3.11-slim | python
 alpine:latest | alpine

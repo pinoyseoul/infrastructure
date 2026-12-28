@@ -195,6 +195,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 		case "/api/link-existing":
 			a.handleLinkExistingAPI(w, r)
 			return
+		case "/api/unlink":
+			a.handleUnlinkAPI(w, r)
+			return
 		case "/logout":
 			a.clearSessionCookie(w)
 			http.Redirect(w, r, "/", http.StatusFound)
@@ -633,6 +636,45 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"handle": fullHandle, "provider": "external"})
 }
 
+func (a *app) handleUnlinkAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		return
+	}
+
+	existing := a.getLink(sess.Orcid)
+	if existing != nil && existing.Provider == "external" && a.cfToken != "" && a.cfZoneID != "" {
+		client := &http.Client{Timeout: 6 * time.Second}
+		txtName := "_atproto." + existing.Handle
+		req, _ := http.NewRequest("GET", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records?type=TXT&name=%s", a.cfZoneID, url.QueryEscape(txtName)), nil)
+		req.Header.Set("Authorization", "Bearer "+a.cfToken)
+		if resp, err := client.Do(req); err == nil {
+			var cf struct {
+				Result []struct {
+					ID string `json:"id"`
+				} `json:"result"`
+			}
+			_ = json.NewDecoder(resp.Body).Decode(&cf)
+			_ = resp.Body.Close()
+			for _, rec := range cf.Result {
+				delReq, _ := http.NewRequest("DELETE", fmt.Sprintf("https://api.cloudflare.com/client/v4/zones/%s/dns_records/%s", a.cfZoneID, rec.ID), nil)
+				delReq.Header.Set("Authorization", "Bearer "+a.cfToken)
+				if dResp, dErr := client.Do(delReq); dErr == nil {
+					_ = dResp.Body.Close()
+				}
+			}
+		}
+	}
+
+	_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -955,6 +997,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.Handle}}" target="_blank" rel="noopener">Open Bluesky</a>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
+        <span class="toggle-link" id="unlinkBtn">Change handle</span>
         <a href="/logout">Sign out</a>
       </div>
       <script>
@@ -963,6 +1006,11 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           await navigator.clipboard.writeText(document.getElementById('handleText').textContent.trim());
           btn.textContent = 'Copied';
           setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        });
+        document.getElementById('unlinkBtn').addEventListener('click', async () => {
+          if (!confirm('Unlink @{{.Link.Handle}} from your ORCID so you can choose a different handle or account?')) return;
+          const res = await fetch('/api/unlink', { method: 'POST' });
+          if (res.ok) window.location.reload();
         });
       </script>
     {{else}}

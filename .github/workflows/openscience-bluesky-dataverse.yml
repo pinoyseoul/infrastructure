@@ -130,6 +130,41 @@ jobs:
                           search_from = idx + len(a["name"])
               return names_text, facets
 
+          def to_hashtag(raw):
+              words = re.findall(r"[A-Za-z0-9]+", str(raw))
+              if not words:
+                  return ""
+              tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
+              if len(tag) < 2 or len(tag) > 28 or tag.isdigit():
+                  return ""
+              return tag
+
+          def append_hashtags(text, facets, raw_tags, max_tags=3):
+              seen_tags, clean_tags = set(), []
+              for rt in raw_tags:
+                  t = to_hashtag(rt)
+                  if t and t.lower() not in seen_tags:
+                      seen_tags.add(t.lower())
+                      clean_tags.append(t)
+              chosen, cur = [], text
+              for t in clean_tags[:max_tags]:
+                  sep = "\n\n" if not chosen else " "
+                  cand = f"{cur}{sep}#{t}"
+                  if len(cand) <= 298:
+                      cur = cand
+                      chosen.append(t)
+              if chosen:
+                  offset = len(text) + 2
+                  for i, t in enumerate(chosen):
+                      b_start = len(cur[:offset].encode("utf-8"))
+                      b_end = b_start + len(f"#{t}".encode("utf-8"))
+                      facets.append({
+                          "index": {"byteStart": b_start, "byteEnd": b_end},
+                          "features": [{"$type": "app.bsky.richtext.facet#tag", "tag": t}],
+                      })
+                      offset += len(f"#{t}") + 1
+              return cur, facets
+
           payload = fetch_json(os.environ["SEARCH_URL"])
           items = [
               it for it in payload.get("data", {}).get("items", [])
@@ -155,6 +190,7 @@ jobs:
           thumb_url = item.get("image_url") or ""
 
           affiliations = []
+          kw_tags, subj_tags = [], []
           try:
               ds = fetch_json(f"https://openscience.ph/api/datasets/:persistentId?persistentId={urllib.parse.quote(gid)}")
               lv = ds.get("data", {}).get("latestVersion", {})
@@ -171,6 +207,13 @@ jobs:
                               rich_authors.append({"name": first_last(aname), "orcid": ident if scheme == "ORCID" and ident else ""})
                           if aff and aff not in affiliations:
                               affiliations.append(aff)
+                  elif f.get("typeName") == "keyword" and isinstance(f.get("value"), list):
+                      for kw in f["value"]:
+                          kv = (kw.get("keywordValue", {}).get("value") or "").strip()
+                          if kv:
+                              kw_tags.append(kv)
+                  elif f.get("typeName") == "subject" and isinstance(f.get("value"), list):
+                      subj_tags.extend([str(s).strip() for s in f["value"] if str(s).strip()])
                   elif f.get("typeName") == "dsDescription" and isinstance(f.get("value"), list) and not desc:
                       desc = " ".join(str(f["value"][0].get("dsDescriptionValue", {}).get("value", "")).split())
               if rich_authors:
@@ -210,6 +253,8 @@ jobs:
           else:
               prefix = f"{lead}: "
               text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
+
+          text, facets = append_hashtags(text, facets, kw_tags or subj_tags)
 
           card_desc = desc or (" · ".join([p for p in [collection, names_preview] if p])) or title
           external = {

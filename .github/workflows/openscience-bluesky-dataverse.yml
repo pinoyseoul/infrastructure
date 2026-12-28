@@ -38,7 +38,7 @@ jobs:
           BOT_DID: did:plc:amaazugxajpddirj2cwp4rcn
           BOT_PASSWORD: ${{ secrets.BLUESKY_DATAVERSE_APP_PASSWORD }}
         run: |
-          import datetime, json, os, pathlib, urllib.parse, urllib.request
+          import datetime, json, os, pathlib, re, urllib.parse, urllib.request
 
           seen_path = pathlib.Path(os.environ["SEEN_FILE"])
           seen_path.parent.mkdir(parents=True, exist_ok=True)
@@ -103,6 +103,8 @@ jobs:
               cut = s[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip(" ,;:")
               return (cut or s[: limit - 1]) + "…"
 
+          ORCID_RE = re.compile(r"^\d{4}-\d{4}-\d{4}-[\dX]{4}$")
+
           def format_authors_and_facets(author_list, start_char_offset, base_text):
               shown = author_list[:2]
               if len(author_list) == 1:
@@ -114,7 +116,8 @@ jobs:
               facets = []
               search_from = 0
               for a in shown:
-                  if a.get("orcid"):
+                  orcid = (a.get("orcid") or "").strip().upper()
+                  if ORCID_RE.match(orcid):
                       idx = names_text.find(a["name"], search_from)
                       if idx != -1:
                           abs_idx = start_char_offset + idx
@@ -122,7 +125,7 @@ jobs:
                           b_end = b_start + len(a["name"].encode("utf-8"))
                           facets.append({
                               "index": {"byteStart": b_start, "byteEnd": b_end},
-                              "features": [{"$type": "app.bsky.richtext.facet#link", "uri": f"https://orcid.org/{a['orcid']}"}],
+                              "features": [{"$type": "app.bsky.richtext.facet#link", "uri": f"https://orcid.org/{orcid}"}],
                           })
                           search_from = idx + len(a["name"])
               return names_text, facets
@@ -190,22 +193,22 @@ jobs:
                   pass
 
           blob = upload_thumb(thumb_url, jwt)
-          lead = f"New from {collection}" if collection else "New work"
+          lead = f"New from {collection}" if collection else "New research work"
           facets = []
+          names_preview = ""
           if authors:
               lead_with_by = f"{lead} by "
               names_preview, _ = format_authors_and_facets(authors, 0, "")
-              body_summary = word_trunc(desc or title, max(40, 295 - len(lead_with_by) - len(names_preview) - 2))
-              text = f"{lead_with_by}{names_preview}: {body_summary}"
+              text = word_trunc(f"{lead_with_by}{names_preview}.", 295)
               _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
           else:
-              body_summary = word_trunc(desc or title, max(40, 295 - len(lead) - 2))
-              text = f"{lead}: {body_summary}"
+              text = word_trunc(f"{lead}.", 295)
 
+          card_desc = desc or (" · ".join([p for p in [collection, names_preview] if p])) or title
           external = {
               "uri": item["url"],
               "title": word_trunc(title, 300),
-              "description": word_trunc(desc, 280),
+              "description": word_trunc(card_desc, 280),
           }
           if blob:
               external["thumb"] = blob

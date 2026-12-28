@@ -902,7 +902,7 @@ func (a *app) handleLinkExistingAPI(w http.ResponseWriter, r *http.Request) {
 		jwt, errMsg := a.pdsCreateSession(pdsURL, resolved.DID, pw)
 		if errMsg != "" {
 			warning = "Account linked, but Bluesky rejected the App Password: " + errMsg
-		} else if uErr := a.pdsUpdateHandle(pdsURL, jwt, fullHandle); uErr != "" {
+		} else if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, fullHandle); uErr != "" {
 			warning = "Account linked, but Bluesky could not switch handle yet: " + uErr
 		}
 	}
@@ -970,6 +970,18 @@ func (a *app) pdsUpdateHandle(pdsURL, accessJwt, newHandle string) string {
 		return "Could not update handle on Bluesky yet (DNS may still be propagating)."
 	}
 	return ""
+}
+
+func (a *app) pdsUpdateHandleWithRetry(pdsURL, accessJwt, newHandle string) string {
+	var errMsg string
+	for i := 0; i < 3; i++ {
+		time.Sleep(1500 * time.Millisecond)
+		errMsg = a.pdsUpdateHandle(pdsURL, accessJwt, newHandle)
+		if errMsg == "" {
+			return ""
+		}
+	}
+	return errMsg
 }
 
 func (a *app) handleVerifyPasswordAPI(w http.ResponseWriter, r *http.Request) {
@@ -1066,6 +1078,17 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 
 	client := &http.Client{Timeout: 8 * time.Second}
 	if existing.Provider == "external" {
+		if pw == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter and verify your Bluesky App Password first."})
+			return
+		}
+		pdsURL := a.resolvePDS("external", existing.DID)
+		jwt, errMsg := a.pdsCreateSession(pdsURL, existing.DID, pw)
+		if errMsg != "" {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
+			return
+		}
+
 		var cocoonCount int
 		_ = a.db.QueryRow(`SELECT COUNT(*) FROM actors WHERE lower(handle) = lower($1)`, newHandle).Scan(&cocoonCount)
 		if cocoonCount > 0 {
@@ -1118,24 +1141,15 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = dResp.Body.Close()
 
+		if uErr := a.pdsUpdateHandleWithRetry(pdsURL, jwt, newHandle); uErr != "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": uErr})
+			return
+		}
+
 		_, _ = a.db.Exec(
 			`UPDATE openscience_orcid_links SET handle = $1, updated_at = NOW() WHERE orcid = $2`,
 			newHandle, sess.Orcid,
 		)
-
-		// If App Password was provided, also switch handle directly on their external PDS
-		if pw != "" {
-			pdsURL := a.resolvePDS("external", existing.DID)
-			jwt, errMsg := a.pdsCreateSession(pdsURL, existing.DID, pw)
-			if errMsg != "" {
-				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
-				return
-			}
-			if uErr := a.pdsUpdateHandle(pdsURL, jwt, newHandle); uErr != "" {
-				writeJSON(w, http.StatusBadRequest, map[string]string{"error": uErr})
-				return
-			}
-		}
 
 		// Remove old TXT record after new one is saved (only if handle changed)
 		if !strings.EqualFold(newHandle, existing.Handle) {
@@ -1682,7 +1696,8 @@ func (a *app) handleClaimAPI(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(invResp.Body).Decode(&invData)
 	_ = invResp.Body.Close()
 
-	base, targetDomain, _ := a.resolveHandleDomain(req.Handle, req.Domain, sess.Orcid)
+	base := sanitizeLabel(strings.TrimSuffix(req.Handle, "."+a.baseDomain))
+	targetDomain := a.baseDomain
 	var did, handle, accessJwt, lastErr string
 	for i := 0; i < 10; i++ {
 		cand := base
@@ -2236,14 +2251,14 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <div class="handle-row">
             <input type="text" name="handle" value="" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" placeholder="yourname" />
             <span class="handle-suffix">.{{.BaseDomain}}</span>
-            {{if .ExtraDomains}}
+            {{if and .ExtraDomains (eq .Link.Provider "external")}}
               <select name="domain" class="handle-suffix-select hidden" disabled>
                 <option value="{{.BaseDomain}}">.{{.BaseDomain}}</option>
                 {{range .ExtraDomains}}<option value="{{.}}">.{{.}}</option>{{end}}
               </select>
             {{end}}
           </div>
-          {{if .ExtraDomains}}<button type="button" class="domain-toggle">Use another domain</button>{{end}}
+          {{if and .ExtraDomains (eq .Link.Provider "external")}}<button type="button" class="domain-toggle">Use another domain</button>{{end}}
           <div class="actions-end">
             <div id="editErr" class="err" style="margin-top:0; margin-right:auto;"></div>
             <button type="submit" class="btn-sm">Save</button>
@@ -2429,6 +2444,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           const btn = e.target.querySelector('button[type="submit"]');
           const err = document.getElementById('editErr');
           err.textContent = '';
+          if (!getPass()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
           btn.disabled = true;
           try {
             const payload = Object.fromEntries(new FormData(e.target).entries());
@@ -2572,14 +2588,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <div class="handle-row">
           <input type="text" name="handle" value="{{.SuggestedLabel}}" required minlength="3" maxlength="18" pattern="[a-z0-9-]+" />
           <span class="handle-suffix">.{{.BaseDomain}}</span>
-          {{if .ExtraDomains}}
-            <select name="domain" class="handle-suffix-select hidden" disabled>
-              <option value="{{.BaseDomain}}">.{{.BaseDomain}}</option>
-              {{range .ExtraDomains}}<option value="{{.}}">.{{.}}</option>{{end}}
-            </select>
-          {{end}}
         </div>
-        {{if .ExtraDomains}}<button type="button" class="domain-toggle">Use another domain</button>{{end}}
         {{if .NeedsEmail}}
           <label>Email
             <input type="email" name="email" required placeholder="you@university.edu" />

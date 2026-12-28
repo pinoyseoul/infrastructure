@@ -39,8 +39,8 @@ router.get(
 					attributes: ['id', 'subdomain', 'domain', 'title'],
 				},
 			],
-			order: [['createdAt', 'DESC']],
-			limit: 25,
+			order: [['updatedAt', 'DESC']],
+			limit: 50,
 		});
 
 		const baseUrl = process.env.APP_URL || 'https://journals.openscience.ph';
@@ -54,22 +54,29 @@ router.get(
 			ttl: 60,
 		});
 
-		for (const pub of pubs as any[]) {
-			const releaseDates = (pub.releases || [])
-				.map((r: any) => new Date(r.createdAt).getTime())
-				.filter((t: number) => !Number.isNaN(t));
-			const pubDate = pub.customPublishedAt
-				? new Date(pub.customPublishedAt)
-				: releaseDates.length
-					? new Date(Math.min(...releaseDates))
-					: new Date(pub.createdAt);
+		const items = (pubs as any[])
+			.map((pub) => {
+				const releaseDates = (pub.releases || [])
+					.map((r: any) => new Date(r.createdAt).getTime())
+					.filter((t: number) => !Number.isNaN(t));
+				const pubDate = pub.customPublishedAt
+					? new Date(pub.customPublishedAt)
+					: releaseDates.length
+						? new Date(Math.min(...releaseDates))
+						: new Date(pub.createdAt);
+				return { pub, pubDate };
+			})
+			.sort((a, b) => b.pubDate.getTime() - a.pubDate.getTime())
+			.slice(0, 25);
 
+		for (const { pub, pubDate } of items) {
 			feed.item({
 				title: pub.title,
 				description: pub.description || '',
 				url: canonicalPubUrl(pub.community, pub),
 				guid: pub.id,
 				date: pubDate,
+				categories: pub.community?.title ? [pub.community.title] : [],
 			});
 		}
 

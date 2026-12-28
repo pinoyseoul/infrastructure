@@ -878,6 +878,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>OpenScience.ph</title>
+  <link rel="icon" type="image/png" href="https://journals.openscience.ph/static/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -892,13 +893,15 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--slate-50); color: var(--slate-900); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
-    .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--slate-200); border-radius: 14px; padding: 32px; box-shadow: 0 4px 24px rgba(10, 25, 47, 0.06); }
-    h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 22px; font-weight: 700; margin: 0 0 8px; color: var(--navy); }
-    .sub { color: var(--slate-600); font-size: 14px; line-height: 1.55; margin: 0 0 24px; }
-    .btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 12px 16px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 0; cursor: pointer; }
+    .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid var(--slate-200); border-radius: 14px; padding: 32px; box-shadow: 0 4px 20px rgba(10, 25, 47, 0.05); }
+    .brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+    .brand-row img { width: 26px; height: 26px; border-radius: 6px; }
+    .brand-name { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
+    h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 21px; font-weight: 700; margin: 0 0 8px; color: var(--navy); }
+    .sub { color: var(--slate-600); font-size: 14px; line-height: 1.55; margin: 0 0 22px; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 16px; border-radius: 8px; font-weight: 600; font-size: 15px; text-decoration: none; border: 0; cursor: pointer; }
     .btn-orcid { background: #a6ce39; color: #0f172a; }
     .btn-primary { background: var(--navy); color: #fff; }
-    .btn-secondary { background: var(--slate-50); color: var(--navy); border: 1px solid var(--slate-200); margin-top: 10px; }
     label { display: block; margin-top: 16px; font-size: 13px; font-weight: 600; color: var(--slate-900); }
     input[type="text"], input[type="email"], input[type="password"] { width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--slate-200); border-radius: 8px; font-size: 15px; font-family: inherit; }
     .handle-row { display: flex; align-items: center; margin-top: 6px; }
@@ -906,11 +909,12 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .handle-suffix { background: var(--slate-50); border: 1px solid var(--slate-200); border-left: 0; padding: 10px 12px; border-top-right-radius: 8px; border-bottom-right-radius: 8px; font-size: 14px; color: var(--slate-600); }
     .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; font-size: 13px; color: var(--slate-600); font-weight: 400; }
     .consent input { margin-top: 3px; }
-    .profile-box { background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
-    .handle-badge { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 700; color: var(--navy); }
+    .profile-box { background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: 10px; padding: 16px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .handle-badge { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 700; color: var(--navy); word-break: break-all; }
     .meta { font-size: 13px; color: var(--slate-600); margin-top: 4px; }
+    .copy-btn { background: #fff; border: 1px solid var(--slate-200); color: var(--slate-600); border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0; }
     .err { color: #b91c1c; font-size: 13px; margin-top: 12px; }
-    .footer { margin-top: 20px; display: flex; justify-content: space-between; font-size: 13px; color: var(--slate-500); }
+    .footer { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--slate-200); display: flex; justify-content: space-between; font-size: 13px; color: var(--slate-500); }
     .footer a, .toggle-link { color: var(--slate-600); text-decoration: none; cursor: pointer; }
     .footer a:hover, .toggle-link:hover { text-decoration: underline; }
     .hidden { display: none; }
@@ -918,11 +922,18 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 </head>
 <body>
   <main class="card">
+    <div class="brand-row">
+      <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
+      <span class="brand-name">OpenScience.ph</span>
+    </div>
     {{if not .Session}}
-      <h1>OpenScience.ph</h1>
-      <p class="sub">Sign in with ORCID to get your <strong>@name.{{.BaseDomain}}</strong> Bluesky account.</p>
+      <h1>Bluesky for Researchers</h1>
+      <p class="sub">Sign in with ORCID to get your <strong>@name.{{.BaseDomain}}</strong> account.</p>
       {{if .Error}}<p class="err">Sign-in could not be completed. Please try again.</p>{{end}}
-      <a class="btn btn-orcid" href="/auth/orcid">Continue with ORCID</a>
+      <a class="btn btn-orcid" href="/auth/orcid">
+        <svg width="18" height="18" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="128" fill="#0f172a"/><path d="M86.3 186.2H70.9V79.1h15.4v107.1zM108.9 79.1h41.6c39.6 0 57 28.3 57 53.6 0 27.5-21.5 53.6-56.8 53.6h-41.8V79.1zm15.4 93.3h24.5c34.9 0 42.9-26.5 42.9-39.7C191.7 111.2 178 93 148 93h-23.7v79.4zM88.7 56.8c0 5.5-4.5 10.1-10.1 10.1s-10.1-4.6-10.1-10.1c0-5.6 4.5-10.1 10.1-10.1s10.1 4.6 10.1 10.1z" fill="#a6ce39"/></svg>
+        Continue with ORCID
+      </a>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
       </div>
@@ -930,15 +941,25 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       <h1>You're all set</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
       <div class="profile-box">
-        <div class="handle-badge">@{{.Link.Handle}}</div>
-        {{if .Session.Affiliation}}<div class="meta">{{.Session.Affiliation}}</div>{{end}}
+        <div>
+          <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
+          {{if .Session.Affiliation}}<div class="meta">{{.Session.Affiliation}}</div>{{end}}
+        </div>
+        <button type="button" class="copy-btn" id="copyBtn">Copy</button>
       </div>
       <a class="btn btn-primary" href="https://bsky.app/profile/{{.Link.Handle}}" target="_blank" rel="noopener">Open Bluesky</a>
-      <a class="btn btn-secondary" href="https://openscience.ph">Back to OpenScience.ph</a>
       <div class="footer">
-        <span>ORCID {{.Session.Orcid}}</span>
+        <a href="https://openscience.ph">Back to OpenScience.ph</a>
         <a href="/logout">Sign out</a>
       </div>
+      <script>
+        document.getElementById('copyBtn').addEventListener('click', async () => {
+          const btn = document.getElementById('copyBtn');
+          await navigator.clipboard.writeText(document.getElementById('handleText').textContent.trim());
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        });
+      </script>
     {{else}}
       <h1>{{if .Link}}Finish setup{{else}}Create your account{{end}}</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>

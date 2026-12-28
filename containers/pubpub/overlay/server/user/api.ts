@@ -15,6 +15,7 @@ import { Op } from 'sequelize';
 import { Collection, Community, Member, Pub, User } from '../models';
 import { getPermissions } from './permissions';
 import { createUser, getSuggestedEditsUserInfo, updateUser } from './queries';
+import { getCocoonConfig, provisionCocoonForUser } from 'server/atproto/cocoon';
 
 const ORCID_ID_REGEX = /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/;
 
@@ -122,6 +123,11 @@ router.post('/api/users', async (req, res) => {
 				},
 			);
 			return res.status(403).json(ACCOUNT_RESTRICTED_MESSAGE);
+		}
+		if (typeof req.body?.password === 'string' && req.body.password.length >= 8 && getCocoonConfig().configured) {
+			provisionCocoonForUser(newUser, req.body.password).catch((err) => {
+				console.warn('[atproto] Auto-provision on signup skipped/failed:', err?.message || err);
+			});
 		}
 		passport.authenticate('local')(req, res, () => {
 			setCacheCookie(req, res, newUser);

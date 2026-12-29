@@ -4,7 +4,7 @@ import { Router } from 'express';
 import { Op } from 'sequelize';
 
 import Html from 'server/Html';
-import { Community, ScopeSummary, SpamTag } from 'server/models';
+import { Community, LandingPageFeature, ScopeSummary, SpamTag } from 'server/models';
 import { handleErrors } from 'server/utils/errors';
 import { getInitialData } from 'server/utils/initData';
 import { hostIsValid } from 'server/utils/routes';
@@ -66,8 +66,21 @@ router.get('/', (req, res, next) => {
 		},
 	});
 
-	return Promise.all([getInitialData(req), getActiveCommunities])
-		.then(([initialData, activeCommunitiesData]) => {
+	const getPinnedFeatures = LandingPageFeature.findAll({
+		where: { communityId: { [Op.ne]: null } },
+		attributes: ['communityId', 'rank'],
+		order: [['rank', 'ASC']],
+		raw: true,
+	}).catch(() => [] as Array<{ communityId: string | null; rank: string }>);
+
+	return Promise.all([getInitialData(req), getActiveCommunities, getPinnedFeatures])
+		.then(([initialData, activeCommunitiesData, pinnedFeatures]) => {
+			const pinnedRank = new Map<string, number>();
+			pinnedFeatures.forEach((f, idx) => {
+				if (f.communityId && !pinnedRank.has(f.communityId)) {
+					pinnedRank.set(f.communityId, idx);
+				}
+			});
 			const communities = activeCommunitiesData
 				.map((c) => {
 					const json = c.toJSON() as any;
@@ -80,13 +93,20 @@ router.get('/', (req, res, next) => {
 						(summary.submissions || 0);
 					return json;
 				})
-				.filter((c) => c.subdomain !== 'journals' && c.isFeatured !== false)
+				.filter((c) => c.subdomain !== 'journals' && (c.isFeatured !== false || pinnedRank.has(c.id)))
 				.sort((a, b) => b.activityScore - a.activityScore);
 
 			const today = new Date();
 			const daySeed =
 				today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
-			const shuffled = seededShuffle(communities, daySeed);
+			const pinned = communities
+				.filter((c) => pinnedRank.has(c.id))
+				.sort((a, b) => (pinnedRank.get(a.id) ?? 0) - (pinnedRank.get(b.id) ?? 0));
+			const rest = seededShuffle(
+				communities.filter((c) => !pinnedRank.has(c.id)),
+				daySeed,
+			);
+			const ordered = [...pinned, ...rest];
 
 			return renderToNodeStream(
 				res,
@@ -95,7 +115,7 @@ router.get('/', (req, res, next) => {
 					initialData={initialData}
 					viewData={{
 						exploreData: {
-							communities: shuffled,
+							communities: ordered,
 						},
 					}}
 					headerComponents={generateMetaComponents({

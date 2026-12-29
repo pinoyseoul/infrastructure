@@ -111,22 +111,13 @@ const Footer = (props: Props) => {
 				<div className="container" style={{ maxWidth: '1240px', margin: '0 auto', padding: '0 24px' }}>
 					<div className="row" style={{ display: 'flex', flexWrap: 'wrap', gap: '32px', marginBottom: '36px' }}>
 						<div style={{ flex: '1 1 360px' }}>
-							<h4 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>OpenScience.ph</h4>
+							<h4 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>OpenScience.ph Journals</h4>
 							<p style={{ color: '#94a3b8', fontSize: '13.5px', lineHeight: 1.6, marginBottom: '10px' }}>
-								An open scholarship repository and digital preservation commons stewarded by OBRA Incorporated in collaboration with Philippine higher education institutions.
+								An open scholarship publishing commons stewarded by OBRA Incorporated in collaboration with Philippine higher education institutions.
 							</p>
 							<p style={{ color: '#64748b', fontSize: '13px', lineHeight: 1.6 }}>
-								Advancing institutional research discoverability, sovereign preservation, and permanent diamond open access.
+								Advancing institutional research discoverability, long-term archival preservation, and permanent diamond open access.
 							</p>
-						</div>
-						<div style={{ flex: '1 1 240px' }}>
-							<h4 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>Repository Standards</h4>
-							<ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', lineHeight: '26px', color: '#94a3b8' }}>
-								<li style={{ display: 'block' }}>Persistent Resolvable Identifiers</li>
-								<li style={{ display: 'block' }}>Standardized Bibliographic Metadata</li>
-								<li style={{ display: 'block' }}>FAIR Research Data Principles</li>
-								<li style={{ display: 'block' }}>Diamond Open Access</li>
-							</ul>
 						</div>
 						<div style={{ flex: '1 1 200px' }}>
 							<h4 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>Platform</h4>
@@ -141,7 +132,7 @@ const Footer = (props: Props) => {
 						<div style={{ flex: '1 1 240px' }}>
 							<h4 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>Institutional Inquiries</h4>
 							<p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.6, marginBottom: '14px' }}>
-								For university partnerships, library onboarding, or collection inquiries:
+								For university partnerships, library onboarding, or journal inquiries:
 							</p>
 							<a href="https://openscience.ph/contact.xhtml" style={{ display: 'inline-block', background: '#d97706', color: '#ffffff', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Contact Us &rarr;</a>
 						</div>

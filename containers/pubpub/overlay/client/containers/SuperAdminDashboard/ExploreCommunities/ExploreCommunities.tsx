@@ -236,7 +236,7 @@ const ExploreCommunitiesInner = ({
 			<div className="admin-stats">
 				<div className="stat">
 					<span className="stat-number">{totalCount}</span>
-					<span className="stat-label">Non-spam communities</span>
+					<span className="stat-label">Non-spam journals</span>
 				</div>
 				<div className="stat">
 					<span className="stat-number">{featuredCount}</span>
@@ -274,7 +274,7 @@ const ExploreCommunitiesInner = ({
 			</div>
 
 			<div className="admin-result-count">
-				Showing {sorted.length} communit{sorted.length === 1 ? 'y' : 'ies'}
+				Showing {sorted.length} journal{sorted.length === 1 ? '' : 's'}
 			</div>
 
 			{/* Table */}
@@ -283,7 +283,7 @@ const ExploreCommunitiesInner = ({
 					<tr>
 						<th className="col-featured">Featured</th>
 						<th className="col-title sortable" onClick={() => handleSort('title')}>
-							Community{sortIcon('title')}
+							Journal{sortIcon('title')}
 						</th>
 						<th className="col-pubs sortable" onClick={() => handleSort('pubs')}>
 							Articles{sortIcon('pubs')}

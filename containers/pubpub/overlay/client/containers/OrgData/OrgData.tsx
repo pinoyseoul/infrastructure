@@ -1155,11 +1155,11 @@ const CommunityAutocomplete = ({
 	const handleChange = (val: string) => {
 		setQuery(val);
 		if (debounceRef.current) clearTimeout(debounceRef.current);
-		// Extract subdomain from PubPub URLs
+		// Extract subdomain from OpenScience.ph or PubPub URLs
 		let searchTerm = val.trim();
 		try {
 			const url = new URL(searchTerm);
-			const subMatch = url.hostname.match(/^([^.]+)\.pubpub\.org$/);
+			const subMatch = url.hostname.match(/^([^.]+)\.(?:openscience\.ph|pubpub\.org)$/);
 			if (subMatch) searchTerm = subMatch[1];
 		} catch {
 			// not a URL, use as-is
@@ -1777,44 +1777,6 @@ const SettingsTab = ({ orgData }: Props) => {
 						{saved && <span className="settings-saved-msg">Saved!</span>}
 					</div>
 				</div>
-			</div>
-
-			{/* ─── KF Account ─── */}
-			<div className="settings-section">
-				<h3 className="settings-section-title">
-					KF Account{kfSaved && <span className="settings-saved-msg">Saved!</span>}
-				</h3>
-				<p className="settings-help">
-					The Knowledge Futures account this org bills to. You can move it to another KF
-					Account you belong to.
-				</p>
-				{kfError && (
-					<Callout intent="danger" className="settings-error">
-						{kfError}
-					</Callout>
-				)}
-				{kfAccounts && (
-					<div className="settings-row">
-						<HTMLSelect
-							value={nextKfOrgId}
-							onChange={(e) => setNextKfOrgId(e.target.value)}
-							options={[
-								...(kfAccounts.accounts.some((a) => a.id === kfAccounts.current)
-									? []
-									: [{ value: kfAccounts.current, label: kfAccounts.current }]),
-								...kfAccounts.accounts.map((a) => ({
-									value: a.id,
-									label: a.name,
-								})),
-							]}
-						/>
-						<Button
-							text="Save"
-							disabled={nextKfOrgId === kfAccounts.current}
-							onClick={handleSaveKfAccount}
-						/>
-					</div>
-				)}
 			</div>
 
 			{/* ─── Members ─── */}

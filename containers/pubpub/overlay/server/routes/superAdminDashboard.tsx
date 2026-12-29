@@ -332,11 +332,7 @@ router.delete('/api/superadmin/custom-domains', async (req, res, next) => {
 
 		const community = await Community.findByPk(communityId);
 		if (!community) {
-			throw new NotFoundError(
-				new Error(
-					`Journal "${identifier}" not found. Create the journal first at /community/create before attaching a custom domain.`,
-				),
-			);
+			throw new NotFoundError(new Error(`Journal "${communityId}" not found.`));
 		}
 
 		if (community.domain && isCloudflareConfigured()) {

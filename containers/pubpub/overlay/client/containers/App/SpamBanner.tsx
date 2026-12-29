@@ -52,7 +52,7 @@ const SpamBanner = (props: Props) => {
 			<div className="spam-banner-component">
 				<Icon icon="info-sign" iconSize={16} />
 				<div className="text">
-					Your community is not yet publicly visible. When you're ready, request approval
+					Your journal is not yet publicly visible. When you're ready, request approval
 					to make it available to all. All features and functionality are available in the
 					meantime, but only logged-in Members can view the journal.
 				</div>
@@ -88,7 +88,7 @@ const SpamBanner = (props: Props) => {
 								<p>
 									New journals must be approved before they are publicly
 									visible. Requesting approval will notify our team to review your
-									community.
+									journal.
 								</p>
 								<p>
 									To help us approve your journal quickly, you can include a
@@ -151,7 +151,7 @@ const SpamBanner = (props: Props) => {
 		<div className="spam-banner-component">
 			<Icon icon="error" iconSize={16} />
 			<div className="text">
-				We have determined that your Community violates OpenScience.ph's{' '}
+				We have determined that your journal violates OpenScience.ph's{' '}
 				<a href="/legal/terms">Terms of Service</a>, and it is now hidden from visitors. If
 				you believe this judgement was made in error, please{' '}
 				<a href="mailto:support@openscience.ph">contact us</a>.

@@ -293,7 +293,7 @@ const ScamFiles = (props: Props) => {
 			<h2>Scam File Removal</h2>
 			<p>
 				Paste the reported scam URL directly from the email (defanged URLs like{' '}
-				<code>hxxps://assets[.]pubpub[.]org/...</code> are supported).
+				<code>hxxps://storage[.]openscience[.]ph/journal-assets/...</code> are supported).
 			</p>
 
 			{!props.cachePurgeConfigured && (
@@ -301,13 +301,6 @@ const ScamFiles = (props: Props) => {
 					Cloudflare cache purge is not configured. Set{' '}
 					<code>CLOUDFLARE_CACHE_PURGE_API_TOKEN</code> and{' '}
 					<code>CLOUDFLARE_ZONE_TAG</code> in environment variables.
-				</Callout>
-			)}
-
-			{!props.cloudFrontConfigured && (
-				<Callout intent={Intent.WARNING} style={{ marginBottom: 20 }}>
-					CloudFront invalidation is not configured. Set{' '}
-					<code>CLOUDFRONT_ASSETS_DISTRIBUTION_ID</code> in environment variables.
 				</Callout>
 			)}
 
@@ -320,7 +313,7 @@ const ScamFiles = (props: Props) => {
 			<div className="url-input-form">
 				<FormGroup label="Scam URL">
 					<InputGroup
-						placeholder="hxxps://assets.pubpub[.]org/gc76xhm9/instafollowers-31760624050613.html"
+						placeholder="hxxps://storage.openscience[.]ph/journal-assets/c.../u.../file.html"
 						value={url}
 						onChange={(e) => {
 							setUrl(e.target.value);

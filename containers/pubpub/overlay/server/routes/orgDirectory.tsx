@@ -19,12 +19,10 @@ router.get('/orgs', async (req, res, next) => {
 	try {
 		const initialData = await getInitialData(req);
 
-		// Org directory is only visible to superadmins during private rollout
-		if (!initialData.loginData.isSuperAdmin) {
-			throw new ForbiddenError();
-		}
-
-		const orgs = await getAllOrgsForDirectory();
+		const allOrgs = await getAllOrgsForDirectory();
+		const orgs = initialData.loginData.isSuperAdmin
+			? allOrgs
+			: allOrgs.filter((org: any) => org.isActive && !org.isPrivate);
 
 		return renderToNodeStream(
 			res,

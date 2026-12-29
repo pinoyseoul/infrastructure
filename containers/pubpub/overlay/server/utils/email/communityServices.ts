@@ -5,9 +5,9 @@ import { sendEmail } from './transport';
 export const sendServicesInquiryEmail = ({ contactEmail, additionalDetails, selections }) => {
 	return sendEmail({
 		to: ['admin@openscience.ph'],
-		subject: 'Community Services Form Submission',
+		subject: 'Journal Services Form Submission',
 		text: stripIndent(`
-			A Community Services inquiry was submitted:
+			A Journal Services inquiry was submitted:
 			
 			Contact Email: ${contactEmail},
 			

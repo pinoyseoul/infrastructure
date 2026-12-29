@@ -173,7 +173,7 @@ const Footer = (props: Props) => {
 							</div>
 							<ul className="separated">
 								<li>
-									<a href="https://openscience.ph/guides.xhtml">Guide</a>
+									<a href="https://openscience.ph/guide.xhtml">Guide</a>
 								</li>
 								<li>
 									<a href="https://github.com/pubpub/pubpub/discussions">Forum</a>

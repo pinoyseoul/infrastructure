@@ -39,17 +39,17 @@ export const sendCommunityAwaitingApprovalEmail = async (ctx: CommunityEmailCont
 	}
 	return sendEmail({
 		to: admins.map((a) => a.email),
-		subject: `Community created: ${ctx.communityTitle} is awaiting approval`,
+		subject: `Journal created: ${ctx.communityTitle} is awaiting approval`,
 		text: stripIndent(`
 			Hello,
 
-			Your community "${ctx.communityTitle}" has been created on OpenScience.ph.
+			Your journal "${ctx.communityTitle}" has been created on OpenScience.ph.
 
-			New communities are not yet publicly visible. All features and functionality are available, but only logged-in Members will be able to view the community.
+			New journals are not yet publicly visible. All features and functionality are available, but only logged-in Members will be able to view the journal.
 
-			When you're ready for your community to be publicly visible, visit your community and click "Request Approval" in the banner at the bottom of the page. You can include a brief description of your community's purpose to help us approve it quickly.
+			When you're ready for your journal to be publicly visible, visit your journal and click "Request Approval" in the banner at the bottom of the page. You can include a brief description of your journal's purpose to help us approve it quickly.
 
-			You can access your community at: ${ctx.communityUrl}
+			You can access your journal at: ${ctx.communityUrl}
 
 			Sincerely,
 			OpenScience.ph Team
@@ -64,13 +64,13 @@ export const sendCommunityApprovedEmail = async (ctx: CommunityEmailContext) => 
 	}
 	return sendEmail({
 		to: admins.map((a) => a.email),
-		subject: `Community approved: ${ctx.communityTitle}`,
+		subject: `Journal approved: ${ctx.communityTitle}`,
 		text: stripIndent(`
 			Hello,
 
-			Your community "${ctx.communityTitle}" has been approved and is now publicly visible to all visitors.
+			Your journal "${ctx.communityTitle}" has been approved and is now publicly visible to all visitors.
 
-			You can access your community at: ${ctx.communityUrl}
+			You can access your journal at: ${ctx.communityUrl}
 
 			Sincerely,
 			OpenScience.ph Team
@@ -85,13 +85,13 @@ export const sendCommunityRejectedAsSpamEmail = async (ctx: CommunityEmailContex
 	}
 	return sendEmail({
 		to: admins.map((a) => a.email),
-		subject: `Community restricted: ${ctx.communityTitle}`,
+		subject: `Journal restricted: ${ctx.communityTitle}`,
 		text: stripIndent(`
 			Hello,
 
-			Your community "${ctx.communityTitle}" has been flagged as in violation of OpenScience.ph's Terms of Service and is now hidden from visitors.
+			Your journal "${ctx.communityTitle}" has been flagged as in violation of OpenScience.ph's Terms of Service and is now hidden from visitors.
 
-			If you have requested your community to be removed by us, don't worry, we just use this mechanism to do so.
+			If you have requested your journal to be removed by us, don't worry, we just use this mechanism to do so.
 
 			If you believe this is an error, please contact us at support@openscience.ph.
 

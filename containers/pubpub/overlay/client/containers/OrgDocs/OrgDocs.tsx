@@ -253,11 +253,11 @@ const OrgDocs = () => {
 					</p>
 					<ol>
 						<li>
-							<strong>Landing page</strong> at <code>openscience.ph/org/your-slug</code>,
+							<strong>Landing page</strong> at <code>journals.openscience.ph/org/your-slug</code>,
 							the public face of your Org, visible to everyone.
 						</li>
 						<li>
-							<strong>Dashboard</strong> at <code>openscience.ph/org/your-slug/data</code>
+							<strong>Dashboard</strong> at <code>journals.openscience.ph/org/your-slug/data</code>
 							, the management console, visible only to Org managers and OpenScience.ph
 							admins.
 						</li>
@@ -357,7 +357,7 @@ const OrgDocs = () => {
 					<h2 id="dashboard-overview">Dashboard Overview</h2>
 					<p>
 						The Org dashboard is your management console. It's accessible to Org
-						managers and OpenScience.ph admins at <code>openscience.ph/org/your-slug/data</code>.
+						managers and OpenScience.ph admins at <code>journals.openscience.ph/org/your-slug/data</code>.
 						The dashboard is organized into ten tabs.
 					</p>
 

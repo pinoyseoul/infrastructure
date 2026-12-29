@@ -6,7 +6,7 @@ const portalDomain = process.env.BASE_PORTAL_DOMAIN || 'journals.openscience.ph'
 
 const redirectHosts: Record<string, Record<string, string>> = {
 	[portalDomain]: {
-		'/help': `https://${portalDomain}/guide`,
+		'/help': 'https://openscience.ph/guide.xhtml',
 	},
 };
 

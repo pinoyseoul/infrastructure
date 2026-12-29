@@ -418,7 +418,7 @@ const OrgLanding = (props: Props) => {
 													color: cardAccentLight,
 												}}
 											>
-												{community.pubCount} pub
+												{community.pubCount} article
 												{community.pubCount !== 1 ? 's' : ''}
 											</span>
 										</div>

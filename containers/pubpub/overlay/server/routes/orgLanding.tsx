@@ -42,8 +42,8 @@ router.get('/org/:slug', async (req, res, next) => {
 			throw new NotFoundError();
 		}
 
-		// During private rollout, all org pages require superadmin or manager access
-		if (!isSuperAdmin && !isManager) {
+		// Private orgs require superadmin or org manager access
+		if (orgData.isPrivate && !isSuperAdmin && !isManager) {
 			throw new NotFoundError();
 		}
 

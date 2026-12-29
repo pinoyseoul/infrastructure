@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import './orgDocs.scss';
 
-/* â”€â”€ Documentation sections â”€â”€ */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Documentation sections Ã¢â€â‚¬Ã¢â€â‚¬ */
 type Section = {
 	id: string;
 	title: string;
@@ -56,7 +56,7 @@ const sections: Section[] = [
 	{ id: 'managers', title: 'Org Managers', level: 2 },
 ];
 
-/* â”€â”€ Sidebar groups â”€â”€ */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Sidebar groups Ã¢â€â‚¬Ã¢â€â‚¬ */
 type SidebarGroup = { label: string; items: { id: string; title: string }[] };
 const sidebarGroups: SidebarGroup[] = [
 	{
@@ -107,7 +107,7 @@ const sidebarGroups: SidebarGroup[] = [
 	},
 ];
 
-/* â”€â”€ Hook: track which heading is in the viewport â”€â”€ */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Hook: track which heading is in the viewport Ã¢â€â‚¬Ã¢â€â‚¬ */
 const useActiveSection = (ids: string[]) => {
 	const [active, setActive] = useState(ids[0]);
 	useEffect(() => {
@@ -131,7 +131,7 @@ const useActiveSection = (ids: string[]) => {
 	return active;
 };
 
-/* â”€â”€ Main component â”€â”€ */
+/* Ã¢â€â‚¬Ã¢â€â‚¬ Main component Ã¢â€â‚¬Ã¢â€â‚¬ */
 const OrgDocs = () => {
 	const sectionIds = useMemo(() => sections.map((s) => s.id), []);
 	const activeSection = useActiveSection(sectionIds);
@@ -171,7 +171,7 @@ const OrgDocs = () => {
 						OpenScience.ph Institutional Portals Documentation
 					</a>
 					<div className="org-docs-topbar-links">
-						<a href="/orgs">Browse Orgs</a>
+						<a href="/orgs">Browse Institutions</a>
 						<a href="/orgs/pricing">Partnerships</a>
 					</div>
 				</div>
@@ -208,7 +208,7 @@ const OrgDocs = () => {
 						management, analytics, templates, and graph visualizations.
 					</p>
 
-					{/* â”€â”€ What Is an Org? â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ What Is an Org? Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="what-is-an-org">What Is an Org?</h2>
 					<p>
 						An <strong>Org</strong> is OpenScience.ph's organizational layer for institutions,
@@ -245,7 +245,7 @@ const OrgDocs = () => {
 						</li>
 					</ul>
 
-					{/* â”€â”€ Getting Started â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Getting Started Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="getting-started">Getting Started</h2>
 					<p>
 						Once your Org has been created by the OpenScience.ph team, you'll receive access to
@@ -270,12 +270,12 @@ const OrgDocs = () => {
 						</li>
 						<li>
 							Add journals to your Org via the{' '}
-							<strong>Settings â†’ Journals</strong> section or the{' '}
+							<strong>Settings Ã¢â€ â€™ Journals</strong> section or the{' '}
 							<strong>Suggested Journals</strong> tab
 						</li>
 						<li>
 							Optionally curate featured publications in{' '}
-							<strong>Settings â†’ Curated Articles</strong>
+							<strong>Settings Ã¢â€ â€™ Curated Articles</strong>
 						</li>
 						<li>
 							Set up journal templates if you want to offer standardized starting
@@ -283,7 +283,7 @@ const OrgDocs = () => {
 						</li>
 					</ol>
 
-					{/* â”€â”€ Landing Page â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Landing Page Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="landing-page">Landing Page</h2>
 					<p>
 						The landing page is the public face of your Org. It's designed to help
@@ -341,19 +341,19 @@ const OrgDocs = () => {
 					<p>
 						Visitors can search the grid by journal name using the built-in filter
 						bar. Journals can be toggled on or off the landing page individually in
-						<strong> Settings â†’ Journals</strong>.
+						<strong> Settings Ã¢â€ â€™ Journals</strong>.
 					</p>
 
 					<h3 id="featured-articles">Featured Articles</h3>
 					<p>
 						If you curate featured publications (via{' '}
-						<strong>Settings â†’ Curated Articles</strong>), they are interleaved with
+						<strong>Settings Ã¢â€ â€™ Curated Articles</strong>), they are interleaved with
 						journal cards on the landing page. Featured articles appear in pairs and show
 						the publication title, description, author byline, the originating
 						journal, and the publication date.
 					</p>
 
-					{/* â”€â”€ Dashboard â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Dashboard Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="dashboard-overview">Dashboard Overview</h2>
 					<p>
 						The Org dashboard is your management console. It's accessible to Org
@@ -393,7 +393,7 @@ const OrgDocs = () => {
 					</div>
 
 					<h3 id="tab-journals">Journals Tab</h3>
-					<p>A card-based view of every community in your Org. Each card shows:</p>
+					<p>A card-based view of every journal in your Org. Each card shows:</p>
 					<ul>
 						<li>An accent color bar matching the journal's branding</li>
 						<li>Key stats: articles, releases, authors, collections, views, downloads</li>
@@ -518,14 +518,14 @@ const OrgDocs = () => {
 						</li>
 					</ul>
 
-					{/* â”€â”€ Managing journals â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Managing journals Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="managing-journals">Managing Journals</h2>
 
 					<h3 id="adding-journals">Adding Journals</h3>
 					<p>There are several ways to add journals to your Org:</p>
 					<ol>
 						<li>
-							<strong>Manual search</strong>: in Settings â†’ journals, search for
+							<strong>Manual search</strong>: in Settings Ã¢â€ â€™ journals, search for
 							any OpenScience.ph community by name, subdomain, or URL and add it directly.
 						</li>
 						<li>
@@ -534,7 +534,7 @@ const OrgDocs = () => {
 							with one click.
 						</li>
 						<li>
-							<strong>Journal creation</strong>: when a user creates a new community
+							<strong>Journal creation</strong>: when a user creates a new journal
 							through your Org's landing page, it is automatically added.
 						</li>
 					</ol>
@@ -598,7 +598,7 @@ const OrgDocs = () => {
 					<p>
 						Journal administrators can approve or deny data access requests from their
 						community's settings. You can see the current access level for each
-						journal in the Settings â†’ Journals table.
+						journal in the Settings Ã¢â€ â€™ Journals table.
 					</p>
 
 					<h3 id="community-opt-out">Journal Opt-Out</h3>
@@ -609,7 +609,7 @@ const OrgDocs = () => {
 						journal admin would need to opt back in.
 					</p>
 
-					{/* â”€â”€ Curated articles â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Curated articles Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="curated-articles">Curated Articles</h2>
 					<p>
 						In addition to managing journals, you can curate individual publications.
@@ -621,12 +621,12 @@ const OrgDocs = () => {
 						<li>Discovering publications through the Suggested Articles search</li>
 					</ul>
 					<p>
-						Curated articles can be added in <strong>Settings â†’ Curated Articles</strong> by
+						Curated articles can be added in <strong>Settings Ã¢â€ â€™ Curated Articles</strong> by
 						searching for a pub title or pasting a OpenScience.ph URL. Like journals, curated
 						articles have data access levels and landing page visibility toggles.
 					</p>
 
-					{/* â”€â”€ Templates â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Templates Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="templates">Journal Templates</h2>
 					<p>
 						Templates are pre-configured journal setups that you can offer to users
@@ -684,7 +684,7 @@ const OrgDocs = () => {
 						journal creation flow.
 					</p>
 
-					{/* â”€â”€ Community Creation â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Community Creation Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="community-creation">Journal Creation</h2>
 
 					<h3 id="creation-flow">The Creation Flow</h3>
@@ -721,7 +721,7 @@ const OrgDocs = () => {
 					</p>
 					<p>
 						The clone access setting is configured in{' '}
-						<strong>Settings â†’ Org Info</strong> and has three options:
+						<strong>Settings Ã¢â€ â€™ Org Info</strong> and has three options:
 					</p>
 					<table>
 						<thead>
@@ -765,7 +765,7 @@ const OrgDocs = () => {
 						been cloned before, the existing template is reused.
 					</p>
 					<div className="docs-note">
-						<strong>Note:</strong> Clone access requires community creation to be
+						<strong>Note:</strong> Clone access requires journal creation to be
 						enabled and at least one journal in the Org. The clone option only appears
 						if both conditions are met.
 					</div>
@@ -796,7 +796,7 @@ const OrgDocs = () => {
 						period.
 					</div>
 
-					{/* â”€â”€ Analytics â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Analytics Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="analytics">Analytics</h2>
 
 					<h3 id="analytics-overview">Page Views & Downloads</h3>
@@ -811,11 +811,11 @@ const OrgDocs = () => {
 							controls, summary cards
 						</li>
 						<li>
-							<strong>Journal Breakdown table</strong>: per-community totals and
+							<strong>Journal Breakdown table</strong>: per-journal totals and
 							90-day sparklines
 						</li>
 						<li>
-							<strong>Journals tab</strong>: detailed per-community analytics cards
+							<strong>Journals tab</strong>: detailed per-journal analytics cards
 						</li>
 						<li>
 							<strong>Publications tab</strong>: per-pub activity sparklines
@@ -831,7 +831,7 @@ const OrgDocs = () => {
 						you're seeing.
 					</p>
 
-					{/* â”€â”€ Brand Helper â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Brand Helper Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="brand-helper">Brand Helper</h2>
 					<p>
 						The Brand Helper is a tool in the Settings tab that can automatically import
@@ -850,7 +850,7 @@ const OrgDocs = () => {
 						your Org's branding.
 					</p>
 
-					{/* â”€â”€ Graphs â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Graphs Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="graphs">Graph Visualizations</h2>
 					<p>
 						The Graphs tab provides five different interactive visualizations of the
@@ -928,7 +928,7 @@ const OrgDocs = () => {
 						collaboration.
 					</div>
 
-					{/* â”€â”€ Managers â”€â”€ */}
+					{/* Ã¢â€â‚¬Ã¢â€â‚¬ Managers Ã¢â€â‚¬Ã¢â€â‚¬ */}
 					<h2 id="managers">Org Managers</h2>
 					<p>
 						Org managers are OpenScience.ph users who have administrative access to the Org
@@ -944,7 +944,7 @@ const OrgDocs = () => {
 						<li>Add and remove other managers</li>
 					</ul>
 					<p>
-						Managers are added in <strong>Settings â†’ Managers</strong> by searching for
+						Managers are added in <strong>Settings Ã¢â€ â€™ Managers</strong> by searching for
 						OpenScience.ph users by name, slug, or email. There is no limit on the number of
 						managers an Org can have.
 					</p>

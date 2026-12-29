@@ -8,8 +8,8 @@ const propTypes = {
 
 const Terms = function (props) {
 	const mailtoHelp = (
-		<a href="mailto:admin@openscience.ph?subject=Terms%252520Question" title="">
-			admin@openscience.ph
+		<a href="mailto:support@openscience.ph?subject=Terms%20Question" title="">
+			support@openscience.ph
 		</a>
 	);
 	return (
@@ -32,14 +32,14 @@ const Terms = function (props) {
 			</p>
 			<p>
 				BY ACCESSING CONTENT ON THE OPENSCIENCE.PH WEBSITE, YOU ACCEPT THESE TERMS OF SERVICE. If
-				you are using OpenScience.ph on behalf of an entity, “you” refers to that entity.
+				you are using OpenScience.ph on behalf of an entity, â€œyouâ€ refers to that entity.
 			</p>
 			<h3>Journals</h3>
 			<p>
 				OpenScience.ph allows registered users to create a Community. A Community may reside on the
 				OpenScience.ph domain or on a domain of the Community administrator&#x27;s choice but
 				displayed from an OpenScience.ph server. You may submit your Content for inclusion in a
-				Journal, but it is up to the discretion of the Journal’s administrator to decide
+				Journal, but it is up to the discretion of the Journalâ€™s administrator to decide
 				whether to include it. OpenScience.ph may display in your profile a list of your Content and
 				the Journals in which they appear. We may also send you a notification each time
 				a Journal has elected to include your Content, if you have opted in to receiving
@@ -147,8 +147,8 @@ const Terms = function (props) {
 			<h3>Disclaimer of Warranty / Limitation of Liability</h3>
 			<p>
 				Your use of the Site is at your sole risk. TO THE FULLEST EXTENT PERMITTED BY THE
-				LAW, WE AND ALL THIRD-PARTY PUBLISHERS AND COMMUNITIES (COLLECTIVELY, “THE
-				DISCLAIMING PARTIES”) DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, IN CONNECTION
+				LAW, WE AND ALL THIRD-PARTY PUBLISHERS AND COMMUNITIES (COLLECTIVELY, â€œTHE
+				DISCLAIMING PARTIESâ€) DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, IN CONNECTION
 				WITH THE SITE AND YOUR USE THEREOF, INCLUDING BUT NOT LIMITED TO WARRANTIES AS TO
 				MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, OR NON-INFRINGEMENT.
 			</p>
@@ -162,10 +162,10 @@ const Terms = function (props) {
 			<p>
 				You will indemnify and defend us, each Third Party Publisher, each Journal, and
 				each of our or their affiliates, employees, faculty members, fellows, students,
-				governing board members, contractors and agents (collectively, the “Indemnified
-				Parties”), and hold the Indemnified Parties harmless, from and against any claim,
+				governing board members, contractors and agents (collectively, the â€œIndemnified
+				Partiesâ€), and hold the Indemnified Parties harmless, from and against any claim,
 				and all related loss, damage, damage, or expense, including without limitation
-				reasonable attorneys’ fees, incurred by Indemnified Parties, in connection (1) use
+				reasonable attorneysâ€™ fees, incurred by Indemnified Parties, in connection (1) use
 				of the Site; (2) posting of User-Generated Content; (3) breach of these Terms of
 				Service or any representation or warranty made by you; or (4) violation of
 				applicable law, by you or by any person whom you authorize to use your OpenScience.ph
@@ -194,11 +194,11 @@ const Terms = function (props) {
 			<p>
 				Third-Party Publishers and Journals may include their own Third-Party Policies on
 				the pages of their Communities, so long as: (i) the Third-Party Policies do not
-				conflict with these Terms of Service, OpenScience.ph’s Acceptable Use Policy, OpenScience.ph’s
+				conflict with these Terms of Service, OpenScience.phâ€™s Acceptable Use Policy, OpenScience.phâ€™s
 				Privacy Policy, and any other OpenScience.ph terms or policies; and (ii) the Third-Party
 				Publishers and Journals are solely responsible for the enforcement of their
 				Third-Party Policies. To the extent any conflict arises between a Third-Party Policy
-				and any of OpenScience.ph’s terms or policies, the relevant OpenScience.ph term or policy will
+				and any of OpenScience.phâ€™s terms or policies, the relevant OpenScience.ph term or policy will
 				control for that conflict.
 			</p>
 			<h3>General</h3>
@@ -252,34 +252,34 @@ const Terms = function (props) {
 			</p>
 			<h3>Definitions</h3>
 			<p>
-				“<strong>Acceptable Use Policy</strong>” means the policy published by us for the
+				â€œ<strong>Acceptable Use Policy</strong>â€ means the policy published by us for the
 				Site.
 			</p>
 			<p>
-				“<strong>Journal</strong>” means a publicly available content repository on OpenScience.ph
+				â€œ<strong>Journal</strong>â€ means a publicly available content repository on OpenScience.ph
 				where common disciplinary interests aggregate around content contributed by creators
 				and readers.
 			</p>
 			<p>
-				“<strong>Site</strong>” means the OpenScience.ph website.
+				â€œ<strong>Site</strong>â€ means the OpenScience.ph website.
 			</p>
 			<p>
-				“<strong>Site Content</strong>” means all content, features, and functionality
+				â€œ<strong>Site Content</strong>â€ means all content, features, and functionality
 				posted to or provided via the Site, such as journals, books, and other publications
-				created by persons other than you (“Third-Party Content”), all User-Generated
+				created by persons other than you (â€œThird-Party Contentâ€), all User-Generated
 				Content.
 			</p>
 			<p>
-				”<strong>Third-Party Publishers</strong>” are persons other than you for which we
+				â€<strong>Third-Party Publishers</strong>â€ are persons other than you for which we
 				provide hosting services to for the publication of journals, books, or other curated
 				content.
 			</p>
 			<p>
-				“<strong>Third-Party Policies</strong>” are the Third-Party Publishers’ and
-				Journals’ own policies, such as terms of service or acceptable use policies.
+				â€œ<strong>Third-Party Policies</strong>â€ are the Third-Party Publishersâ€™ and
+				Journalsâ€™ own policies, such as terms of service or acceptable use policies.
 			</p>
 			<p>
-				“<strong>User-Generated Content</strong>” means any content, whether or not
+				â€œ<strong>User-Generated Content</strong>â€ means any content, whether or not
 				copyrightable, that users submit to the Site.
 			</p>
 		</div>

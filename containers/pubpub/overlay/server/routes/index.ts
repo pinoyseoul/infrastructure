@@ -26,7 +26,7 @@ import { router as dashboardReviewRouter } from './dashboardReview';
 import { router as dashboardReviewsRouter } from './dashboardReviews';
 import { router as dashboardSettingsRouter } from './dashboardSettings';
 import { router as dashboardSubmissionsRouter } from './dashboardSubmissions';
-/* import { router as aoutRouter} from './aout'); // Route: '/about' */
+import { router as aboutRouter } from './about'; // Route: '/about'
 import { router as emailRouter } from './email'; // Route: '/email'
 /* import { router as cmmunityServicesRouter} from './cmmunityServices'); // Route: '/community-services' */
 import { router as exploreRouter } from './explore'; // Route: '/explore'
@@ -96,6 +96,7 @@ rootRouter
 	.use(orgDirectoryRouter)
 	.use(orgLandingRouter)
 	.use(adminDashboardRouter)
+	.use(aboutRouter)
 	.use(landingRouter)
 	.use(kfAuthRouter)
 	.use(loginRouter)

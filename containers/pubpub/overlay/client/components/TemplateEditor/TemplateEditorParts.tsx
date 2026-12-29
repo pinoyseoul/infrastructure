@@ -756,7 +756,7 @@ export const PagesEditor = ({
 					<Button icon="add" text="Add Page" small onClick={addPage} intent="primary" />
 					<ImportFromUrlButton
 						label="Page URL"
-						helperText="e.g. https://community.pubpub.org/my-page"
+						helperText="e.g. https://journal.openscience.ph/my-page"
 						placeholder="Paste page URL"
 						isImporting={isImporting}
 						error={importError}
@@ -992,7 +992,7 @@ export const CollectionsEditor = ({
 					/>
 					<ImportFromUrlButton
 						label="Issue URL"
-						helperText="e.g. https://community.pubpub.org/my-collection"
+						helperText="e.g. https://journal.openscience.ph/my-issue"
 						placeholder="Paste issue URL"
 						isImporting={isImporting}
 						error={importError}
@@ -1689,7 +1689,7 @@ const ImportPubButton = ({
 				<div style={{ padding: 12, width: 360 }}>
 					<FormGroup
 						label="Article URL"
-						helperText="e.g. https://community.pubpub.org/pub/my-slug"
+						helperText="e.g. https://journal.openscience.ph/pub/my-slug"
 						style={{ marginBottom: 8 }}
 					>
 						<InputGroup

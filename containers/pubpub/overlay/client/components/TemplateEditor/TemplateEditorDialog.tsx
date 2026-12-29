@@ -25,6 +25,7 @@ import {
 
 import { apiFetch } from 'client/utils/apiFetch';
 import { AccentStyle, Footer, Header, ImageUpload, NavBar } from 'components';
+import { communityUrl } from 'utils/canonicalUrls';
 import { slugifyString } from 'utils/strings';
 
 import {
@@ -303,7 +304,7 @@ const TemplateEditorDialog = ({
 							)}
 							{template.sourceCommunity && (
 								<a
-									href={`https://${template.sourceCommunity.subdomain}.pubpub.org`}
+									href={communityUrl({ subdomain: template.sourceCommunity.subdomain })}
 									target="_blank"
 									rel="noopener noreferrer"
 									className="template-header-link"

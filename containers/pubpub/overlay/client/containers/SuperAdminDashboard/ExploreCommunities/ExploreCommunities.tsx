@@ -286,7 +286,7 @@ const ExploreCommunitiesInner = ({
 							Community{sortIcon('title')}
 						</th>
 						<th className="col-pubs sortable" onClick={() => handleSort('pubs')}>
-							Pubs{sortIcon('pubs')}
+							Articles{sortIcon('pubs')}
 						</th>
 						<th
 							className="col-discussions sortable"

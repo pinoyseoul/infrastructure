@@ -324,7 +324,7 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 					className="fields-empty-state"
 					// @ts-expect-error ts-migrate(2322) FIXME: Type 'string' is not assignable to type 'false | E... Remove this comment to see the full error message
 					icon={getSchemaForKind(kind).bpDisplayIcon || 'help'}
-					title="This collection type has no metadata"
+					title="This issue type has no metadata"
 				/>
 			);
 		}
@@ -335,7 +335,7 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 		if (this.state.deposited) {
 			return (
 				<Callout intent="success" title="Success!">
-					<p>Successfully submitted a DOI registration for this Collection.</p>
+					<p>Successfully submitted an ARK registration for this Issue.</p>
 					<p>
 						Registration may take a few hours to complete in Crossref&apos;s system. If
 						DOI URLs do not work immediately, the registration is likely still

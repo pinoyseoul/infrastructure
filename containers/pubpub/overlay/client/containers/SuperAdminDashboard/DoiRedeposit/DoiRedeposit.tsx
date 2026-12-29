@@ -504,7 +504,7 @@ const DoiRedeposit = () => {
 						<div className="steps">
 							<FormGroup
 								label="1. Check everything"
-								helperText="Runs every check against PubPub and ARK Registry and sends nothing."
+								helperText="Runs every check against OpenScience.ph and ARK Registry and sends nothing."
 							>
 								<Button
 									text={`Check all (${total})`}

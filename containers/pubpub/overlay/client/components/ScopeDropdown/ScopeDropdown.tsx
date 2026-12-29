@@ -79,7 +79,7 @@ const ScopeDropdown = (props: Props) => {
 	);
 	const scopes: Scope[] = [];
 	scopes.push({
-		type: 'Community',
+		type: 'Journal',
 		icon: pubPubIcons.community,
 		title: communityData.title,
 		avatar: communityData.avatar,
@@ -100,7 +100,7 @@ const ScopeDropdown = (props: Props) => {
 	}
 	if (activeCollection) {
 		scopes.push({
-			type: 'Collection',
+			type: 'Issue',
 			icon: pubPubIcons.collection,
 			title: activeCollection.title,
 			avatar: activeCollection.avatar,
@@ -115,7 +115,7 @@ const ScopeDropdown = (props: Props) => {
 	}
 	if (!activeCollection && nonActiveDashboardCollectionPub) {
 		scopes.push({
-			type: 'Collection',
+			type: 'Issue',
 			icon: pubPubIcons.collection,
 			title: expect(nonActiveDashboardCollectionPub.title),
 			avatar: nonActiveDashboardCollectionPub.avatar,
@@ -134,7 +134,7 @@ const ScopeDropdown = (props: Props) => {
 	}
 	if (activePub) {
 		scopes.push({
-			type: 'Pub',
+			type: 'Article',
 			icon: pubPubIcons.pub,
 			title: activePub.title,
 			avatar: activePub.avatar,

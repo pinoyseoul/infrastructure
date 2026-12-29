@@ -30,14 +30,14 @@ const DashboardReviews = (props: Props) => {
 		<DashboardFrame
 			className="dashboard-reviews-container"
 			title="Reviews"
-			details="Reviews allow members of your Community to request feedback on their Pubs and release them to the world."
+			details="Reviews allow members of your Journal to request feedback on their Articles and release them to the world."
 		>
 			{!pubsWithReviews.length && (
 				<Menu className="list-content">
 					<NonIdealState
 						title={
 							activeTargetType === 'pub'
-								? 'This Pub has not been reviewed using OpenScience.ph'
+								? 'This Article has not been reviewed using OpenScience.ph'
 								: 'No reviews here.'
 						}
 						icon="social-media"

@@ -199,9 +199,9 @@ const ContentSearchDetail = ({
 			<div className="cs-detail-header">
 				<h3>{name}</h3>
 				<div className="cs-detail-header-meta">
-					<Tag minimal>{plural(pubCount, 'pub')}</Tag>
+					<Tag minimal>{plural(pubCount, 'article')}</Tag>
 					{communityCount > 0 && (
-						<Tag minimal>{plural(communityCount, 'community', 'communities')}</Tag>
+						<Tag minimal>{plural(communityCount, 'journal', 'journals')}</Tag>
 					)}
 				</div>
 			</div>

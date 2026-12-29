@@ -152,14 +152,16 @@ export const postToSlackAboutCommunityStatusChange = async (opts: CommunityStatu
 	}
 
 	const { title, subdomain, status } = opts;
-	const baseUrl = isProd() ? 'pubpub.org' : 'duqduq.org';
+	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+	const portalDomain = process.env.BASE_PORTAL_DOMAIN || `journals.${baseDomain}`;
+	const baseUrl = isProd() ? baseDomain : 'duqduq.org';
 	const url = `https://${subdomain}.${baseUrl}`;
-	const spamDashUrl = `https://${baseUrl}${getSuperAdminTabUrl('spam')}?q=${subdomain}`;
+	const spamDashUrl = `https://${isProd() ? portalDomain : 'www.duqduq.org'}${getSuperAdminTabUrl('spam')}?q=${subdomain}`;
 
 	const emoji = status === 'confirmed-not-spam' ? ':white_check_mark:' : ':no_entry:';
 	const verb = status === 'confirmed-not-spam' ? 'approved' : 'rejected';
 	const color = status === 'confirmed-not-spam' ? '#5cb85c' : '#d9534f';
-	const notificationText = mrkdwn`Community ${verb}: ${title}`;
+	const notificationText = mrkdwn`Journal ${verb}: ${title}`;
 
 	await postToSlack({
 		icon_emoji: emoji,
@@ -186,7 +188,7 @@ export const postToSlackAboutCommunityStatusChange = async (opts: CommunityStatu
 							},
 							{
 								type: 'button',
-								text: { type: 'plain_text', text: 'Visit Community' },
+								text: { type: 'plain_text', text: 'Visit Journal' },
 								url,
 							},
 						],
@@ -203,13 +205,15 @@ export const postToSlackAboutNewCommunity = async (opts: NewCommunitySlackOption
 	}
 
 	const { title, subdomain, adminName, adminEmail, spamScore, accentColorDark } = opts;
-	const baseUrl = isProd() ? 'pubpub.org' : 'duqduq.org';
+	const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+	const portalDomain = process.env.BASE_PORTAL_DOMAIN || `journals.${baseDomain}`;
+	const baseUrl = isProd() ? baseDomain : 'duqduq.org';
 	const url = `https://${subdomain}.${baseUrl}`;
-	const spamDashUrl = `https://${baseUrl}${getSuperAdminTabUrl('spam')}?q=${subdomain}`;
+	const spamDashUrl = `https://${isProd() ? portalDomain : 'www.duqduq.org'}${getSuperAdminTabUrl('spam')}?q=${subdomain}`;
 	const isDangerous = typeof spamScore === 'number' && isDangerousSpamScore(spamScore);
 
 	const envSuffix = isProd() ? '' : ' _(dev, ignore)_';
-	const notificationText = mrkdwn`New Community: ${title} by ${adminName} (${adminEmail})${envSuffix}`;
+	const notificationText = mrkdwn`New Journal: ${title} by ${adminName} (${adminEmail})${envSuffix}`;
 
 	const sidebarColor = isDangerous ? '#d9534f' : accentColorDark || '#2D2E2F';
 

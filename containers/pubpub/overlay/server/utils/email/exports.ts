@@ -40,7 +40,7 @@ export const sendCommunityExportReadyEmail = ({
 		to: [toEmail],
 		subject: `Your OpenScience.ph Journal Export is Ready · ${communityTitle}`,
 		text: stripIndent(`
-			The data export for your community "${communityTitle}" is ready to download.
+			The data export for your journal "${communityTitle}" is ready to download.
 
 			${downloadUrl}
 

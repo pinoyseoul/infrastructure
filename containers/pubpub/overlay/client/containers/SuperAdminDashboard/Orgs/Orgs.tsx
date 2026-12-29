@@ -410,7 +410,7 @@ const Orgs = (props: Props) => {
 									className="slug-input"
 								/>
 								<div className="slug-preview">
-									openscience.ph/org/{editSlug || '[slug]'}
+									journals.openscience.ph/org/{editSlug || '[slug]'}
 								</div>
 							</div>
 

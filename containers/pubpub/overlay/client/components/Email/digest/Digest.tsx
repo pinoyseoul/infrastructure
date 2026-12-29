@@ -50,7 +50,7 @@ export const Digest = (props: Props) => {
 
 	return (
 		<Wrapper
-			preview={`Community activity for ${formatDate(yesterday)}`}
+			preview={`Journal activity for ${formatDate(yesterday)}`}
 			backgroundColor={Color(accentColorDark).fade(0.975).rgb().string()}
 		>
 			<CommunityHeader date={yesterday} community={props.community} title="Activity Digest" />

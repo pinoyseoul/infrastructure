@@ -57,7 +57,7 @@ export const buildReasonText = (reason?: UserSpamTagFields): string => {
 		}
 
 		if (last.context?.pubSlug) {
-			parts.push(`pub: ${last.context.pubSlug}`);
+			parts.push(`article: ${last.context.pubSlug}`);
 		}
 
 		return `Honeypot triggered (${parts.join(', ')})`;
@@ -87,9 +87,9 @@ export const buildHoneypotContextLine = (reason?: UserSpamTagFields): string | n
 	if (last.context.pubSlug && last.context.communitySubdomain) {
 		const pubUrl = `https://${last.context.communitySubdomain}.${getBaseDomain()}/pub/${last.context.pubSlug}`;
 
-		parts.push(mrkdwn`Pub: <${pubUrl}|${last.context.pubSlug}>`);
+		parts.push(mrkdwn`Article: <${pubUrl}|${last.context.pubSlug}>`);
 	} else if (last.context.pubSlug) {
-		parts.push(mrkdwn`Pub: ${last.context.pubSlug}`);
+		parts.push(mrkdwn`Article: ${last.context.pubSlug}`);
 	}
 
 	if (last.context.content) {

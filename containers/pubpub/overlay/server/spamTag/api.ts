@@ -91,8 +91,10 @@ router.post(
 			attributes: ['fullName', 'email', 'slug'],
 		});
 
-		const communityUrl = `https://${community.subdomain}.${process.env.BASE_DOMAIN || 'openscience.ph'}`;
-		const reviewUrl = `https://${process.env.BASE_DOMAIN || 'openscience.ph'}${getSuperAdminTabUrl('spam')}?q=${encodeURIComponent(community.subdomain)}`;
+		const baseDomain = process.env.BASE_DOMAIN || 'openscience.ph';
+		const portalDomain = process.env.BASE_PORTAL_DOMAIN || `journals.${baseDomain}`;
+		const communityUrl = `https://${community.subdomain}.${baseDomain}`;
+		const reviewUrl = `https://${portalDomain}${getSuperAdminTabUrl('spam')}?q=${encodeURIComponent(community.subdomain)}`;
 		const requesterName = user?.fullName ?? 'Unknown';
 		const requesterEmail = user?.email ?? 'unknown';
 
@@ -102,9 +104,9 @@ router.post(
 			to: ['admin@openscience.ph'],
 			subject: `Approval requested: ${community.title}`,
 			text: [
-				`A community admin has requested approval for "${community.title}" to be made publicly visible.`,
+				`A journal admin has requested approval for "${community.title}" to be made publicly visible.`,
 				'',
-				`Community: ${communityUrl}`,
+				`Journal: ${communityUrl}`,
 				`Requested by: ${requesterName} (${requesterEmail})`,
 				`Spam score: ${community.spamTag.spamScore}`,
 				messageBlock,

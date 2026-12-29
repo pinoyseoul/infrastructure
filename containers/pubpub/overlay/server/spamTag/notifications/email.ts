@@ -33,7 +33,7 @@ export const sendSpamBanEmail = ({ toEmail, userName, reason, isAutomated }: Ban
 		text: stripIndent(`
 			Hello${userName ? ` ${userName}` : ''},
 
-			Your OpenScience.ph account has been restricted because your activity was found to be in violation of our Acceptable Use Policy (https://openscience.ph/legal/aup), specifically the prohibition on spam, unsolicited messages, and commercial communications.
+			Your OpenScience.ph account has been restricted because your activity was found to be in violation of our Acceptable Use Policy (https://journals.openscience.ph/legal/aup), specifically the prohibition on spam, unsolicited messages, and commercial communications.
 
 			${reasonBlock}
 
@@ -167,9 +167,9 @@ export const sendCommunityBanUserEmail = ({
 		text: stripIndent(`
 			Hello${userName ? ` ${userName}` : ''},
 
-			An administrator of the journal "${communityName}" on OpenScience.ph has removed you from their community. You are no longer able to post or interact within that community. ${reasonLine}
+			An administrator of the journal "${communityName}" on OpenScience.ph has removed you from their journal. You are no longer able to post or interact within that journal. ${reasonLine}
 
-			This action was taken by a journal administrator based on their journal guidelines and PubPub's Acceptable Use Policy (https://openscience.ph/legal/aup). You may still use PubPub and participate in other communities.
+			This action was taken by a journal administrator based on their journal guidelines and OpenScience.ph's Acceptable Use Policy (https://journals.openscience.ph/legal/aup). You may still use OpenScience.ph and participate in other journals.
 
 			If you believe this is an error, you may:
 			- Contact us at support@openscience.ph to request a review of this decision.
@@ -202,7 +202,7 @@ export const sendCommunityFlagDevEmail = ({
 	const reviewUrl = `https://journals.openscience.ph${getSuperAdminTabUrl('spamUsers')}?q=${encodeURIComponent(userName)}`;
 	return sendEmail({
 		to: [DEV_TEAM_EMAIL],
-		subject: `Community flag: ${userName || 'Unknown'} flagged for ${flagReason}`,
+		subject: `Journal flag: ${userName || 'Unknown'} flagged for ${flagReason}`,
 		text: stripIndent(`
 			A community admin (${actorFullName} (https://journals.openscience.ph/user/${actorSlug})) has flagged ${userName} (https://journals.openscience.ph/user/${userSlug}) for "${flagReason}" in community https://${communitySubdomain}.openscience.ph.
 
@@ -232,7 +232,7 @@ export const sendCommunityFlagResolvedEmail = ({
 		text: stripIndent(`
 			Hello${actorName ? ` ${actorName}` : ''},
 
-			Thank you for flagging ${userName} in your community. We have reviewed the ban and the outcome is: ${resolution}.
+			Thank you for flagging ${userName} in your journal. We have reviewed the ban and the outcome is: ${resolution}.
 
 			If you have further concerns, please contact us at support@openscience.ph.
 

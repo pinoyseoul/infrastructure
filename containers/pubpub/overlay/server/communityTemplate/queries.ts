@@ -213,6 +213,24 @@ export const getActiveTemplatesForOrg = async (orgId: string) => {
 	});
 };
 
+/** Get active global templates (orgId is null) for the default /community/create flow */
+export const getActiveGlobalTemplates = async () => {
+	const templates = await CommunityTemplate.findAll({
+		where: { orgId: null, isActive: true },
+		order: [['title', 'ASC']],
+	});
+	return templates.map((t) => {
+		const json = t.toJSON();
+		return {
+			id: json.id,
+			slug: json.slug,
+			title: json.title,
+			description: json.description,
+			avatar: json.avatar,
+		};
+	});
+};
+
 // ─── Create Template from Existing Community ─────────────────────
 
 /**

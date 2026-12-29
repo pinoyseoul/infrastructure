@@ -1062,7 +1062,9 @@ router.post('/api/superadmin/scam-files/invalidate-cloudfront', async (req, res,
 		const result =
 			typeof invalidationId === 'string' && invalidationId
 				? await getCloudFrontInvalidationStatus(invalidationId)
-				: await invalidateCloudFrontUrl(`https://assets.pubpub.org/${key}`);
+				: await invalidateCloudFrontUrl(
+						`${(process.env.S3_PUBLIC_URL || 'https://storage.openscience.ph/journal-assets').replace(/\/+$/, '')}/${key}`,
+					);
 		return res.json({ key, ...result });
 	} catch (err) {
 		return handleApiError(req, res, next)(err);
@@ -1076,7 +1078,7 @@ router.post('/api/superadmin/scam-files/purge-fastly', async (req, res, next) =>
 			throw new ForbiddenError();
 		}
 		const key = parseAssetKey(req.body.url);
-		const fullUrl = `https://assets.pubpub.org/${key}`;
+		const fullUrl = `${(process.env.S3_PUBLIC_URL || 'https://storage.openscience.ph/journal-assets').replace(/\/+$/, '')}/${key}`;
 		const result = await fastlyPurgeByUrl(fullUrl);
 		return res.json({ key, purged: true, fastlyId: result.id });
 	} catch (err) {
@@ -1091,7 +1093,7 @@ router.post('/api/superadmin/scam-files/purge-cloudflare', async (req, res, next
 			throw new ForbiddenError();
 		}
 		const key = parseAssetKey(req.body.url);
-		const fullUrl = `https://assets.pubpub.org/${key}`;
+		const fullUrl = `${(process.env.S3_PUBLIC_URL || 'https://storage.openscience.ph/journal-assets').replace(/\/+$/, '')}/${key}`;
 		await purgeCloudflarePrefixes([fullUrl]);
 		return res.json({ key, purged: true });
 	} catch (err) {
@@ -1119,7 +1121,7 @@ router.post('/api/superadmin/scam-files/check', async (req, res, next) => {
 			throw new ForbiddenError();
 		}
 		const key = parseAssetKey(req.body.url);
-		const fullUrl = `https://assets.pubpub.org/${key}`;
+		const fullUrl = `${(process.env.S3_PUBLIC_URL || 'https://storage.openscience.ph/journal-assets').replace(/\/+$/, '')}/${key}`;
 		const { communityId, userId } = parseIdsFromKey(key);
 
 		const lookups: Promise<any>[] = [

@@ -30,7 +30,7 @@ type LoginResult =
 	| { status: 500; body: string };
 
 const DEPRECATION_SUNSET = 'Wed, 30 Jun 2026 23:59:59 GMT';
-const DEPRECATION_LINK = '<https://pubpub.org/docs/api-tokens>; rel="deprecation"';
+const DEPRECATION_LINK = '<https://journals.openscience.ph/docs/api-tokens>; rel="deprecation"';
 
 function applyDeprecationHeaders(res: any): void {
 	res.set('Deprecation', 'true');

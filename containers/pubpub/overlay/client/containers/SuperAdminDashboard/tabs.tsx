@@ -22,56 +22,56 @@ type SuperAdminTab = {
 };
 
 export const superAdminTabs: Record<SuperAdminTabKind, SuperAdminTab> = {
-	analytics: {
-		title: 'Analytics',
-		component: PlatformAnalytics,
-	},
-	customDomains: {
-		title: 'Custom Domains',
-		component: CustomDomains,
-	},
-	depositTargets: {
-		title: 'Deposit Targets',
-		component: DepositTargets,
-	},
-	doiRedeposit: {
-		title: 'ARK Redeposit',
-		component: DoiRedeposit,
-	},
-	ftpTargets: {
-		title: 'FTP Targets',
-		component: FtpTargets,
+	spam: {
+		title: 'Journal Approvals',
+		component: CommunitySpam,
 	},
 	exploreCommunities: {
-		title: 'Explore Page',
+		title: 'Journal Directory',
 		component: ExploreCommunities,
 	},
 	landingPageFeatures: {
-		title: 'Landing Page features',
+		title: 'Pinned Highlights',
 		component: LandingPageFeatures,
 	},
 	orgs: {
-		title: 'Orgs',
+		title: 'Institutions',
 		component: Orgs,
 	},
 	suggestedOrgs: {
-		title: 'Suggested Orgs',
+		title: 'Suggested Institutions',
 		component: SuggestedOrgs,
 	},
 	templates: {
 		title: 'Templates',
 		component: CommunityTemplates,
 	},
-	spam: {
-		title: 'Spam Journals',
-		component: CommunitySpam,
+	customDomains: {
+		title: 'Custom Domains',
+		component: CustomDomains,
+	},
+	doiRedeposit: {
+		title: 'ARK Redeposit',
+		component: DoiRedeposit,
+	},
+	depositTargets: {
+		title: 'Identifier Targets',
+		component: DepositTargets,
+	},
+	ftpTargets: {
+		title: 'Archive Delivery',
+		component: FtpTargets,
+	},
+	analytics: {
+		title: 'Analytics',
+		component: PlatformAnalytics,
 	},
 	spamUsers: {
-		title: 'Spam Users',
+		title: 'User Moderation',
 		component: UserSpam,
 	},
 	scamFiles: {
-		title: 'Scam Files',
+		title: 'File Takedown',
 		component: ScamFiles,
 	},
 };

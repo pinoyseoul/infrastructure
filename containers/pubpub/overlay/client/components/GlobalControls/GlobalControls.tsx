@@ -45,6 +45,17 @@ const GlobalControls = (props: Props) => {
 		);
 	};
 
+	const renderInstitutions = () => {
+		return (
+			<GlobalControlsButton
+				href="https://journals.openscience.ph/orgs"
+				aria-label="Institutions"
+				desktop={{ text: 'Institutions' }}
+				mobile={{ text: 'Institutions' }}
+			/>
+		);
+	};
+
 	const renderRepositories = () => {
 		const repoUrl =
 			'https://openscience.ph/dataverse/root?q=&fq1=dvCategory%3A%22Organization+or+Institution%22';
@@ -175,6 +186,7 @@ const GlobalControls = (props: Props) => {
 						/>
 					)}
 					{renderJournals()}
+					{renderInstitutions()}
 					{renderRepositories()}
 					{renderGuide()}
 					{renderSearch()}

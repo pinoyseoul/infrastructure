@@ -254,6 +254,10 @@ const UserMenu = (props: Props) => {
 				}
 			/>
 			<MenuItem
+				href={accountPageUrl('/community/create')}
+				text="Create New Journal"
+			/>
+			<MenuItem
 				href={accountPageUrl('/legal/settings')}
 				text="Privacy &amp; Account Settings"
 			/>

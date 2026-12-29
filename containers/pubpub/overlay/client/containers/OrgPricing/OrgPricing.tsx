@@ -123,10 +123,11 @@ const OrgPricing = () => {
 								<tbody>
 									<tr>
 										<td className="hp-sector-cell">
-											State and Local Universities and Colleges
+											Public Universities and Colleges
 										</td>
 										<td>
-											Institutional portals for university presses, college
+											Institutional portals for state and local universities
+											and colleges, including university presses, college
 											journals, and student research publications under
 											domestic academic partnership frameworks.
 										</td>

@@ -8,15 +8,15 @@ const PrivacyPolicy = function () {
 			<h2>Privacy Policy</h2>
 			<h3>1. Introduction</h3>
 			<p>
-				OpenScience.ph (“Platform,” “we,” “us,” or “our”) is an open-source publishing platform
+				OpenScience.ph (â€œPlatform,â€ â€œwe,â€ â€œus,â€ or â€œourâ€) is an open-source publishing platform
 				managed by the nonprofit organization OBRA Incorporated that values your privacy. In
-				this Privacy Policy (“Policy”), we describe what information we collect from you as
+				this Privacy Policy (â€œPolicyâ€), we describe what information we collect from you as
 				a user of our Site or Service, why we collect and use it, and how you can manage and
 				delete your data.
 			</p>
 			<h4>1.1 Definitions</h4>
 			<p>
-				“Personal Information” refers to (i) any information that identifies, relates to,
+				â€œPersonal Informationâ€ refers to (i) any information that identifies, relates to,
 				describes, is reasonably capable of being associated with you, or could reasonably
 				be linked, directly or indirectly, with you, and (ii) any information that is
 				associated with you and thus could potentially be used to identify or reidentify
@@ -33,24 +33,24 @@ const PrivacyPolicy = function () {
 				communications.
 			</p>
 			<p>
-				“Site” refers to our website, which includes all pages within the openscience.ph host
+				â€œSiteâ€ refers to our website, which includes all pages within the openscience.ph host
 				directory and subdomains, all pages hosted on OpenScience.ph servers regardless of domain
 				(including but not limited to Journal pages).
 			</p>
 			<p>
-				“Service” means our services available through our Site and any mobile applications
+				â€œServiceâ€ means our services available through our Site and any mobile applications
 				we may provide.
 			</p>
 			<h4>Data Controller</h4>
 			<p>
-				When this Policy mentions “OpenScience.ph,” “OBRA Incorporated,” “we,” “us,” or
-				“our,” it refers to OBRA Incorporated as steward of OpenScience.ph. OBRA
+				When this Policy mentions â€œOpenScience.ph,â€ â€œOBRA Incorporated,â€ â€œwe,â€ â€œus,â€ or
+				â€œour,â€ it refers to OBRA Incorporated as steward of OpenScience.ph. OBRA
 				Incorporated is the data controller and responsible for your information under this
 				Policy. The following is our contact information:
 			</p>
 			<p>
 				OpenScience.ph
-				<br />℅ OBRA Incorporated
+				<br />â„… OBRA Incorporated
 				<br />
 				Metro Manila, Philippines
 				<br />
@@ -60,7 +60,7 @@ const PrivacyPolicy = function () {
 				Information will be handled as described in this Policy. Before using the Service or
 				submitting any Personal Information to us, please review this Privacy Policy
 				carefully and contact us at{' '}
-				<a href="mailto:admin@openscience.ph">admin@openscience.ph</a> if you have any
+				<a href="mailto:support@openscience.ph">support@openscience.ph</a> if you have any
 				questions. If you do not agree to this Privacy Policy, please do not access the Site
 				or otherwise use the Service. Your use of our Site or Service, and any dispute over
 				privacy, is subject to this Policy and the relevant{' '}
@@ -108,7 +108,7 @@ const PrivacyPolicy = function () {
 				time their contents are accessible to Site administrators, and then deleted
 				completely from our systems. Unless required by legal process, we do not link IP
 				addresses to any Personal Information. This means that user sessions will be tracked
-				by IP address, but a user’s identity will remain anonymous.
+				by IP address, but a userâ€™s identity will remain anonymous.
 			</p>
 
 			<h5>2.2.2 Cookies and similar technologies</h5>
@@ -163,7 +163,7 @@ const PrivacyPolicy = function () {
 
 			<h5>2.2.3 "Do Not Track" Signls</h5>
 			<p>
-				Currently, our systems do not recognize browser “do-not-track” requests. You may,
+				Currently, our systems do not recognize browser â€œdo-not-trackâ€ requests. You may,
 				however, disable certain tracking as discussed in this section (e.g., by disabling
 				cookies), but such disabling will impair use of the Site and Service.
 			</p>
@@ -198,7 +198,7 @@ const PrivacyPolicy = function () {
 				agreeing that you will be responsible for any such additions, inclusions, or any
 				other embedded content.
 			</p>
-			<h4>2.5 Children’s Data</h4>
+			<h4>2.5 Childrenâ€™s Data</h4>
 
 			<p>
 				Our Site and Service are intended for general audiences and not for children under
@@ -207,10 +207,10 @@ const PrivacyPolicy = function () {
 			<p>
 				If you are under the age of 13, you may not use our Site or Service unless we
 				receive prior verifiable consent from your parent or legal guardian in accordance
-				with the Children’s Online Privacy Protection Act (COPPA). If we discover that our
+				with the Childrenâ€™s Online Privacy Protection Act (COPPA). If we discover that our
 				Site or Service has collected the Personal Information of a child under the age of
-				13, we will notify the child’s parent or legal guardian and we will seek verifiable
-				consent for that information from the child’s parent or legal guardian in a manner
+				13, we will notify the childâ€™s parent or legal guardian and we will seek verifiable
+				consent for that information from the childâ€™s parent or legal guardian in a manner
 				consistent with COPPA requirements.
 			</p>
 			<p>
@@ -223,7 +223,7 @@ const PrivacyPolicy = function () {
 			<p>
 				If you are a parent or guardian and discover that your child under the age of 13 has
 				submitted Personal Information to us without your prior, written consent, then you
-				may alert us at admin@openscience.ph and request that we delete that child’s Personal
+				may alert us at support@openscience.ph and request that we delete that childâ€™s Personal
 				Information from our systems.
 			</p>
 
@@ -338,7 +338,7 @@ const PrivacyPolicy = function () {
 				OpenScience.ph allows Third-Party Publishers to use Google Analytics or Simple
 				Analytics to collect anonymous information from users to help them track Site usage
 				and referrals from other websites. Information collected and processed by
-				Third-Party Publishers using Google Analytics includes the user’s IP address,
+				Third-Party Publishers using Google Analytics includes the userâ€™s IP address,
 				network location, and geographic location. Google Analytics acquires all its
 				information directly from the user, by installing a cookie on JavaScript-enabled
 				computers. Simple Analytics does not use cookies and does not collect IP addresses
@@ -366,7 +366,7 @@ const PrivacyPolicy = function () {
 
 			<p>
 				The Site may contain links to other websites not operated or controlled by us,
-				including social media services (“Third Party Sites”). The information that you
+				including social media services (â€œThird Party Sitesâ€). The information that you
 				share with Third Party Sites will be governed by the specific privacy policies and
 				terms of service of the Third Party Sites and not by this Policy. By providing these
 				links we do not imply that we endorse or have reviewed these Third Party Sites and
@@ -385,7 +385,7 @@ const PrivacyPolicy = function () {
 			<p>
 				You may request access, modification, or deletion of Personal Information that you
 				have submitted to us by contacting us at{' '}
-				<a href="mailto:admin@openscience.ph">admin@openscience.ph</a>. For example, you may ask
+				<a href="mailto:support@openscience.ph">support@openscience.ph</a>. For example, you may ask
 				us to correct, update, or delete your Personal Information. We will reply to and
 				honor such requests to the extent required by law. We may need to retain some
 				information in order to comply with law, and to defend or exercise our legal claims.
@@ -394,11 +394,11 @@ const PrivacyPolicy = function () {
 			</p>
 			<p>
 				EU residents may also request to exercise certain additional rights under the
-				General Data Protection Regulation (“GDPR”) to restrict processing (Art. 18),
+				General Data Protection Regulation (â€œGDPRâ€) to restrict processing (Art. 18),
 				request data portability (Art. 20), and object to certain processing (Art. 21). We
 				will respond to such requests in the time period and to the extent required by the
 				GDPR. Such requests can be made by contacting us at{' '}
-				<a href="mailto:admin@openscience.ph">admin@openscience.ph</a>.
+				<a href="mailto:support@openscience.ph">support@openscience.ph</a>.
 			</p>
 
 			<h4>7.2 International Users and Governing Privacy Law</h4>
@@ -485,7 +485,7 @@ const PrivacyPolicy = function () {
 			<p>
 				If you have questions or complaints about this Privacy Policy or our information
 				practices, please contact us at{' '}
-				<a href="mailto:admin@openscience.ph">admin@openscience.ph</a>. If you believe our processing of your Personal Information violates data
+				<a href="mailto:support@openscience.ph">support@openscience.ph</a>. If you believe our processing of your Personal Information violates data
 				privacy regulations under Republic Act No. 10173, you have a legal right to lodge a
 				complaint with the National Privacy Commission of the Philippines. You may do so in the EU member state of
 				your habitual residence, your place of work, or the place of the alleged violation.

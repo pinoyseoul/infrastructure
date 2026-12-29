@@ -41,12 +41,11 @@ const OrgDirectory = (props: Props) => {
 					<p className="org-dir-hero-eyebrow">Institutional Portals</p>
 					<h1 className="org-dir-hero-title">Advancing Open Knowledge Together</h1>
 					<p className="org-dir-hero-subtitle">
-						Explore scholarship on OpenScience.ph, curated by universities, libraries, presses,
-						foundations, and research groups using OpenScience.ph to publish and share knowledge
-						openly.
+						Explore peer-reviewed journals, monographs, and research archives stewarded
+						by universities, libraries, academic presses, and research institutes.
 					</p>
 					<div className="org-dir-hero-actions">
-						<a href="mailto:admin@openscience.ph" className="org-dir-hero-cta">
+						<a href="mailto:support@openscience.ph" className="org-dir-hero-cta">
 							Institutional Inquiries
 						</a>
 						<a href="/orgs/pricing" className="org-dir-hero-cta-secondary">
@@ -63,7 +62,7 @@ const OrgDirectory = (props: Props) => {
 						<InputGroup
 							className="org-dir-filter"
 							leftIcon="search"
-							placeholder="Search orgs..."
+							placeholder="Search institutions..."
 							value={filterText}
 							onChange={(e) => setFilterText(e.target.value)}
 							large
@@ -73,11 +72,11 @@ const OrgDirectory = (props: Props) => {
 					{filtered.length === 0 && (
 						<NonIdealState
 							icon="search"
-							title="No orgs found"
+							title="No institutions found"
 							description={
 								filterText
 									? 'Try adjusting your search.'
-									: 'No orgs are listed yet.'
+									: 'No institutions are listed yet.'
 							}
 						/>
 					)}
@@ -94,7 +93,7 @@ const OrgDirectory = (props: Props) => {
 										backgroundColor: accentDark,
 									}
 								: {
-										background: `linear-gradient(135deg, ${accentDark} 0%, ${accentLight} 100%)`,
+										backgroundColor: accentDark,
 									};
 							return (
 								<a className="org-dir-card" href={`/org/${org.slug}`} key={org.id}>
@@ -156,12 +155,13 @@ const OrgDirectory = (props: Props) => {
 										)}
 										<div className="org-dir-card-meta">
 											<span className="org-dir-card-stat">
-												<strong>{org.communityCount}</strong> communit
-												{org.communityCount !== 1 ? 'ies' : 'y'}
+												<strong>{org.communityCount}</strong> journal
+												{org.communityCount !== 1 ? 's' : ''}
 											</span>
 											<span className="org-dir-card-dot">&middot;</span>
 											<span className="org-dir-card-stat">
-												<strong>{org.pubCount.toLocaleString()}</strong> pub
+												<strong>{org.pubCount.toLocaleString()}</strong>{' '}
+												article
 												{org.pubCount !== 1 ? 's' : ''}
 											</span>
 										</div>

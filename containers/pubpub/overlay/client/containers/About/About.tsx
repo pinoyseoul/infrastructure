@@ -25,17 +25,16 @@ const About = function () {
 
 				<h3>Built for Open Scholarship</h3>
 				<p>
-					Every published work can receive a permanent ARK identifier under our
-					institutional authority (<code>ark:14373</code>) so citations remain stable over
-					time. Published releases support downloadable PDF, Word, EPUB, HTML, and JATS
-					XML formats, open OAI-PMH harvesting for library indexes, ORCID sign-in for
-					authors and editors, and archival preservation through OBRAA and the Internet
-					Archive. Research datasets can be archived alongside articles in our companion
-					data repository at{' '}
+					Every published work can receive a permanent ARK identifier so citations remain
+					stable over time. Published releases provide downloadable PDF, Word, EPUB,
+					HTML, and JATS XML files alongside open OAI-PMH harvesting for library indexes.
+					Authors and editors sign in with ORCID, and published works are preserved
+					through OBRAA and the Internet Archive. Research datasets can be archived
+					alongside articles in our companion data repository at{' '}
 					<a href="https://openscience.ph">openscience.ph</a>.
 				</p>
 
-				<h3>Stewardship and Sustainability</h3>
+				<h3>Stewardship</h3>
 				<p>
 					OpenScience.ph is maintained by OBRA Incorporated, an independent Philippine
 					non-profit organization dedicated to public knowledge and digital preservation.
@@ -43,7 +42,7 @@ const About = function () {
 					walls for readers and no article processing charges for authors.
 				</p>
 
-				<h3>Support and Contact</h3>
+				<h3>Contact</h3>
 				<p>
 					For journal onboarding, institutional partnerships, or technical assistance,
 					write to{' '}

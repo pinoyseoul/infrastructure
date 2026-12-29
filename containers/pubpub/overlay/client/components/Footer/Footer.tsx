@@ -138,7 +138,7 @@ const Footer = (props: Props) => {
 						</div>
 					</div>
 					<div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', fontSize: '12px', color: '#64748b' }}>
-						<div>&copy; 2026 OpenScience.ph. Works cataloged are stewarded under individual author licenses.</div>
+						<div>&copy; 2026 OpenScience.ph. Published works are stewarded under individual author licenses.</div>
 						<div style={{ textAlign: 'right', marginLeft: 'auto' }}>Powered by MIT PubPub</div>
 					</div>
 				</div>
@@ -315,7 +315,7 @@ const Footer = (props: Props) => {
 					color: 'inherit',
 				}}
 			>
-				<div>&copy; 2026 OpenScience.ph. Works cataloged are stewarded under individual author licenses.</div>
+				<div>&copy; 2026 OpenScience.ph. Published works are stewarded under individual author licenses.</div>
 				<div style={{ textAlign: 'right', marginLeft: 'auto' }}>Powered by MIT PubPub</div>
 			</div>
 		</div>

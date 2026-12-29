@@ -366,7 +366,7 @@ const OrgTemplatesTab = ({ orgId }: Props) => {
 							<FormGroup label="Journal URL" labelFor="org-clone-url">
 								<InputGroup
 									id="org-clone-url"
-									placeholder="e.g. my-community.pubpub.org"
+									placeholder="e.g. my-journal.openscience.ph"
 									value={cloneCommunityUrl}
 									onChange={(e) => setCloneCommunityUrl(e.target.value)}
 								/>

@@ -260,6 +260,16 @@ export const findCommunityByUrl = async (input: string) => {
 	});
 	if (community) return community;
 
+	const baseDomain = (process.env.BASE_DOMAIN || 'openscience.ph').toLowerCase();
+	if (hostname.endsWith(`.${baseDomain}`)) {
+		const sub = hostname.replace(`.${baseDomain}`, '');
+		const bySub = await Community.findOne({
+			where: { subdomain: sub },
+			attributes: ['id', 'subdomain', 'title'],
+		});
+		if (bySub) return bySub;
+	}
+
 	// If external community on pubpub.org, return sentinel
 	if (hostname.endsWith('.pubpub.org')) {
 		return {

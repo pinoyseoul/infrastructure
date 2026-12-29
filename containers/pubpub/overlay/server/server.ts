@@ -58,7 +58,6 @@ import {
 	sessionHostMiddleware,
 } from './middleware/sessionGuards';
 import { singleIdGuard } from './middleware/singleIdGuard';
-import { staffRightsMiddleware } from './middleware/staffRights';
 import { blocklistMiddleware } from './utils/blocklist';
 
 import './hooks';
@@ -343,7 +342,13 @@ appRouter.use(expireOldSessionCookie());
 // Note: sessionHostMiddleware() is intentionally omitted for OpenScience.ph so
 // cross-subdomain os_session SSO works seamlessly across *.openscience.ph journals.
 appRouter.use(sameHostGuard());
-appRouter.use(staffRightsMiddleware());
+// Note: staffRightsMiddleware() is replaced for OpenScience.ph so SuperAdmins
+// keep full access across *.openscience.ph journal subdomains without requiring
+// upstream's KF OIDC StaffVisit flow (/auth/login).
+appRouter.use((req, _res, next) => {
+	req.isStaff = !!req.user?.isSuperAdmin;
+	next();
+});
 appRouter.use(authTokenMiddleware);
 
 /** Set up purge middleware before api routes are initialized and after hostname is set */

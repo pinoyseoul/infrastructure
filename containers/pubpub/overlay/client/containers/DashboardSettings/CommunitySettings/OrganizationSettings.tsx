@@ -197,7 +197,7 @@ const OrganizationSettings = (props: Props) => {
 						leftIcon="office"
 						value={requestSlug}
 						onChange={(e) => setRequestSlug(e.target.value.trim())}
-						placeholder="The org's slug, as in pubpub.org/org/your-slug"
+						placeholder="The org's slug, as in journals.openscience.ph/org/your-slug"
 						rightElement={
 							<Button
 								minimal

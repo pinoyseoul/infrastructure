@@ -230,17 +230,17 @@ const Orgs = (props: Props) => {
 							onChange={(e) => setCreateSlug(slugifyString(e.target.value))}
 							placeholder="e.g. mit-libraries"
 						/>
-						<div className="slug-preview">openscience.ph/org/{createSlug || '[slug]'}</div>
+						<div className="slug-preview">journals.openscience.ph/org/{createSlug || '[slug]'}</div>
 					</FormGroup>
 					<FormGroup
-						label="KF Account"
-						labelInfo="(required)"
-						helperText="The KF Console account ID this org bills to. Several orgs can share one."
+						label="External Account ID"
+						labelInfo="(optional)"
+						helperText="Optional billing or institutional reference ID. Leave blank to default to the organization slug."
 					>
 						<InputGroup
 							value={createKfOrgId}
 							onChange={(e) => setCreateKfOrgId(e.target.value)}
-							placeholder="KF Console account ID"
+							placeholder="Optional (defaults to slug)"
 						/>
 					</FormGroup>
 					<FormGroup label="Description">
@@ -259,7 +259,7 @@ const Orgs = (props: Props) => {
 							intent="primary"
 							text="Create"
 							loading={isLoading}
-							disabled={!createSlug || !createTitle || !createKfOrgId.trim()}
+							disabled={!createSlug || !createTitle}
 							onClick={handleCreate}
 						/>
 					</div>

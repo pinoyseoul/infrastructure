@@ -635,7 +635,7 @@ export const buildPreviewContext = ({
 			queryString: '',
 			params: {},
 			isBasePubPub: false,
-			hostname: 'preview.pubpub.org',
+			hostname: 'preview.openscience.ph',
 		},
 		loginData: {
 			id: null,

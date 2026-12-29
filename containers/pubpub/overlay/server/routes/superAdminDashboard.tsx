@@ -248,6 +248,14 @@ router.get('/superadmin', async (_, res) => {
 	return res.redirect(getSuperAdminTabUrl(firstTab));
 });
 
+const handleApiError = (req: any, res: any, next: any) => (err: any) => {
+	if (err instanceof HTTPStatusError) {
+		const cleanMessage = err.message.replace(/^HTTP Error \d+:\s*/, '') || err.message;
+		return res.status(err.status).json({ error: cleanMessage, message: cleanMessage });
+	}
+	return handleErrors(req, res, next)(err);
+};
+
 // ── Custom Domains API ──────────────────────────────────────────────────────
 
 router.post('/api/superadmin/custom-domains', async (req, res, next) => {
@@ -275,7 +283,11 @@ router.post('/api/superadmin/custom-domains', async (req, res, next) => {
 			? await Community.findByPk(identifier)
 			: await Community.findOne({ where: { subdomain: identifier } });
 		if (!community) {
-			throw new NotFoundError(new Error('Community not found'));
+			throw new NotFoundError(
+				new Error(
+					`Journal "${identifier}" not found. Create the journal first at /community/create before attaching a custom domain.`,
+				),
+			);
 		}
 
 		// Check if domain is already in use
@@ -303,7 +315,7 @@ router.post('/api/superadmin/custom-domains', async (req, res, next) => {
 			title: community.title,
 		});
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -320,7 +332,11 @@ router.delete('/api/superadmin/custom-domains', async (req, res, next) => {
 
 		const community = await Community.findByPk(communityId);
 		if (!community) {
-			throw new NotFoundError(new Error('Community not found'));
+			throw new NotFoundError(
+				new Error(
+					`Journal "${identifier}" not found. Create the journal first at /community/create before attaching a custom domain.`,
+				),
+			);
 		}
 
 		if (community.domain && isCloudflareConfigured()) {
@@ -337,7 +353,7 @@ router.delete('/api/superadmin/custom-domains', async (req, res, next) => {
 
 		return res.json({ success: true });
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -445,7 +461,7 @@ router.get('/api/superadmin/communities/search', async (req, res, next) => {
 
 		return res.json(communities.filter((c) => !excludedIds.has(c.id)));
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -496,7 +512,7 @@ router.post('/api/superadmin/deposit-targets', async (req, res, next) => {
 
 		return res.json(sanitizeDepositTarget(reloaded!));
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -556,7 +572,7 @@ router.put('/api/superadmin/deposit-targets/:id', async (req, res, next) => {
 
 		return res.json(sanitizeDepositTarget(reloaded!));
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -580,7 +596,7 @@ router.delete('/api/superadmin/deposit-targets/:id', async (req, res, next) => {
 		});
 		return res.json(sanitizeDepositTarget(reloaded!));
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -639,7 +655,7 @@ router.post('/api/superadmin/deposit-targets/:id/copy', async (req, res, next) =
 
 		return res.json(sanitizeDepositTarget(reloaded!));
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -898,7 +914,7 @@ router.get('/api/superadmin/suggested-orgs-summaries', async (req, res, next) =>
 		const summaries = await getEduDomainSummaries({ publicOnly: true });
 		return res.json(summaries);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -914,7 +930,7 @@ router.get('/api/superadmin/suggested-orgs/:domain', async (req, res, next) => {
 		const group = results[0] ?? null;
 		return res.json(group);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -929,7 +945,7 @@ router.get('/api/superadmin/suggested-orgs/:domain/collaborators', async (req, r
 		const collaborators = await getEduCollaborators(domain, { publicOnly: true });
 		return res.json(collaborators);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -944,7 +960,7 @@ router.get('/api/superadmin/suggested-orgs/:domain/activity', async (req, res, n
 		const feed = await getActivityFeed(domain, { publicOnly: true });
 		return res.json(feed);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -959,7 +975,7 @@ router.get('/api/superadmin/suggested-orgs/:domain/content-mentions', async (req
 		const mentions = await getContentMentionsForDomain(domain);
 		return res.json(mentions);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -981,8 +997,16 @@ const parseAssetKey = (rawUrl: unknown): string => {
 	} catch {
 		throw new BadRequestError(new Error('Invalid URL'));
 	}
-	if (parsed.hostname !== 'assets.pubpub.org') {
-		throw new BadRequestError(new Error('URL must be on assets.pubpub.org'));
+	const allowedAssetHosts = new Set(['assets.pubpub.org', 'storage.openscience.ph']);
+	if (process.env.S3_PUBLIC_URL) {
+		try {
+			allowedAssetHosts.add(new URL(process.env.S3_PUBLIC_URL).hostname.toLowerCase());
+		} catch {}
+	}
+	if (!allowedAssetHosts.has(parsed.hostname.toLowerCase())) {
+		throw new BadRequestError(
+			new Error(`URL must be on ${Array.from(allowedAssetHosts).join(' or ')}`),
+		);
 	}
 
 	let key: string;
@@ -1012,7 +1036,7 @@ router.post('/api/superadmin/scam-files/copy', async (req, res, next) => {
 		const copiedExists = await scamClient.checkIfFileExists(key);
 		return res.json({ key, copied: copiedExists });
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1027,7 +1051,7 @@ router.post('/api/superadmin/scam-files/delete', async (req, res, next) => {
 		const stillExists = await assetsClient.checkIfFileExists(key);
 		return res.json({ key, deleted: !stillExists });
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1045,7 +1069,7 @@ router.post('/api/superadmin/scam-files/invalidate-cloudfront', async (req, res,
 				: await invalidateCloudFrontUrl(`https://assets.pubpub.org/${key}`);
 		return res.json({ key, ...result });
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1060,7 +1084,7 @@ router.post('/api/superadmin/scam-files/purge-fastly', async (req, res, next) =>
 		const result = await fastlyPurgeByUrl(fullUrl);
 		return res.json({ key, purged: true, fastlyId: result.id });
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1075,7 +1099,7 @@ router.post('/api/superadmin/scam-files/purge-cloudflare', async (req, res, next
 		await purgeCloudflarePrefixes([fullUrl]);
 		return res.json({ key, purged: true });
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1182,7 +1206,7 @@ router.post('/api/superadmin/scam-files/check', async (req, res, next) => {
 			},
 		});
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1208,7 +1232,7 @@ router.get('/api/superadmin/content-search', async (req, res, next) => {
 		cachedContentSearchCounts = { data, expiresAt: Date.now() + CONTENT_SEARCH_CACHE_TTL_MS };
 		return res.json(data);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1231,7 +1255,7 @@ router.get('/api/superadmin/content-search/:termIndex/pubs', async (req, res, ne
 		const result = await getContentSearchPubs(termIndex, { limit, offset });
 		return res.json(result);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1254,7 +1278,7 @@ router.get('/api/superadmin/content-search/adhoc/pubs', async (req, res, next) =
 		const result = await getContentSearchPubsByPhrase(phrase, { limit, offset });
 		return res.json(result);
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1389,7 +1413,7 @@ router.get('/api/superadmin/doi-redeposit/tasks/:taskId', async (req, res, next)
 		}
 		return res.json(summarizeRedepositTask(task));
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 
@@ -1406,7 +1430,7 @@ router.post('/api/superadmin/doi-redeposit/tasks/:taskId/stop', async (req, res,
 		await task.update({ input: { ...(task.input as object), stopRequested: true } });
 		return res.json(summarizeRedepositTask(task));
 	} catch (err) {
-		return handleErrors(req, res, next)(err);
+		return handleApiError(req, res, next)(err);
 	}
 });
 

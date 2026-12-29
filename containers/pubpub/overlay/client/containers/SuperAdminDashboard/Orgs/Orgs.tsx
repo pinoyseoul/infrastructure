@@ -322,7 +322,7 @@ const Orgs = (props: Props) => {
 								</div>
 								<div className="org-row-meta">
 									{org.slug} &middot; {org.communityCount}{' '}
-									{org.communityCount === 1 ? 'community' : 'communities'}
+									{org.communityCount === 1 ? 'journal' : 'journals'}
 								</div>
 							</div>
 						))}
@@ -414,16 +414,6 @@ const Orgs = (props: Props) => {
 								</div>
 							</div>
 
-							<div className="detail-section">
-								<div className="section-label">KF Account</div>
-								<InputGroup
-									small
-									value={editKfOrgId}
-									onChange={(e) => setEditKfOrgId(e.target.value)}
-									placeholder="KF Console account ID"
-								/>
-							</div>
-
 							<div className="save-section">
 								<Button
 									small
@@ -438,15 +428,15 @@ const Orgs = (props: Props) => {
 							<div className="detail-section">
 								<div className="section-label">Email Domains</div>
 								<p className="section-help">
-									Email domains used for &ldquo;Suggested Communities&rdquo;
+									Email domains used for &ldquo;Suggested Journals&rdquo;
 									discovery. Journals with managers or authors matching these
-									TLDs (e.g. <code>mit.edu</code>, <code>ox.ac.uk</code>) will
-									appear as suggestions in the org dashboard.
+									domains (e.g. <code>up.edu.ph</code>, <code>plmar.edu.ph</code>)
+									will appear as suggestions in the org dashboard.
 								</p>
 								<ControlGroup className="domain-add">
 									<InputGroup
 										small
-										placeholder="e.g. mit.edu"
+										placeholder="e.g. plmar.edu.ph"
 										value={addDomainValue}
 										onChange={(e) => setAddDomainValue(e.target.value)}
 										onKeyDown={(e) => e.key === 'Enter' && handleAddDomain()}
@@ -480,15 +470,15 @@ const Orgs = (props: Props) => {
 							<div className="detail-section">
 								<div className="section-label">Article Search Terms</div>
 								<p className="section-help">
-									Phrases used for &ldquo;Suggested Pubs&rdquo; discovery. Pubs
-									matching these terms (via full-text search of title,
+									Phrases used for &ldquo;Suggested Articles&rdquo; discovery.
+									Articles matching these terms (via full-text search of title,
 									description, byline, and content) will appear as suggestions in
 									the org dashboard.
 								</p>
 								<ControlGroup className="domain-add">
 									<InputGroup
 										small
-										placeholder="e.g. Gates Foundation"
+										placeholder="e.g. Philippine studies"
 										value={addPubSearchTermValue}
 										onChange={(e) => setAddPubSearchTermValue(e.target.value)}
 										onKeyDown={(e) =>

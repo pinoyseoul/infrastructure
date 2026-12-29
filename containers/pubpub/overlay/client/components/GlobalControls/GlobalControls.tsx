@@ -145,6 +145,7 @@ const GlobalControls = (props: Props) => {
 						/>
 					)}
 					{renderJournals()}
+					{renderInstitutions()}
 					{renderRepositories()}
 					{renderGuide()}
 					{loginData.isStaff && (

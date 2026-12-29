@@ -81,7 +81,7 @@ router.get('/explore', (req, res, next) => {
 						(summary.submissions || 0);
 					return json;
 				})
-				.filter((c) => c.isFeatured && c.activityScore > 0)
+				.filter((c) => c.subdomain !== 'journals' && c.isFeatured !== false)
 				.sort((a, b) => b.activityScore - a.activityScore);
 
 			// Shuffle daily so the page feels alive — seed from the date

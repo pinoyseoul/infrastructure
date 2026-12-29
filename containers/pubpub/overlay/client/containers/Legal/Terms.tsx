@@ -179,9 +179,10 @@ const Terms = function (props) {
 			<p>
 				All Third-Party Publishers and Journals are third-party beneficiaries of these
 				Terms of Service, to the extent their interests may appear, and the administrators
-				of the Third-Party Publishers and Journals may, by working together with PubPub,
-				enforce the provisions of these Terms of Service only as related to such Third-Party
-				Content or Communities. OpenScience.ph will reasonably cooperate with such administrators in
+				of the Third-Party Publishers and Journals may, by working together with
+				OpenScience.ph, enforce the provisions of these Terms of Service only as related to
+				such Third-Party Content or Journals. OpenScience.ph will reasonably cooperate with
+				such administrators in
 				enforcing the provisions of these Terms of Service. Third-Party Publishers and
 				Journals may assign or transfer these Terms of Service, as applicable to their
 				relationship with you, without restriction, as part of any assignment of any

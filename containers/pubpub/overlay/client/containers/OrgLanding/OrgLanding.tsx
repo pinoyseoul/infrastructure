@@ -371,7 +371,7 @@ const OrgLanding = (props: Props) => {
 										backgroundImage: `url("${resizedBg}")`,
 									}
 								: {
-										background: `linear-gradient(135deg, ${cardAccent} 0%, ${cardAccentLight} 100%)`,
+										backgroundColor: cardAccent,
 										color: cardTextColor,
 									};
 							return (
@@ -415,7 +415,7 @@ const OrgLanding = (props: Props) => {
 												className="card-pub-count"
 												style={{
 													backgroundColor: cardAccent,
-													color: cardAccentLight,
+													color: contrastText(cardAccent),
 												}}
 											>
 												{community.pubCount} article

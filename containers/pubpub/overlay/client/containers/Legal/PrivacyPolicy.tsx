@@ -21,7 +21,7 @@ const PrivacyPolicy = function () {
 				be linked, directly or indirectly, with you, and (ii) any information that is
 				associated with you and thus could potentially be used to identify or reidentify
 				you, including when combined with other information from or about you. For the
-				avoidance of doubt, PubPub defines Personal Information broadly, and our definition
+				avoidance of doubt, OpenScience.ph defines Personal Information broadly, and our definition
 				includes personal information and sensitive personal information as defined under
 				Republic Act No. 10173, the Data Privacy Act of 2012 of the Philippines. Personal Information does not include (i) information that has been
 				aggregated, excerpted, anonymized, or otherwise deidentified to the point at which
@@ -43,9 +43,10 @@ const PrivacyPolicy = function () {
 			</p>
 			<h4>Data Controller</h4>
 			<p>
-				When this Policy mentions “PubPub,” “Company,” “we,” “us,” or “our,” it refers to
-				PubPub. PubPub is the data controller and responsible for your information under
-				this Policy. The following is our contact information:
+				When this Policy mentions “OpenScience.ph,” “OBRA Incorporated,” “we,” “us,” or
+				“our,” it refers to OBRA Incorporated as steward of OpenScience.ph. OBRA
+				Incorporated is the data controller and responsible for your information under this
+				Policy. The following is our contact information:
 			</p>
 			<p>
 				OpenScience.ph
@@ -327,38 +328,39 @@ const PrivacyPolicy = function () {
 
 			<h3>5. Third-Party Analytics</h3>
 			<p>
-				PubPub does not use third-party analytics. PubPub does use cookieless first-party
-				analytics to help us and Third-Party Publishers (as defined in our Terms of Service)
-				understand user behavior and track Site usage and referrals from other websites.
-				Information collected and processed by our first-party analytics service does not
-				include IP address or any other sensitive or personal information.
+				OpenScience.ph uses cookieless first-party analytics to help us and Third-Party
+				Publishers (as defined in our Terms of Service) understand user behavior and track
+				Site usage and referrals from other websites. Information collected and processed by
+				our first-party analytics service does not include IP address or any other sensitive
+				or personal information.
 			</p>
 			<p>
-				PubPub allows Third-Party Publishers to use Google Analytics or Simple Analytics to
-				collect anonymous information from users to help them track Site usage and referrals
-				from other websites. Information collected and processed by Third-Party Publishers
-				using Google Analytics includes the user’s IP address, network location, and
-				geographic location. Google Analytics acquires all its information directly from the
-				user, by installing a cookie on JavaScript-enabled computers. Simple Analytics does
-				not use cookies and does not collect IP addresses or any other sensitive
-				information. Third-Party Publishers choosing to use Google Analytics or Simple
-				Analytics must use PubPub's default tracking library and cannot add custom tracking
-				events. Third-Party Publishers are wholly responsible for complying with PubPub's
-				terms, as well as the terms of their chosen analytics service.
+				OpenScience.ph allows Third-Party Publishers to use Google Analytics or Simple
+				Analytics to collect anonymous information from users to help them track Site usage
+				and referrals from other websites. Information collected and processed by
+				Third-Party Publishers using Google Analytics includes the user’s IP address,
+				network location, and geographic location. Google Analytics acquires all its
+				information directly from the user, by installing a cookie on JavaScript-enabled
+				computers. Simple Analytics does not use cookies and does not collect IP addresses
+				or any other sensitive information. Third-Party Publishers choosing to use Google
+				Analytics or Simple Analytics must use OpenScience.ph's default tracking library and
+				cannot add custom tracking events. Third-Party Publishers are wholly responsible for
+				complying with OpenScience.ph's terms, as well as the terms of their chosen
+				analytics service.
 			</p>
 			<p>
 				If you allow Third-Party Publishers to enable Google Analytics while you browse,
-				they will send requests to Google Analytic's servers containing things like the URL
+				they will send requests to Google Analytics servers containing things like the URL
 				of the current page, your browser version, and your IP address.
 			</p>
 			<p>
-				We will never send Third-Party Publishers, Google Analytis, or Simple Analytics any
+				We will never send Third-Party Publishers, Google Analytics, or Simple Analytics any
 				identifying information such as your name, affiliation, or email address.
 			</p>
 			<p>
 				We do not share with Google Analytics, Simple Analytics, or other third parties any
 				Personal Information, and Google Analytics and Simple Analytics do not collect any
-				personal identifying information as configured on PubPub.
+				personal identifying information as configured on OpenScience.ph.
 			</p>
 			<h3>6. Third-Party Links</h3>
 
@@ -399,13 +401,13 @@ const PrivacyPolicy = function () {
 				<a href="mailto:admin@openscience.ph">admin@openscience.ph</a>.
 			</p>
 
-			<h4>7.2 Non-U.S. Users</h4>
+			<h4>7.2 International Users and Governing Privacy Law</h4>
 
 			<p>
-				If you use the Site or Service outside of the United States of America, you consent
-				to having your Personal Information transferred to and processed in the United
-				States of America, which may have less protections than your jurisdiction of
-				residence.
+				OpenScience.ph is operated from the Republic of the Philippines in compliance with
+				the Data Privacy Act of 2012 (Republic Act No. 10173). If you access the Site or
+				Service from outside the Philippines, you consent to having your Personal
+				Information transferred to and processed in accordance with this Policy.
 			</p>
 
 			<h4>

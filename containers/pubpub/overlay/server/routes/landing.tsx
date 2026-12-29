@@ -80,7 +80,7 @@ router.get('/', (req, res, next) => {
 						(summary.submissions || 0);
 					return json;
 				})
-				.filter((c) => c.isFeatured && c.activityScore > 0)
+				.filter((c) => c.subdomain !== 'journals' && c.isFeatured !== false)
 				.sort((a, b) => b.activityScore - a.activityScore);
 
 			const today = new Date();

@@ -226,7 +226,7 @@ const CustomDomains = (props: Props) => {
 									<td>
 										<code>{c.subdomain}</code>
 									</td>
-									<td>
+									<td style={{ whiteSpace: 'nowrap' }}>
 										<StaffVisitButton subdomain={c.subdomain} />
 										<Button
 											small

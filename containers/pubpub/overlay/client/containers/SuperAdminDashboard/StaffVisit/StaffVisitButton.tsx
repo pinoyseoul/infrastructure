@@ -14,15 +14,15 @@ const StaffVisitButton = (props: Props) => {
 
 	return (
 		<AnchorButton
+			small
 			minimal
 			icon="share"
 			href={href}
 			target="_blank"
 			rel="noopener noreferrer"
-			title="Open this journal directly with your SuperAdmin session"
-		>
-			Open journal
-		</AnchorButton>
+			title="Open journal"
+			aria-label="Open journal"
+		/>
 	);
 };
 

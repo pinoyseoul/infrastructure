@@ -272,10 +272,15 @@ router.put('/api/orgs/:id', async (req, res, next) => {
 		if (typeof kfOrgId === 'string' && kfOrgId.trim()) {
 			const nextKfOrgId = kfOrgId.trim();
 			if (!initialData.loginData.isSuperAdmin) {
-				const accounts = await fetchUserOrgs(initialData.loginData.id!);
+				let accounts: Array<{ id: string; name: string; slug: string }> = [];
+				try {
+					accounts = await fetchUserOrgs(initialData.loginData.id!);
+				} catch {
+					accounts = [];
+				}
 				if (!accounts.some((account) => account.id === nextKfOrgId)) {
 					throw new ForbiddenError(
-						new Error('You can only move an org to a KF Account you belong to'),
+						new Error('You can only move an org to an account you belong to'),
 					);
 				}
 			}
@@ -295,8 +300,7 @@ router.put('/api/orgs/:id', async (req, res, next) => {
 	}
 });
 
-// GET /api/orgs/:id/kf-accounts — the org's KF Account, and the KF Accounts this user can
-// move it to (superadmin or org admin)
+// GET /api/orgs/:id/kf-accounts — returns local org slug cleanly when KF OIDC is not configured
 router.get('/api/orgs/:id/kf-accounts', async (req, res, next) => {
 	try {
 		const initialData = await requireOrgAdmin(req, req.params.id);
@@ -304,7 +308,12 @@ router.get('/api/orgs/:id/kf-accounts', async (req, res, next) => {
 		if (!org) {
 			throw new NotFoundError();
 		}
-		const accounts = await fetchUserOrgs(initialData.loginData.id!);
+		let accounts: Array<{ id: string; name: string; slug: string }> = [];
+		try {
+			accounts = await fetchUserOrgs(initialData.loginData.id!);
+		} catch {
+			accounts = [];
+		}
 		return res.status(200).json({
 			current: org.kfOrgId,
 			accounts: accounts.map(({ id, name, slug }) => ({ id, name, slug })),

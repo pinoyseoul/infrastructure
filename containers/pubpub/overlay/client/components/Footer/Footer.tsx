@@ -128,6 +128,16 @@ const Footer = (props: Props) => {
 								<li style={{ display: 'block' }}>Diamond Open Access</li>
 							</ul>
 						</div>
+						<div style={{ flex: '1 1 200px' }}>
+							<h4 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>Platform</h4>
+							<ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', lineHeight: '26px', color: '#94a3b8' }}>
+								<li style={{ display: 'block' }}><a href="/about" style={{ color: '#94a3b8', textDecoration: 'none' }}>About</a></li>
+								<li style={{ display: 'block' }}><a href="/orgs" style={{ color: '#94a3b8', textDecoration: 'none' }}>Institutions</a></li>
+								<li style={{ display: 'block' }}><a href="/orgs/pricing" style={{ color: '#94a3b8', textDecoration: 'none' }}>Partnerships</a></li>
+								<li style={{ display: 'block' }}><a href="/orgs/docs" style={{ color: '#94a3b8', textDecoration: 'none' }}>Portal Docs</a></li>
+								<li style={{ display: 'block' }}><a href="/legal/terms" style={{ color: '#94a3b8', textDecoration: 'none' }}>Terms</a> &middot; <a href="/legal/privacy" style={{ color: '#94a3b8', textDecoration: 'none' }}>Privacy</a></li>
+							</ul>
+						</div>
 						<div style={{ flex: '1 1 240px' }}>
 							<h4 style={{ fontSize: '16px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>Institutional Inquiries</h4>
 							<p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.6, marginBottom: '14px' }}>

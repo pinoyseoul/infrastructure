@@ -70,8 +70,8 @@ const BasicSettings = (props: Props) => {
 				htmlFor="journal-citation"
 				helperText={
 					<>
-						If supplied, this field will be used as the Journal Title for Issue
-						Collections in citations, PDF exports, and Crossref deposits.
+						If supplied, this field will be used as the Journal Title for Issues
+						in citations, PDF exports, and ARK deposits.
 					</>
 				}
 				type="text"
@@ -85,7 +85,7 @@ const BasicSettings = (props: Props) => {
 					label="Electronic ISSN"
 					htmlFor="electronic-issn"
 					placeholder="e.g. 2644-2353"
-					helperText="Used in DOI deposits and citations for pubs not in an issue, and in issues without their own ISSNs. Crossref only accepts an ISSN with the exact journal title it has registered."
+					helperText="Used in ARK deposits and citations for articles not in an issue, and in issues without their own ISSNs."
 					error={getIssnError(electronicIssn)}
 					type="text"
 					value={electronicIssn ?? ''}
@@ -112,7 +112,7 @@ const BasicSettings = (props: Props) => {
 				helperText={
 					<>
 						If supplied, this field will be used as the Publisher for Book and
-						Conference Proceedings Collections in citations, PDF exports, and Crossref
+						Conference Proceedings Issues in citations, PDF exports, and ARK
 						deposits.
 					</>
 				}

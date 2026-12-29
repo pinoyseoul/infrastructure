@@ -253,7 +253,7 @@ const ExploreCommunitiesInner = ({
 				<input
 					type="text"
 					className="admin-search"
-					placeholder="Search communities..."
+					placeholder="Search journals..."
 					value={searchTerm}
 					onChange={(e) => setSearchTerm(e.target.value)}
 				/>

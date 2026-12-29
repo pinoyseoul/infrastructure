@@ -53,7 +53,7 @@ const LandingPageFeatures = (props: Props) => {
 			<SettingsSection key={1} title="Journals">
 				<LandingPageFeatureManager
 					kind="community"
-					placeholder="Enter a Community subdomain or URL"
+					placeholder="Enter a Journal subdomain or URL"
 					initialFeatures={landingPageFeatures.community}
 					renderFeature={renderCommunityFeature}
 				/>

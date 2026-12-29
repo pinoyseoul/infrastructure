@@ -55,7 +55,7 @@ router.get('/community/create', (req, res, next) => {
 			}
 
 			const title = orgData
-				? `Create Community · ${orgData.title}`
+				? `Create Journal · ${orgData.title}`
 				: 'Create New Journal · OpenScience.ph';
 			return renderToNodeStream(
 				res,

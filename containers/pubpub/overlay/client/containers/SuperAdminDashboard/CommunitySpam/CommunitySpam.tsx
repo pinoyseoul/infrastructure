@@ -48,7 +48,7 @@ const CommunitySpam = (props: Props) => {
 		<div className="community-spam-component">
 			<OverviewSearchGroup
 				filters={filters}
-				placeholder="Search for Communities..."
+				placeholder="Search for Journals..."
 				onUpdateSearchTerm={(t) => t === '' && setSearchTerm(t)}
 				onCommitSearchTerm={setSearchTerm}
 				onChooseFilter={setFilter}

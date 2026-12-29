@@ -605,7 +605,7 @@ const UnderlaySettings = (_props: Props) => {
 						<input
 							id="underlay-collection"
 							className={`${Classes.INPUT} ${Classes.FILL}`}
-							placeholder="my-collection"
+							placeholder="my-issue"
 							value={collection}
 							onChange={(e) => setCollection(e.target.value)}
 						/>

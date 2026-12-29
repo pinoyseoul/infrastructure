@@ -98,7 +98,7 @@ const OrganizationSettings = (props: Props) => {
 						` Admins of ${org.title} can release it from the org's dashboard.`}
 				</p>
 			) : (
-				<p>This community doesn&rsquo;t belong to an organization.</p>
+				<p>This journal doesn&rsquo;t belong to an organization.</p>
 			)}
 
 			{org && canLeave && (
@@ -192,7 +192,7 @@ const OrganizationSettings = (props: Props) => {
 
 			{!org && requests.length === 0 && (
 				<div>
-					<p>To ask an org to take this community, enter the org&rsquo;s slug.</p>
+					<p>To ask an org to take this journal, enter the org&rsquo;s slug.</p>
 					<InputGroup
 						leftIcon="office"
 						value={requestSlug}

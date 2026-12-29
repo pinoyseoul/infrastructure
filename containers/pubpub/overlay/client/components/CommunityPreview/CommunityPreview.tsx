@@ -1,0 +1,58 @@
+import React from 'react';
+
+import PropTypes from 'prop-types';
+
+import { communityUrl as buildCommunityUrl } from 'utils/canonicalUrls';
+import { getResizedUrl } from 'utils/images';
+
+import './communityPreview.scss';
+
+const propTypes = {
+	title: PropTypes.string,
+	description: PropTypes.string,
+	subdomain: PropTypes.string,
+	domain: PropTypes.string,
+	heroLogo: PropTypes.string,
+	heroBackgroundImage: PropTypes.string,
+	accentColor: PropTypes.string,
+	accentTextColor: PropTypes.string,
+};
+
+const defaultProps = {
+	title: undefined,
+	description: undefined,
+	subdomain: undefined,
+	domain: undefined,
+	heroLogo: undefined,
+	heroBackgroundImage: undefined,
+	accentColor: '#000',
+	accentTextColor: '#FFF',
+};
+
+const CommunityPreview = function (props) {
+	const resizedHeroLogo = getResizedUrl(props.heroLogo, 'inside', 600);
+	const resizedHeroBackground = getResizedUrl(props.heroBackgroundImage, 'outside', 800);
+	const logoStyle = { color: props.accentTextColor };
+	const backgroundStyle = {
+		backgroundColor: props.accentColor,
+		color: props.accentTextColor,
+		backgroundImage: props.heroBackgroundImage ? `url("${resizedHeroBackground}")` : '',
+	};
+	const communityUrl = buildCommunityUrl({
+		domain: props.domain,
+		subdomain: props.subdomain,
+	});
+	return (
+		<a className="community-preview-component" href={communityUrl} style={backgroundStyle}>
+			<div className="logo-wrapper">
+				{props.heroLogo && <img className="logo" src={resizedHeroLogo} alt={props.title} />}
+				{!props.heroLogo && <h3 style={logoStyle}>{props.title}</h3>}
+			</div>
+			<div className="description">{props.description}</div>
+		</a>
+	);
+};
+
+CommunityPreview.defaultProps = defaultProps;
+CommunityPreview.propTypes = propTypes;
+export default CommunityPreview;

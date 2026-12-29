@@ -55,7 +55,7 @@ type Props = {
 const parseKey = (rawUrl: string): string | null => {
 	let url = rawUrl.trim();
 	url = url.replace(/hxxps?/gi, 'https').replace(/\[.\]/g, '.');
-	const match = url.match(/assets\.pubpub\.org\/(.+)/);
+	const match = url.match(/(?:storage\.openscience\.ph\/(?:journal-assets\/)?|assets\.pubpub\.org\/)(.+)/);
 	return match?.[1] ?? null;
 };
 
@@ -107,7 +107,7 @@ const ScamFiles = (props: Props) => {
 		const key = parseKey(url);
 		if (!key) {
 			setError(
-				'Could not parse an asset key from the URL. Expected a URL containing assets.pubpub.org/...',
+				'Could not parse an asset key from the URL. Expected a URL containing storage.openscience.ph/...',
 			);
 			setParsedKey(null);
 			return;
@@ -136,7 +136,7 @@ const ScamFiles = (props: Props) => {
 		try {
 			await apiFetch.post('/api/superadmin/scam-files/delete', { url });
 			setDeleteState('success');
-			addLog(`Deleted from assets.pubpub.org`);
+			addLog(`Deleted from storage.openscience.ph`);
 		} catch (err: any) {
 			setDeleteState('error');
 			setError(err?.message || 'Failed to delete file');
@@ -370,7 +370,7 @@ const ScamFiles = (props: Props) => {
 						<div className="step">
 							<span className="step-number">2</span>
 							<span className="step-label">
-								Delete from <code>assets.pubpub.org</code>
+								Delete from <code>storage.openscience.ph</code>
 							</span>
 							<Tag intent={stepIntent(deleteState)} minimal>
 								{stepLabel(deleteState)}
@@ -472,7 +472,7 @@ const ScamFiles = (props: Props) => {
 						{checkResult && (
 							<>
 								<div className="status-grid">
-									<span className="status-label">S3 (assets.pubpub.org)</span>
+									<span className="status-label">S3 (storage.openscience.ph)</span>
 									<span
 										className={`status-value ${checkResult.s3Assets ? 'status-found' : 'status-not-found'}`}
 									>
@@ -578,11 +578,11 @@ const ScamFiles = (props: Props) => {
 													<strong>{community.title}</strong>
 													<span className="association-detail">
 														<a
-															href={`https://${community.subdomain}.pubpub.org`}
+															href={`https://${community.subdomain}.openscience.ph`}
 															target="_blank"
 															rel="noopener noreferrer"
 														>
-															{community.subdomain}.pubpub.org
+															{community.subdomain}.openscience.ph
 														</a>{' '}
 														&middot;{' '}
 														<a

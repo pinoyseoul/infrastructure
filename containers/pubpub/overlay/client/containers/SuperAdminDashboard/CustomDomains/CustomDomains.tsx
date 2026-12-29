@@ -63,7 +63,7 @@ const CustomDomains = (props: Props) => {
 
 	const handleAdd = useCallback(async () => {
 		if (!communityIdentifier.trim() || !newDomain.trim()) {
-			setError('Both community ID/subdomain and domain are required.');
+			setError('Both journal ID/subdomain and domain are required.');
 			return;
 		}
 		setIsLoading(true);
@@ -107,6 +107,10 @@ const CustomDomains = (props: Props) => {
 	return (
 		<div className="custom-domains-component">
 			<h2>Custom Domains</h2>
+			<Callout intent={Intent.NONE} icon="add" style={{ marginBottom: 16 }}>
+				This tab attaches an external domain to an <strong>existing</strong> journal. To create a new journal and subdomain first, go to{' '}
+				<a href="/community/create">Create New Journal (/community/create)</a>.
+			</Callout>
 
 			{!props.cloudflareConfigured && (
 				<Callout intent={Intent.PRIMARY} icon="info-sign" style={{ marginBottom: 20 }}>

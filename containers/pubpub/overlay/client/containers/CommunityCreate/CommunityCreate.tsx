@@ -17,7 +17,7 @@ import { communityUrl } from 'utils/canonicalUrls';
 // Donorbox widget removed in compliance with Diamond Open Access policy
 
 const CommunityCreatedView = ({ subdomain, orgName }: { subdomain: string; orgName?: string }) => {
-	const url = `${communityUrl({ subdomain })}/auth/login?return_to=/`;
+	const url = communityUrl({ subdomain });
 
 	return (
 		<div className="community-created-layout">

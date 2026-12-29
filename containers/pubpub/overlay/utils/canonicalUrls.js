@@ -12,22 +12,32 @@ export const isArchiving = () =>
 	// @ts-expect-error - window.__pubpub_pageContextProps__ is not typed
 	window.__pubpub_pageContextProps__.locationData.queryString.includes('pubpubArchiveBot');
 
+const getPortalDomain = () => {
+	if (typeof window !== 'undefined' && window.location && window.location.hostname.includes('.')) {
+		const parts = window.location.hostname.split('.');
+		const baseDomain = parts.slice(-2).join('.');
+		return `journals.${baseDomain}`;
+	}
+	return process.env.BASE_PORTAL_DOMAIN || 'journals.openscience.ph';
+};
+
 /**
- * The URL of a page on PubPub's own site, which is the current host in development.
+ * The URL of a page on the portal site, which is the current host in development.
  * @param {string} path
  */
 export const mainSiteUrl = (path) => {
 	if (isDuqDuq()) {
 		return `https://www.duqduq.org${path}`;
 	}
-	return isProd() ? `https://www.pubpub.org${path}` : path;
+	return isProd() ? `https://${getPortalDomain()}${path}` : path;
 };
 
 /**
- * The URL of a page about someone's account. It logs them in on PubPub's own site first, if needed.
+ * The URL of an account or superadmin page on the portal site.
+ * OpenScience.ph shares the os_session cookie across .openscience.ph, so direct portal links work seamlessly.
  * @param {string} path
  */
-export const accountPageUrl = (path) => mainSiteUrl(`/login?redirect=${encodeURIComponent(path)}`);
+export const accountPageUrl = (path) => mainSiteUrl(path);
 
 /**
  * Returns the canonical URL for a community.
@@ -70,7 +80,7 @@ export const collectionUrl = (community, collection) => {
  * @param {PubForUrl} pub
  */
 export const pubShortUrl = (pub) => {
-	return isArchiving() ? `/pub/{pub.slug}` : `https://openscience.ph/pub/${pub.slug}`;
+	return isArchiving() ? `/pub/${pub.slug}` : `https://${getPortalDomain()}/pub/${pub.slug}`;
 };
 
 /**

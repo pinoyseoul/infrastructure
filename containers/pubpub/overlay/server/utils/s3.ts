@@ -103,7 +103,10 @@ export const createPubPubS3Client = (config: PubPubS3ClientConfig): PubPubS3Clie
 			ContentDisposition: options.contentDisposition,
 		});
 		await s3Client.send(putObjectCommand);
-		return { url: `https://${bucket}/${key}` };
+		const publicBase = env.S3_PUBLIC_URL
+			? env.S3_PUBLIC_URL.replace(/\/+$/, '')
+			: `https://${bucket}`;
+		return { url: `${publicBase}/${key}` };
 	};
 
 	const uploadFileSplit: PubPubS3Client['uploadFileSplit'] = async (

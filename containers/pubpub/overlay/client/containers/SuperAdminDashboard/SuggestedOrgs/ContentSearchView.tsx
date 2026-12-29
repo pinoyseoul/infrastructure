@@ -213,8 +213,8 @@ const ContentSearchDetail = ({
 					onChange={(t: TabId) => setActiveTab(t as DetailTab)}
 					className="cs-detail-tabs"
 				>
-					<Tab id="pubs" title="Pubs" />
-					<Tab id="communities" title="Communities" />
+					<Tab id="pubs" title="Articles" />
+					<Tab id="communities" title="Journals" />
 				</Tabs>
 				<div className="cs-detail-sort">
 					<button
@@ -654,7 +654,7 @@ const ContentSearchView = ({ adhocPhrase, onAdhocPhraseChange }: Props) => {
 								>
 									<span className="cs-sidebar-name">{f.name}</span>
 									<span className="cs-sidebar-counts">
-										<Tag minimal round title="Pubs">
+										<Tag minimal round title="Articles">
 											{formatNumber(f.pubCount)}
 										</Tag>
 									</span>

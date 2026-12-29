@@ -1379,7 +1379,7 @@ router.post('/api/superadmin/doi-redeposit', async (req, res, next) => {
 		if (!plan.items.length) {
 			return res.status(400).json({
 				message: pubSlug
-					? `No pub with slug "${pubSlug}" has a DOI that PubPub deposited.`
+					? `No article with slug "${pubSlug}" has a persistent identifier deposited by OpenScience.ph.`
 					: 'Nothing to redeposit for this community.',
 			});
 		}

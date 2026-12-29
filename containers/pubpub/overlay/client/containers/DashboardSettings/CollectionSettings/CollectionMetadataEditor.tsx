@@ -348,7 +348,7 @@ class CollectionMetadataEditor extends React.Component<Props, State> {
 		if (this.state.saved) {
 			return (
 				<Callout intent="success" title="Success!">
-					<p>Successfully updated Collection persistent identifier & metadata.</p>
+					<p>Successfully updated Issue persistent identifier and metadata.</p>
 				</Callout>
 			);
 		}

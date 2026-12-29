@@ -1473,7 +1473,7 @@ export const StarterPubsEditor = ({
 	const [importError, setImportError] = useState<string | null>(null);
 	const [isImporting, setIsImporting] = useState(false);
 	const addPub = () => {
-		const newPubs = [...pubs, { title: 'New Pub' }];
+		const newPubs = [...pubs, { title: 'New Article' }];
 		onChange(newPubs);
 		setSelectedIndex(newPubs.length - 1);
 	};

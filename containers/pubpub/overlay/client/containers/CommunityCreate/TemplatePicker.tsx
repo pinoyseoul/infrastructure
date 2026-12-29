@@ -170,7 +170,7 @@ const TemplatePicker = ({
 							popoverClassName: 'clone-community-popover',
 						}}
 						filterable={orgCommunities.length > 8}
-						noResults={<MenuItem disabled text="No communities found" />}
+						noResults={<MenuItem disabled text="No journals found" />}
 					>
 						<Button
 							rightIcon="caret-down"
@@ -197,7 +197,7 @@ const TemplatePicker = ({
 									</span>
 								</span>
 							) : (
-								'Select a community...'
+								'Select a journal...'
 							)}
 						</Button>
 					</CommunitySelect>

@@ -484,7 +484,7 @@ const OverviewTab = ({
 									Community {bdArrow('title')}
 								</th>
 								<th className="num sortable" onClick={() => handleBdSort('pubs')}>
-									Pubs {bdArrow('pubs')}
+									Articles {bdArrow('pubs')}
 								</th>
 								<th
 									className="num sortable"
@@ -869,7 +869,7 @@ const CommunityCard = ({
 				)}
 			</div>
 			<div className="community-detail-meta">
-				<span>Latest pub: {fmtDate(c.newestPub)}</span>
+				<span>Latest article: {fmtDate(c.newestPub)}</span>
 				<span>Oldest pub: {fmtDate(c.oldestPub)}</span>
 				<span>
 					This month: <strong>{c.recentPubCount}</strong>

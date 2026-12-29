@@ -138,7 +138,7 @@ const PubCollectionsListing = (props: Props) => {
 				)}
 				{!collection.isPublic && <Icon icon="lock2" className="title-icon" />}
 				{primaryCollection?.id === collection.id && (
-					<Tooltip content="Primary Collection">
+					<Tooltip content="Primary Issue">
 						<Icon icon="star" className="title-icon" ariaLabel="Primary Collection" />
 					</Tooltip>
 				)}

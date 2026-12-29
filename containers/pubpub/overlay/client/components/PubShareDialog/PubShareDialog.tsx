@@ -149,7 +149,7 @@ const MembersOptions = (props: SharedProps) => {
 				})}
 			</div>
 			{!!membersByType.collection.length && activeTargetType !== 'collection' && (
-				<InheritedMembersBlock members={membersByType.collection} scope="Collection" />
+				<InheritedMembersBlock members={membersByType.collection} scope="Issue" />
 			)}
 			{!!membersByType.community.length && activeTargetType !== 'community' && (
 				<InheritedMembersBlock members={membersByType.community} scope="Community" />

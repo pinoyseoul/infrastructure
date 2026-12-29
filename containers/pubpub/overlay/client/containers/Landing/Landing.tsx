@@ -182,7 +182,7 @@ const Landing = () => {
 				<div className="container">
 					<div className="row content">
 						<div className="col-4">
-							<h1>PubPub</h1>
+							<h1>OpenScience.ph Journals</h1>
 							<p className="subtitle">
 								The open-source, journal-led, end-to-end publishing platform for
 								knowledge journals.
@@ -346,7 +346,7 @@ const Landing = () => {
 							<h3>Create</h3>
 						</div>
 						<div>
-							<h4>Anyone can start a PubPub Journal, anytime, for free.</h4>
+							<h4>Anyone can start an OpenScience.ph Journal, anytime, for free.</h4>
 							<div className="buttons">
 								<a href="/community/create" className="custom-button">
 									Create your journal

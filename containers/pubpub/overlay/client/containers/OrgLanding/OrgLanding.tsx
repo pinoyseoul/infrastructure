@@ -208,7 +208,7 @@ const OrgLanding = (props: Props) => {
 						<div className="org-stat">
 							<span className="org-stat-number">{orgData.communities.length}</span>
 							<span className="org-stat-label">
-								{orgData.communities.length === 1 ? 'Community' : 'Communities'}
+								{orgData.communities.length === 1 ? 'Journal' : 'Journals'}
 							</span>
 						</div>
 						<div className="org-stat-divider" />
@@ -243,7 +243,7 @@ const OrgLanding = (props: Props) => {
 						<h2 className="org-section-title">
 							{orgData.featuredPubs?.length
 								? 'Journals & Publications'
-								: 'Communities'}
+								: 'Journals'}
 						</h2>
 						<InputGroup
 							className="org-filter"

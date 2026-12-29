@@ -94,7 +94,7 @@ const DetailSkeleton = () => (
 			</div>
 		</div>
 		<div style={{ display: 'flex', gap: 16, marginTop: 16, marginBottom: 16 }}>
-			{['Overview', 'Communities', 'People', 'Collaborators', 'Activity'].map((t) => (
+			{['Overview', 'Journals', 'People', 'Collaborators', 'Activity'].map((t) => (
 				<SkeletonBlock key={t} width={70} height={14} />
 			))}
 		</div>
@@ -156,9 +156,9 @@ const CommunitiesTab = ({ group }: { group: EduDomainGroup }) => (
 				{plural(group.communityAdminCount, 'admin-led journal', 'admin-led journals')}
 			</Tag>
 			<Tag minimal intent={Intent.SUCCESS}>
-				{plural(group.communityAuthorCount, 'community', 'communities')} with authors
+				{plural(group.communityAuthorCount, 'journal', 'journals')} with authors
 			</Tag>
-			<Tag minimal>{plural(group.authoredPubCount, 'pub')} authored</Tag>
+			<Tag minimal>{plural(group.authoredPubCount, 'article')} authored</Tag>
 		</div>
 		{group.communities.map((comm) => (
 			<CommunityCard key={comm.communityId} comm={comm} />
@@ -188,10 +188,10 @@ const CommunityCard = ({ comm }: { comm: EduCommunity }) => {
 					>
 						{comm.communityTitle}
 					</a>
-					<span className="edu-comm-sub">{comm.communitySubdomain}.${typeof window !== 'undefined' && window.location.hostname.includes('.') ? window.location.hostname.split('.').slice(-2).join('.') : 'openscience.ph'}</span>
+					<span className="edu-comm-sub">{comm.communitySubdomain}.{typeof window !== 'undefined' && window.location.hostname.includes('.') ? window.location.hostname.split('.').slice(-2).join('.') : 'openscience.ph'}</span>
 				</div>
 				<div className="edu-comm-nums">
-					<Tag minimal>{plural(comm.pubCount, 'pub')}</Tag>
+					<Tag minimal>{plural(comm.pubCount, 'article')}</Tag>
 					<Tag minimal>{plural(comm.totalMembers, 'member')}</Tag>
 					<span className="edu-comm-date">
 						Est. {formatDate(comm.communityCreatedAt)}

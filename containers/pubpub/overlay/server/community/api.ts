@@ -207,11 +207,15 @@ export const communityServer = s.router(contract.community, {
 						attributes: ['id'],
 					});
 					if (created) {
-						// Validate: if org context, ensure template belongs to the org
+						// Validate: if org context, allow org's active template or active global template
 						if (validatedOrg) {
-							const template = await CommunityTemplate.findOne({
-								where: { id: templateId, orgId: validatedOrg.id, isActive: true },
-							});
+							const template =
+								(await CommunityTemplate.findOne({
+									where: { id: templateId, orgId: validatedOrg.id, isActive: true },
+								})) ||
+								(await CommunityTemplate.findOne({
+									where: { id: templateId, orgId: null, isActive: true },
+								}));
 							if (!template) {
 								console.warn(
 									`Template ${templateId} not found or not active for org ${validatedOrg.id}`,
@@ -221,10 +225,12 @@ export const communityServer = s.router(contract.community, {
 								await created.update({ templateId });
 							}
 						} else {
-							// No org context: only staff apply a template directly
+							// No org context: allow any active global template (orgId: null), or any active template for superadmins
 							const template = req.user!.isSuperAdmin
 								? await CommunityTemplate.findByPk(templateId)
-								: null;
+								: await CommunityTemplate.findOne({
+										where: { id: templateId, orgId: null, isActive: true },
+									});
 							if (template && template.isActive) {
 								await applyTemplate(template, created.id, req.user!.id);
 								await created.update({ templateId });

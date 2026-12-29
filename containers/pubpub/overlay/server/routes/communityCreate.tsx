@@ -2,7 +2,10 @@ import React from 'react';
 
 import { Router } from 'express';
 
-import { getActiveTemplatesForOrg } from 'server/communityTemplate/queries';
+import {
+	getActiveGlobalTemplates,
+	getActiveTemplatesForOrg,
+} from 'server/communityTemplate/queries';
 import Html from 'server/Html';
 import { getOrgBySlug, getOrgCommunities, isUserOrgMember } from 'server/org/queries';
 import { handleErrors } from 'server/utils/errors';
@@ -24,7 +27,9 @@ router.get('/community/create', (req, res, next) => {
 		orgSlug ? getOrgBySlug(orgSlug) : Promise.resolve(null),
 	])
 		.then(async ([initialData, orgData]) => {
-			const templates = orgData ? await getActiveTemplatesForOrg(orgData.id) : [];
+			const globalTemplates = await getActiveGlobalTemplates();
+			const orgTemplates = orgData ? await getActiveTemplatesForOrg(orgData.id) : [];
+			const templates = [...orgTemplates, ...globalTemplates];
 
 			// Fetch the org's communities for the clone-from-community picker
 			let orgCommunities: {

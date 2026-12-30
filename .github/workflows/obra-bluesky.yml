@@ -293,7 +293,19 @@ jobs:
               series = item["cat"]
               if not keywords and " about " in desc:
                   keywords = [k.strip() for k in re.split(r"[,&]", desc.split(" about ", 1)[1].split(".")[0]) if k.strip()]
-              if authors:
+              hook = first_clean_sentence([desc], title, max_chars=185) if desc else ""
+              if hook:
+                  if authors:
+                      names_preview, _ = format_authors_and_facets(authors, 0, "")
+                      series_tail = f" in the {series}." if series else "."
+                      prefix = f"{hook} From "
+                      text = f"{prefix}{names_preview}{series_tail}"
+                      if len(text) > 295:
+                          text = f"{prefix}{names_preview}."
+                      _, facets = format_authors_and_facets(authors, len(prefix), text)
+                  else:
+                      text = hook
+              elif authors:
                   names_preview, _ = format_authors_and_facets(authors, 0, "")
                   series_tail = f" in the {series}." if series else " on OBRA Incorporated Press."
                   prefix = "New from "

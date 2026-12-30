@@ -1521,6 +1521,53 @@ func (a *app) handleSyncProfileAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+func (a *app) fetchAndUploadFavicon(client *http.Client, pdsURL, accessJwt, rawURL string) map[string]any {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Hostname() == "" {
+		return nil
+	}
+	favURL := "https://www.google.com/s2/favicons?domain=" + url.QueryEscape(u.Hostname()) + "&sz=64"
+	fClient := &http.Client{Timeout: 4 * time.Second}
+	fReq, _ := http.NewRequest("GET", favURL, nil)
+	fReq.Header.Set("User-Agent", "openscience-bluesky-bot")
+	fResp, err := fClient.Do(fReq)
+	if err != nil || fResp.StatusCode != 200 {
+		if fResp != nil {
+			_ = fResp.Body.Close()
+		}
+		return nil
+	}
+	data, _ := io.ReadAll(io.LimitReader(fResp.Body, 55*1024))
+	ct := strings.Split(fResp.Header.Get("Content-Type"), ";")[0]
+	_ = fResp.Body.Close()
+	if len(data) == 0 || len(data) > 50*1024 {
+		return nil
+	}
+	if !strings.HasPrefix(strings.ToLower(ct), "image/") {
+		ct = http.DetectContentType(data)
+		if !strings.HasPrefix(strings.ToLower(ct), "image/") {
+			return nil
+		}
+	}
+	uReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.uploadBlob", bytes.NewReader(data))
+	uReq.Header.Set("Content-Type", ct)
+	uReq.Header.Set("Authorization", "Bearer "+accessJwt)
+	uReq.Header.Set("User-Agent", "openscience-bluesky-bot")
+	uResp, err := client.Do(uReq)
+	if err != nil || uResp.StatusCode != 200 {
+		if uResp != nil {
+			_ = uResp.Body.Close()
+		}
+		return nil
+	}
+	var br struct {
+		Blob map[string]any `json:"blob"`
+	}
+	_ = json.NewDecoder(uResp.Body).Decode(&br)
+	_ = uResp.Body.Close()
+	return br.Blob
+}
+
 func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -1689,16 +1736,20 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 					keptURIs[ref["uri"]] = true
 					continue
 				}
+				linkRec := map[string]any{
+					"$type":     "app.bsky.actor.link",
+					"url":       u,
+					"title":     t,
+					"createdAt": time.Now().UTC().Format(time.RFC3339),
+				}
+				if iconBlob := a.fetchAndUploadFavicon(client, pdsURL, jwt, u); iconBlob != nil {
+					linkRec["icon"] = iconBlob
+				}
 				recBody, _ := json.Marshal(map[string]any{
 					"repo":       existing.DID,
 					"collection": "app.bsky.actor.link",
 					"validate":   true,
-					"record": map[string]string{
-						"$type":     "app.bsky.actor.link",
-						"url":       u,
-						"title":     t,
-						"createdAt": time.Now().UTC().Format(time.RFC3339),
-					},
+					"record":     linkRec,
 				})
 				lReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
 				lReq.Header.Set("Content-Type", "application/json")
@@ -2106,16 +2157,20 @@ func (a *app) syncProfileOnPDS(client *http.Client, pdsURL, did, accessJwt strin
 	}
 	var links []map[string]string
 	for _, item := range linkItems {
+		linkRec := map[string]any{
+			"$type":     "app.bsky.actor.link",
+			"url":       item.url,
+			"title":     item.title,
+			"createdAt": time.Now().UTC().Format(time.RFC3339),
+		}
+		if iconBlob := a.fetchAndUploadFavicon(client, pdsURL, accessJwt, item.url); iconBlob != nil {
+			linkRec["icon"] = iconBlob
+		}
 		recBody, _ := json.Marshal(map[string]any{
 			"repo":       did,
 			"collection": "app.bsky.actor.link",
 			"validate":   true,
-			"record": map[string]string{
-				"$type":     "app.bsky.actor.link",
-				"url":       item.url,
-				"title":     item.title,
-				"createdAt": time.Now().UTC().Format(time.RFC3339),
-			},
+			"record":     linkRec,
 		})
 		lReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.createRecord", bytes.NewReader(recBody))
 		lReq.Header.Set("Content-Type", "application/json")
@@ -2323,6 +2378,9 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 			}
 			if profileDisplayName == "" {
 				profileDisplayName = sess.Name
+			}
+			if profileDisplayName == "" {
+				profileDisplayName = link.Handle
 			}
 			if profileBio == "" {
 				profileBio = sess.Affiliation

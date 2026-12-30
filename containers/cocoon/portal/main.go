@@ -48,10 +48,12 @@ var reservedHandles = map[string]bool{
 }
 
 type sessionPayload struct {
-	Orcid       string `json:"orcid"`
-	Name        string `json:"name"`
-	Email       string `json:"email"`
-	Affiliation string `json:"affiliation"`
+	Orcid       string `json:"orcid,omitempty"`
+	DID         string `json:"did,omitempty"`
+	Handle      string `json:"handle,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Email       string `json:"email,omitempty"`
+	Affiliation string `json:"affiliation,omitempty"`
 	Exp         int64  `json:"exp"`
 }
 
@@ -246,6 +248,12 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 		case "/auth/orcid/callback":
 			a.handleOrcidCallback(w, r)
 			return
+		case "/auth/cocoon":
+			a.handleCocoonLoginAPI(w, r)
+			return
+		case "/api/public-reset-password":
+			a.handlePublicResetPasswordAPI(w, r)
+			return
 		case "/api/claim":
 			a.handleClaimAPI(w, r)
 			return
@@ -283,8 +291,11 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 			a.handleDisconnectAPI(w, r)
 			return
 		case "/logout":
+			sess := a.readSession(r)
 			a.clearSessionCookie(w)
-			a.clearCrossSiteCookies(w)
+			if sess == nil || sess.Orcid != "" {
+				a.clearCrossSiteCookies(w)
+			}
 			a.setSsoPauseCookie(w)
 			http.Redirect(w, r, "/", http.StatusFound)
 			return
@@ -595,6 +606,9 @@ func (a *app) findCocoonAccountByEmail(email string) (string, string) {
 }
 
 func (a *app) getLink(orcid string) *orcidLinkRow {
+	if orcid == "" {
+		return nil
+	}
 	var row orcidLinkRow
 	err := a.db.QueryRow(
 		`SELECT orcid, did, handle, provider, COALESCE(app_password_enc, '') FROM openscience_orcid_links WHERE orcid = $1 LIMIT 1`,
@@ -604,6 +618,103 @@ func (a *app) getLink(orcid string) *orcidLinkRow {
 		return nil
 	}
 	return &row
+}
+
+func (a *app) resolveAccount(sess *sessionPayload) *orcidLinkRow {
+	if sess == nil {
+		return nil
+	}
+	if sess.Orcid != "" {
+		return a.getLink(sess.Orcid)
+	}
+	if sess.DID == "" {
+		return nil
+	}
+	var did, handle string
+	err := a.db.QueryRow(`SELECT did, handle FROM actors WHERE did = $1 LIMIT 1`, sess.DID).Scan(&did, &handle)
+	if err != nil || did == "" {
+		return nil
+	}
+	return &orcidLinkRow{
+		DID:      did,
+		Handle:   handle,
+		Provider: "cocoon",
+	}
+}
+
+func (a *app) handleCocoonLoginAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Identifier string `json:"identifier"`
+		Password   string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid request."})
+		return
+	}
+	ident := strings.TrimPrefix(strings.TrimSpace(req.Identifier), "@")
+	if ident == "" || strings.TrimSpace(req.Password) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Handle or email and password are required."})
+		return
+	}
+	body, _ := json.Marshal(map[string]string{"identifier": ident, "password": req.Password})
+	client := &http.Client{Timeout: 8 * time.Second}
+	resp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.createSession", "application/json", bytes.NewReader(body))
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not reach PDS."})
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Invalid handle, email, or password."})
+		return
+	}
+	var res struct {
+		DID    string `json:"did"`
+		Handle string `json:"handle"`
+		Email  string `json:"email"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil || res.DID == "" {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not complete sign-in."})
+		return
+	}
+	a.setSessionCookie(w, sessionPayload{
+		DID:    res.DID,
+		Handle: res.Handle,
+		Email:  res.Email,
+		Exp:    time.Now().Add(24 * time.Hour).Unix(),
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "did": res.DID, "handle": res.Handle})
+}
+
+func (a *app) handlePublicResetPasswordAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Email) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Enter your account email."})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	client := &http.Client{Timeout: 8 * time.Second}
+	rBody, _ := json.Marshal(map[string]string{"email": email})
+	resp, err := client.Post(cocoonInternalURL+"/xrpc/com.atproto.server.requestPasswordReset", "application/json", bytes.NewReader(rBody))
+	if err != nil || resp.StatusCode >= 300 {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not send reset email right now."})
+		return
+	}
+	_ = resp.Body.Close()
+	writeJSON(w, http.StatusOK, map[string]string{"email": email})
 }
 
 func (a *app) encryptSecret(plain string) string {
@@ -1117,10 +1228,10 @@ func (a *app) handleVerifyPasswordAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
 		return
 	}
-	existing := a.getLink(sess.Orcid)
+	existing := a.resolveAccount(sess)
 	if existing == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No linked account found."})
 		return
@@ -1193,10 +1304,10 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
 		return
 	}
-	existing := a.getLink(sess.Orcid)
+	existing := a.resolveAccount(sess)
 	if existing == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "No linked account found."})
 		return
@@ -1357,10 +1468,12 @@ func (a *app) handleUpdateHandleAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = uResp.Body.Close()
 
-	_, _ = a.db.Exec(
-		`UPDATE openscience_orcid_links SET handle = $1, updated_at = NOW() WHERE orcid = $2`,
-		newHandle, sess.Orcid,
-	)
+	if sess.Orcid != "" {
+		_, _ = a.db.Exec(
+			`UPDATE openscience_orcid_links SET handle = $1, updated_at = NOW() WHERE orcid = $2`,
+			newHandle, sess.Orcid,
+		)
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"handle": newHandle})
 }
 
@@ -1371,10 +1484,10 @@ func (a *app) handleSyncProfileAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
 		return
 	}
-	existing := a.getLink(sess.Orcid)
+	existing := a.resolveAccount(sess)
 	if existing == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No linked account found."})
 		return
@@ -1415,10 +1528,10 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
 		return
 	}
-	existing := a.getLink(sess.Orcid)
+	existing := a.resolveAccount(sess)
 	if existing == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No linked account found."})
 		return
@@ -1663,10 +1776,10 @@ func (a *app) handleUpdateEmailAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
 		return
 	}
-	existing := a.getLink(sess.Orcid)
+	existing := a.resolveAccount(sess)
 	if existing == nil || existing.Provider != "cocoon" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email updates are for Cocoon accounts."})
 		return
@@ -1711,10 +1824,10 @@ func (a *app) handleResetPasswordAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
 		return
 	}
-	existing := a.getLink(sess.Orcid)
+	existing := a.resolveAccount(sess)
 	if existing == nil || existing.Provider != "cocoon" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Password reset is for Cocoon accounts."})
 		return
@@ -1773,10 +1886,10 @@ func (a *app) handleDeactivateAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := a.readSession(r)
 	if sess == nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in with ORCID first."})
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
 		return
 	}
-	existing := a.getLink(sess.Orcid)
+	existing := a.resolveAccount(sess)
 	if existing == nil || existing.Provider != "cocoon" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "No Cocoon account found."})
 		return
@@ -1810,7 +1923,9 @@ func (a *app) handleDeactivateAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = dResp.Body.Close()
 
-	_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	if sess.Orcid != "" {
+		_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	}
 	a.clearSessionCookie(w)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -1852,7 +1967,9 @@ func (a *app) handleDisconnectAPI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	if sess.Orcid != "" {
+		_, _ = a.db.Exec(`DELETE FROM openscience_orcid_links WHERE orcid = $1`, sess.Orcid)
+	}
 	a.clearSessionCookie(w)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
@@ -2125,7 +2242,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	}
 	if sess != nil {
 		pubpubProfileURL = a.getPubPubProfileURL(sess.Orcid)
-		link = a.getLink(sess.Orcid)
+		link = a.resolveAccount(sess)
 		if link == nil {
 			fields := strings.Fields(sess.Name)
 			firstName := ""
@@ -2380,12 +2497,124 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <svg width="18" height="18" viewBox="0 0 256 256" aria-hidden="true"><circle cx="128" cy="128" r="128" fill="#0f172a"/><path d="M86.3 186.2H70.9V79.1h15.4v107.1zM108.9 79.1h41.6c39.6 0 57 28.3 57 53.6 0 27.5-21.5 53.6-56.8 53.6h-41.8V79.1zm15.4 93.3h24.5c34.9 0 42.9-26.5 42.9-39.7C191.7 111.2 178 93 148 93h-23.7v79.4zM88.7 56.8c0 5.5-4.5 10.1-10.1 10.1s-10.1-4.6-10.1-10.1c0-5.6 4.5-10.1 10.1-10.1s10.1 4.6 10.1 10.1z" fill="#a6ce39"/></svg>
         Continue with ORCID
       </a>
+      <div style="margin-top:16px; text-align:center;">
+        <button type="button" class="domain-toggle" id="toggleInstLogin" style="font-size:13px;">Sign in with an institutional account</button>
+      </div>
+      <form id="instLoginForm" class="hidden" style="margin-top:14px; padding-top:14px; border-top:1px solid var(--slate-200);">
+        <label style="margin-top:0;">Handle or email
+          <input type="text" name="identifier" required placeholder="openscience.ph or admin@openscience.ph" autocomplete="username" />
+        </label>
+        <label>Password
+          <input type="password" name="password" required placeholder="Enter password" autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary" style="margin-top:16px;">Sign in</button>
+        <div id="instErr" class="err"></div>
+        <div style="margin-top:10px; text-align:right;">
+          <button type="button" class="domain-toggle" id="togglePubReset">Forgot password?</button>
+        </div>
+      </form>
+      <div id="pubResetBox" class="hidden" style="margin-top:12px; padding-top:12px; border-top:1px solid var(--slate-200);">
+        <form id="pubReqResetForm">
+          <label style="margin-top:0;">Account email
+            <input type="email" name="email" required placeholder="admin@openscience.ph" />
+          </label>
+          <button type="submit" class="btn-outline" style="width:100%; margin-top:10px;">Send reset code</button>
+        </form>
+        <form id="pubConfirmResetForm" style="margin-top:12px;">
+          <label style="margin-top:0;">Reset code
+            <input type="text" name="token" required placeholder="Paste code from email" />
+          </label>
+          <label>New password
+            <input type="password" name="password" required minlength="8" placeholder="At least 8 characters" />
+          </label>
+          <button type="submit" class="btn btn-primary" style="margin-top:12px;">Update password</button>
+        </form>
+        <div id="pubResetMsg" class="err"></div>
+      </div>
       <div class="footer">
         <a href="https://openscience.ph">Back to OpenScience.ph</a>
       </div>
       <script>
         (function () {
           try {
+            var toggleInst = document.getElementById('toggleInstLogin');
+            var instForm = document.getElementById('instLoginForm');
+            var toggleReset = document.getElementById('togglePubReset');
+            var resetBox = document.getElementById('pubResetBox');
+            var params = new URLSearchParams(window.location.search);
+            if (params.get('account') === '1' && instForm) {
+              instForm.classList.remove('hidden');
+            }
+            if (toggleInst && instForm) {
+              toggleInst.addEventListener('click', function () {
+                instForm.classList.toggle('hidden');
+              });
+            }
+            if (toggleReset && resetBox) {
+              toggleReset.addEventListener('click', function () {
+                resetBox.classList.toggle('hidden');
+              });
+            }
+            if (instForm) {
+              instForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var err = document.getElementById('instErr');
+                var btn = instForm.querySelector('button[type="submit"]');
+                err.textContent = '';
+                btn.disabled = true;
+                try {
+                  var payload = Object.fromEntries(new FormData(instForm).entries());
+                  var res = await fetch('/auth/cocoon', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                  });
+                  var data = await res.json();
+                  if (!res.ok) throw new Error(data.error || 'Sign-in failed');
+                  sessionStorage.setItem('os_bsky_pw', payload.password || '');
+                  sessionStorage.setItem('os_bsky_pw_ok', '1');
+                  window.location.href = '/';
+                } catch (ex) {
+                  err.textContent = ex.message;
+                  btn.disabled = false;
+                }
+              });
+            }
+            var pubReqForm = document.getElementById('pubReqResetForm');
+            var pubConfirmForm = document.getElementById('pubConfirmResetForm');
+            var pubResetMsg = document.getElementById('pubResetMsg');
+            if (pubReqForm) {
+              pubReqForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                pubResetMsg.style.color = '#b91c1c';
+                pubResetMsg.textContent = '';
+                var res = await fetch('/api/public-reset-password', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(Object.fromEntries(new FormData(pubReqForm).entries())),
+                });
+                var data = await res.json();
+                if (!res.ok) { pubResetMsg.textContent = data.error || 'Could not send reset code'; return; }
+                pubResetMsg.style.color = '#065f46';
+                pubResetMsg.textContent = 'Reset code sent to ' + data.email;
+              });
+            }
+            if (pubConfirmForm) {
+              pubConfirmForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                pubResetMsg.style.color = '#b91c1c';
+                pubResetMsg.textContent = '';
+                var res = await fetch('/api/confirm-reset', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(Object.fromEntries(new FormData(pubConfirmForm).entries())),
+                });
+                var data = await res.json();
+                if (!res.ok) { pubResetMsg.textContent = data.error || 'Could not update password'; return; }
+                pubResetMsg.style.color = '#065f46';
+                pubResetMsg.textContent = 'Password updated. You can now sign in above.';
+              });
+            }
             var getCookie = function (n) {
               var m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)'));
               return m ? decodeURIComponent(m[1]) : '';
@@ -2398,7 +2627,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
                 sessionStorage.removeItem('os_cocoon_sync_nonce');
               });
             }
-            if (new URLSearchParams(window.location.search).get('error')) return;
+            if (params.get('error') || params.get('account') === '1') return;
             var orcidNonce = getCookie('os_orcid');
             var hasPubPub = getCookie('pp-lic').length > 0 && orcidNonce.length > 0;
             if (hasPubPub && !getCookie('os_sso_pause') && sessionStorage.getItem('os_cocoon_sync_nonce') !== orcidNonce) {
@@ -2416,7 +2645,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
             <span class="brand-name">OpenScience.ph</span>
           </a>
-          <div class="meta">{{if .Session.Name}}{{.Session.Name}} · {{end}}{{.Session.Orcid}}</div>
+          <div class="meta">{{if .Session.Orcid}}{{if .Session.Name}}{{.Session.Name}} · {{end}}{{.Session.Orcid}}{{else}}@{{.Link.Handle}}{{if .CocoonEmail}} · {{.CocoonEmail}}{{end}}{{end}}</div>
         </div>
         <div class="topbar-actions">
           <a class="btn-sm" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">View on Bluesky</a>
@@ -2470,7 +2699,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           <div id="linksContainer"></div>
           <div class="pill-row">
             <button type="button" class="pill-btn" id="addLinkBtn">+ Add link</button>
-            <button type="button" class="pill-btn" id="addOrcidBtn">+ ORCID</button>
+            {{if .Session.Orcid}}<button type="button" class="pill-btn" id="addOrcidBtn">+ ORCID</button>{{end}}
             {{if .PubPubProfileURL}}<button type="button" class="pill-btn" id="addJournalsBtn">+ OpenScience Journals</button>{{end}}
           </div>
           <div class="actions-end">
@@ -2975,15 +3204,19 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           if (logoutLink) {
             logoutLink.addEventListener('click', function () {
               sessionStorage.removeItem('os_cocoon_sync_nonce');
+              sessionStorage.removeItem('os_bsky_pw');
+              sessionStorage.removeItem('os_bsky_pw_ok');
               sessionStorage.setItem('os_pubpub_sync_attempted', '1');
             });
           }
+          {{if .Session.Orcid}}
           if (getCookie('os_sso_pause')) return;
           var hasPubPub = getCookie('pp-lic').length > 0 && getCookie('os_orcid').length > 0;
           if (!hasPubPub && !sessionStorage.getItem('os_pubpub_sync_attempted')) {
             sessionStorage.setItem('os_pubpub_sync_attempted', '1');
             window.location.replace('https://journals.{{.BaseDomain}}/auth/orcid?returnTo=' + encodeURIComponent(window.location.href));
           }
+          {{end}}
         } catch (e) {}
       })();
     </script>

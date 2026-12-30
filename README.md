@@ -81,8 +81,9 @@ The following applications are auto-discovered, mirrored, and tracked in this li
 *   **portainer-ee**, **agent**, **edge-agent**, **ytdl-sub**, **gluetun**, **casaos**, **ytdlp2strm**
 
 ## 📚 OpenScience.ph Platforms
-*   **pubpub** MIT PubPub.
+*   **pubpub**: MIT PubPub.
 *   **dataverse**: Harvard Dataverse.
+*   **cocoon**: AT Protocol PDS for Bluesky.
 *   **seaweedfs**, **rabbitmq**, **solr**, **postgres**, **python**, **alpine**
 
 ---

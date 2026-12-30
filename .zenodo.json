@@ -1,6 +1,6 @@
 {
   "title": "PinoySeoul Infrastructure and Container Ecosystem",
-  "description": "Architectural specifications, container orchestration catalogue, and deployment configurations for PinoySeoul Media Enterprise. Covers distributed services across South Korea, North America, and the Philippines.",
+  "description": "Architectural specifications, container orchestration catalogue, and deployment configurations for PinoySeoul Media Enterprise and OpenScience.ph. Covers distributed services across South Korea, North America, and the Philippines, including Dataverse, PubPub, and Bluesky PDS.",
   "creators": [
     {
       "name": "Ang, Nash",
@@ -16,7 +16,11 @@
     "devops",
     "container orchestration",
     "media streaming",
-    "gitops"
+    "gitops",
+    "open science",
+    "dataverse",
+    "pubpub",
+    "bluesky"
   ],
   "related_identifiers": [
     {
@@ -27,6 +31,21 @@
     {
       "identifier": "https://github.com/orgs/pinoyseoul/projects/3",
       "relation": "isDocumentedBy",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://openscience.ph",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://journals.openscience.ph",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://bluesky.openscience.ph",
+      "relation": "isSupplementTo",
       "scheme": "url"
     }
   ],

@@ -124,24 +124,46 @@ jobs:
                   paras.append(p)
               return paras
 
-          def first_clean_sentence(paras, title, max_chars=210):
+          def split_sentences(txt):
+              return [m.group(1).strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", str(txt or ""))]
+
+          def first_clean_sentence(paras, title, max_chars=250):
               t_key = norm_key(title)
               for p in paras[:2]:
-                  for m in re.finditer(r"([^.!?]{30,}?[.!?])(?:\s|$)", p):
-                      cand = m.group(1).strip()
-                      if len(cand) <= max_chars and norm_key(cand) != t_key and not CONTINUATION_RE.match(cand):
+                  for cand in split_sentences(p)[:1]:
+                      if norm_key(cand) == t_key or CONTINUATION_RE.match(cand):
+                          continue
+                      if len(cand) <= max_chars:
                           return cand
+                      # Trim long press-release lead cleanly at a natural comma/clause boundary
+                      cut = cand[:220]
+                      comma = cut.rfind(",")
+                      if comma >= 90:
+                          return cut[:comma].strip() + "."
               return ""
 
           NOISE_TAGS = {"news", "latestnews", "services", "uncategorized", "general", "archive", "misc", "sponsored"}
           GENERIC_AUTHORS = {"media internship team", "admin", "unknown", "pinoyseoul", "anonymous"}
+          CAT_TAG_MAP = {
+              "korean shows": "KDrama",
+              "k-music": "KPop",
+              "travel & food": "KoreaTravel",
+              "filipinos in korea": "FilipinosInKorea",
+              "eps topik": "EPSTOPIK",
+              "k-culture": "KCulture",
+              "event in korea": "Seoul",
+              "event in philippines": "Philippines",
+          }
 
           def to_hashtag(raw):
+              mapped = CAT_TAG_MAP.get(str(raw).strip().lower())
+              if mapped:
+                  return mapped
               words = re.findall(r"[A-Za-z0-9]+", str(raw))
               if not words:
                   return ""
               tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
-              if len(tag) < 2 or len(tag) > 28 or tag.isdigit() or tag.lower() in NOISE_TAGS:
+              if len(tag) < 2 or len(tag) > 20 or tag.isdigit() or tag.lower() in NOISE_TAGS:
                   return ""
               return tag
 
@@ -213,27 +235,28 @@ jobs:
 
           raw_html = (ent.get("content") or ent.get("summary") or {}).get("$t", "")
           paras = extract_paragraphs(raw_html)
-          hook = first_clean_sentence(paras, title, max_chars=210)
-          card_desc = (paras[0] if paras else title)
+          hook = first_clean_sentence(paras, title, max_chars=250)
+          sents_p0 = split_sentences(paras[0]) if paras else []
+          if hook and len(sents_p0) > 1:
+              card_desc = sents_p0[1]
+          elif hook and len(paras) > 1:
+              card_desc = paras[1]
+          else:
+              card_desc = paras[0] if paras else title
 
           author = " ".join(str(((ent.get("author") or [{}])[0].get("name") or {}).get("$t") or "").split())
           if author.lower() in GENERIC_AUTHORS:
               author = ""
 
           cats = [str(c.get("term") or "").strip() for c in (ent.get("category") or []) if str(c.get("term") or "").strip()]
-          clean_cats = [c for c in cats if to_hashtag(c)]
+          clean_cats = [to_hashtag(c) for c in cats if to_hashtag(c)]
 
           if hook:
-              text = f"{hook} Story by {author}." if author and len(f"{hook} Story by {author}.") <= 290 else hook
+              text = f"{hook} Story by {author}." if author and len(f"{hook} Story by {author}.") <= 255 else hook
           else:
-              if author:
-                  text = f"Read the latest story on PinoySeoul from {author}."
-              elif clean_cats:
-                  text = f"Read the latest in {clean_cats[0]} on PinoySeoul."
-              else:
-                  text = "Read the latest story on PinoySeoul."
+              text = f"New story from {author}." if author else word_trunc(title, 220)
 
-          raw_tags = clean_cats if clean_cats else infer_topic_tags(title)
+          raw_tags = clean_cats + infer_topic_tags(title)
           facets = []
           text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
 

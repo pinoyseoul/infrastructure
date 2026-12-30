@@ -81,9 +81,18 @@ jobs:
               if not words:
                   return ""
               tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
-              if len(tag) < 2 or len(tag) > 28 or tag.isdigit():
+              if len(tag) < 2 or len(tag) > 20 or tag.isdigit():
                   return ""
               return tag
+
+          def split_sentences(txt):
+              cleaned = " ".join(str(txt or "").replace("\u2014", ", ").replace("\u2013", "-").split())
+              if not cleaned:
+                  return []
+              return [m.group(1).strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", cleaned)]
+
+          def norm_key(s):
+              return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
 
           def append_hashtags(text, facets, raw_tags, max_tags=3):
               seen_tags, clean_tags = set(), []
@@ -190,7 +199,7 @@ jobs:
               seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)
 
-          pending = [it for it in items if it["guid"] not in seen][:3]
+          pending = [it for it in items if it["guid"] not in seen][:1]
           if not pending:
               raise SystemExit(0)
 
@@ -209,29 +218,50 @@ jobs:
                   pass
 
               site = og.get("og:site_name") or it["cat"]
+              short_site = site.split(":", 1)[0].strip() if ":" in site else site
               title = og.get("og:title") or it["title"]
               desc = og.get("og:description") or it["desc"]
               if not keywords and " about " in desc:
-                  topic_part = desc.split(" about ", 1)[1]
+                  topic_part = desc.split(" about ", 1)[1].split(".")[0]
                   keywords = [k.strip() for k in re.split(r"[,&]", topic_part) if k.strip()]
+              keywords.extend(["OpenAccess", "AcademicSky"])
               blob = upload_thumb(og.get("og:image", ""), jwt)
 
-              lead = f"Published in {site}" if site else "New publication"
+              sents = split_sentences(desc)
+              hook = sents[0] if (sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title)) else ""
               facets = []
               names_preview = ""
-              if authors:
-                  lead_with_by = f"{lead} by "
-                  names_preview, _ = format_authors_and_facets(authors, 0, "")
-                  prefix = f"{lead_with_by}{names_preview}: "
-                  text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
-                  _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
+              if hook:
+                  if authors:
+                      names_preview, _ = format_authors_and_facets(authors, 0, "")
+                      venue_tail = f" in {short_site}." if short_site else "."
+                      prefix = f"{hook} From "
+                      text = f"{prefix}{names_preview}{venue_tail}"
+                      if len(text) > 295:
+                          text = f"{prefix}{names_preview}."
+                      _, facets = format_authors_and_facets(authors, len(prefix), text)
+                  elif short_site:
+                      text = f"{hook} Published in {short_site}."
+                  else:
+                      text = hook
               else:
-                  prefix = f"{lead}: "
-                  text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
+                  lead = f"Published in {short_site}" if short_site else "New publication"
+                  if authors:
+                      lead_with_by = f"{lead} by "
+                      names_preview, _ = format_authors_and_facets(authors, 0, "")
+                      text = f"{lead_with_by}{names_preview}."
+                      _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
+                  else:
+                      text = f"{lead}."
 
               text, facets = append_hashtags(text, facets, keywords)
 
-              card_desc = desc or (" · ".join([p for p in [site, names_preview] if p])) or title
+              if hook and len(sents) > 1:
+                  card_desc = sents[1]
+              elif hook:
+                  card_desc = " · ".join([p for p in [site, names_preview, "Open Access"] if p]) or title
+              else:
+                  card_desc = desc or (" · ".join([p for p in [site, names_preview] if p])) or title
               external = {
                   "uri": it["link"],
                   "title": word_trunc(title, 300),

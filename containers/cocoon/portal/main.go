@@ -314,9 +314,6 @@ func (a *app) signSession(p sessionPayload) string {
 }
 
 func (a *app) readSession(r *http.Request) *sessionPayload {
-	if p, err := r.Cookie("os_sso_pause"); err == nil && p.Value != "" {
-		return nil
-	}
 	c, err := r.Cookie("os_pds_session")
 	if err != nil {
 		return nil
@@ -338,6 +335,11 @@ func (a *app) readSession(r *http.Request) *sessionPayload {
 	var p sessionPayload
 	if err := json.Unmarshal(raw, &p); err != nil || p.Exp < time.Now().Unix() {
 		return nil
+	}
+	if p.Orcid != "" {
+		if pause, err := r.Cookie("os_sso_pause"); err == nil && pause.Value != "" {
+			return nil
+		}
 	}
 	return &p
 }
@@ -2305,7 +2307,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var profileLinks []profileLinkItem
 	var pubpubProfileURL string
 
-	if sess != nil && sess.Orcid != "" && r.URL.Query().Get("account") == "1" {
+	if sess != nil && r.URL.Query().Get("account") == "1" {
 		a.clearSessionCookie(w)
 		sess = nil
 	}
@@ -2730,6 +2732,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         </div>
         <div class="topbar-actions">
           <a class="btn-sm" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">View on Bluesky</a>
+          <a class="btn-outline" href="/?account=1">Switch account</a>
           <a class="btn-outline" href="/logout">Sign out</a>
         </div>
       </div>
@@ -2741,7 +2744,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 
       <div class="card" style="background: #f8fafc;">
         <h2 class="section-title">{{if eq .Link.Provider "external"}}Authorize Bluesky edits{{else}}Unlock editing{{end}}</h2>
-        <p class="section-desc">{{if eq .Link.Provider "external"}}Your account lives on bsky.social. Enter a Bluesky App Password to save profile or handle changes here. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy); font-weight:600;">Get App Password</a>{{else}}Enter your OpenScience.ph Bluesky password to update your profile, handle, or account email.{{end}}</p>
+        <p class="section-desc">{{if eq .Link.Provider "external"}}Your account lives on bsky.social. Enter a Bluesky App Password to save profile or handle changes here. <a href="https://bsky.app/settings/app-passwords" target="_blank" rel="noopener" style="color:var(--navy); font-weight:600;">Get App Password</a>{{else}}Enter your account password to update your profile, handle, or account email.{{end}}</p>
         <div id="authInputWrap" class="auth-row">
           <input type="password" id="sharedPass" placeholder="{{if eq .Link.Provider "external"}}xxxx-xxxx-xxxx-xxxx{{else}}Enter password{{end}}" style="flex:1; min-width:200px; margin-top:0; background:#fff;" />
           <button type="button" class="btn-sm" id="verifyPassBtn">Unlock</button>
@@ -2761,7 +2764,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             {{if .ProfileAvatar}}
               <img src="{{.ProfileAvatar}}" alt="Avatar" class="avatar-img" id="avatarPreview" />
             {{else}}
-              <div class="avatar-placeholder" id="avatarFallback">{{if .Session.Name}}{{printf "%.1s" .Session.Name}}{{else}}O{{end}}</div>
+              <div class="avatar-placeholder" id="avatarFallback">{{if .ProfileDisplayName}}{{printf "%.1s" .ProfileDisplayName}}{{else if .Session.Name}}{{printf "%.1s" .Session.Name}}{{else}}O{{end}}</div>
               <img src="" alt="Avatar" class="avatar-img hidden" id="avatarPreview" />
             {{end}}
             <div>

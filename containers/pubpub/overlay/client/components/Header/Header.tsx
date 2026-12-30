@@ -161,7 +161,7 @@ const Header = (props: Props) => {
 										<span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: '18px', fontWeight: 700, color: '#ffffff', letterSpacing: '-0.02em' }}>
 											OpenScience.ph
 										</span>
-										<span className="os-beta-badge" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', height: '18px', lineHeight: '1', backgroundColor: '#d97706', color: '#ffffff', fontSize: '10.5px', padding: '2px 7px', borderRadius: '4px', fontWeight: 700, marginLeft: '8px', letterSpacing: '0.04em' }}>
+										<span className="os-beta-badge" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'center', height: '18px', lineHeight: '1', backgroundColor: '#d97706', color: '#ffffff', fontSize: '10.5px', padding: '2px 7px', borderRadius: '4px', fontWeight: 700, marginLeft: '6px', letterSpacing: '0.04em' }}>
 											BETA
 										</span>
 									</a>

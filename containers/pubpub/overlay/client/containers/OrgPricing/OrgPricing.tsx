@@ -128,14 +128,13 @@ const OrgPricing = () => {
 									<tr>
 										<td className="hp-sector-cell">Founding Partner Grant</td>
 										<td>
-											Selected cohort of 3 to 5 pioneer universities or
-											societies per cycle
+											Selected universities or societies under the ₱500,000
+											National Open Science Consortium Fund
 											<span className="hp-tier-note">
-												Full 1-year institutional portal grant under a
-												formal Academic Cooperation MOA, a dedicated
-												institutional research repository on
-												openscience.ph, hands-on journal onboarding, and
-												permanent ARK identifiers.
+												Full 1-year in-kind infrastructure grant under a
+												formal Academic Cooperation MOA, covering an
+												institutional research repository on openscience.ph,
+												journal onboarding, and permanent ARK identifiers.
 											</span>
 										</td>
 										<td className="hp-col-price">₱0 (1-Year Grant)</td>

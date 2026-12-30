@@ -6,7 +6,7 @@
 FROM gdcc/dataverse:6.13.1-noble AS dvbase
 
 # Compile PID-agnostic OBRAA Archiver plugin directly against dvbase classes (JDK 21 matching gdcc/dataverse:latest)
-FROM eclipse-temurin:21-jdk AS obraa-builder
+FROM eclipse-temurin:25-jdk AS obraa-builder
 WORKDIR /build
 COPY --from=dvbase /opt/payara/deployments/dataverse/WEB-INF/classes /dv-classes
 COPY --from=dvbase /opt/payara/deployments/dataverse/WEB-INF/lib /dv-lib

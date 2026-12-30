@@ -799,7 +799,7 @@ const OrgDocs = () => {
 					{/* ── Analytics ── */}
 					<h2 id="analytics">Analytics</h2>
 
-					<h3 id="analytics-overview">Page Views & Downloads</h3>
+					<h3 id="analytics-overview">Readership Metrics</h3>
 					<p>
 						The Org dashboard aggregates page view and download data from all
 						journals that have granted data access. Analytics are available in
@@ -929,7 +929,7 @@ const OrgDocs = () => {
 					</div>
 
 					{/* ── Managers ── */}
-					<h2 id="managers">Org Managers</h2>
+					<h2 id="managers">Institutional Administrators</h2>
 					<p>
 						Org managers are OpenScience.ph users who have administrative access to the Org
 						dashboard. Managers can:

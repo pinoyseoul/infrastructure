@@ -205,10 +205,11 @@ const CommunityCreate = (props: Props) => {
 							)}
 							{hasOrg ? (
 								<p>
-									Journals created within an org are automatically approved and
-									publicly visible. Metadata about your journal will be visible
-									to org managers. You can disconnect your journal from the org
-									at any time. By creating this journal, you agree to our{' '}
+									Journals created under an institution are automatically
+									approved and publicly visible. Basic information about your
+									journal will be visible to institutional administrators, and
+									you can disconnect your journal from the institution at any
+									time. By creating this journal, you agree to our{' '}
 									<a href="/legal/terms">Terms of Service</a> and{' '}
 									<a href="/legal/aup">Acceptable Use Policy</a>.
 								</p>
@@ -223,7 +224,7 @@ const CommunityCreate = (props: Props) => {
 									approval from within the journal.
 								</p>
 							)}
-							{hasOrg && (
+							{(hasOrg || templates.length > 0) && (
 								<TemplatePicker
 									templates={templates}
 									selectedTemplateId={selectedTemplateId}

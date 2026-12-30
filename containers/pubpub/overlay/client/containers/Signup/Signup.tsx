@@ -78,12 +78,12 @@ const Signup = () => {
 			<GridWrapper containerClassName="small">
 				{!isSuccessful && (
 					<div>
-						<h1>Signup</h1>
+						<h1>Create Account</h1>
 						{!locationData.isBasePubPub && (
 							<p>
-								Signup to create an <a href="/">OpenScience.ph</a>{' '}
-								account, which will work on <b>{communityData.title}</b> and all
-								other OpenScience.ph communities.
+								Create an <a href="/">OpenScience.ph</a> account to participate in{' '}
+								<b>{communityData.title}</b> and all other journals on
+								OpenScience.ph.
 							</p>
 						)}
 						<form onSubmit={onSignupSubmit}>

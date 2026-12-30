@@ -24,6 +24,10 @@ type Props = {
 
 const handleLogout = () => {
 	const cacheBreaker = Math.round(new Date().getTime() / 1000);
+	try {
+		const pauseNonce = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+		document.cookie = `os_sso_pause=${encodeURIComponent(pauseNonce)}; domain=.openscience.ph; path=/; max-age=604800; SameSite=Lax; Secure`;
+	} catch {}
 	apiFetch('/api/logout').then(() => {
 		window.location.href = `/?breakCache=${cacheBreaker}`;
 	});
@@ -260,6 +264,10 @@ const UserMenu = (props: Props) => {
 			<MenuItem
 				href="https://openscience.ph/dataverseuser.xhtml?selectTab=dataRelatedToMe"
 				text="My Repository Data"
+			/>
+			<MenuItem
+				href="https://bluesky.openscience.ph"
+				text="Bluesky Handle"
 			/>
 			<MenuItem
 				href={accountPageUrl('/legal/settings')}

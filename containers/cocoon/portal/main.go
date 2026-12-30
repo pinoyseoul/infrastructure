@@ -44,7 +44,7 @@ var reservedHandles = map[string]bool{
 	"pubpub": true, "oauth": true, "xrpc": true, "root": true, "support": true,
 	"noreply": true, "obra": true, "scholar": true, "help": true, "blog": true,
 	"docs": true, "status": true, "security": true, "about": true, "dev": true,
-	"test": true, "info": true,
+	"test": true, "info": true, "cosmicworld": true,
 }
 
 type sessionPayload struct {
@@ -933,6 +933,20 @@ func (a *app) isHandleFree(fullHandle string) bool {
 	_ = a.db.QueryRow(`SELECT COUNT(*) FROM openscience_orcid_links WHERE lower(handle) = lower($1)`, fullHandle).Scan(&count)
 	if count > 0 {
 		return false
+	}
+	if a.pubpubDB != nil && strings.EqualFold(a.domainOfHandle(fullHandle), a.baseDomain) {
+		label := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(fullHandle)), "."+strings.ToLower(a.baseDomain))
+		if label != "" {
+			var ppCount int
+			_ = a.pubpubDB.QueryRow(`SELECT COUNT(*) FROM "Communities" WHERE lower(subdomain) = lower($1)`, label).Scan(&ppCount)
+			if ppCount > 0 {
+				return false
+			}
+			_ = a.pubpubDB.QueryRow(`SELECT COUNT(*) FROM "Orgs" WHERE lower(slug) = lower($1)`, label).Scan(&ppCount)
+			if ppCount > 0 {
+				return false
+			}
+		}
 	}
 	zoneID := a.zoneIDForDomain(a.domainOfHandle(fullHandle))
 	if a.cfToken != "" && zoneID != "" {
@@ -2712,8 +2726,8 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OpenScience.ph</title>
-  <link rel="icon" type="image/png" href="https://journals.openscience.ph/static/favicon.png" />
+  <title>Bluesky - OpenScience.ph</title>
+  <link rel="icon" type="image/png" href="https://openscience.ph/logos/openscience_navbar_logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -2727,8 +2741,29 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       --slate-900: #0f172a;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--slate-50); color: var(--slate-900); min-height: 100vh; padding: 32px 16px; }
-    .wrap { width: 100%; max-width: {{if and .Session .Link}}660px{{else}}440px{{end}}; margin: 0 auto; }
+    body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: var(--slate-50); color: var(--slate-900); min-height: 100vh; display: flex; flex-direction: column; }
+    .os-navbar { background: #0a192f; border-bottom: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); height: 56px; display: flex; align-items: center; }
+    .os-navbar-inner { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 15px; display: flex; align-items: center; justify-content: space-between; }
+    .os-nav-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+    .os-nav-brand img { width: 28px; height: 28px; object-fit: contain; }
+    .os-nav-brand-text { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; font-size: 18px; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; }
+    .os-nav-beta { background: #d97706; color: #ffffff; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 4px; margin-left: 6px; letter-spacing: 0.04em; line-height: 1.2; }
+    .os-nav-links { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 0; }
+    .os-nav-links a { display: inline-flex; align-items: center; height: 56px; padding: 0 15px; color: #cbd5e1; font-size: 14px; font-weight: 500; text-decoration: none; transition: all 0.15s ease; }
+    .os-nav-links a:hover { color: #ffffff; background: rgba(255, 255, 255, 0.08); }
+    .wrap { width: 100%; max-width: {{if and .Session .Link}}660px{{else}}440px{{end}}; margin: 0 auto; flex: 1 0 auto; padding: 36px 16px 48px; }
+    .os-site-footer { background: #0a192f; border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 48px 0 24px; color: #f8fafc; font-family: 'Inter', system-ui, sans-serif; }
+    .os-site-footer-inner { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 15px; }
+    .os-site-footer-grid { display: flex; flex-wrap: wrap; gap: 32px; margin-bottom: 32px; }
+    .os-site-footer h4 { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; color: #ffffff; margin: 0 0 12px 0; }
+    .os-site-footer ul { list-style: none; padding: 0; margin: 0; font-size: 13px; color: #cbd5e1; }
+    .os-site-footer ul li { margin-bottom: 10px; }
+    .os-site-footer ul a { color: #cbd5e1; text-decoration: none; }
+    .os-site-footer ul a:hover { color: #ffffff; text-decoration: underline; }
+    .os-site-footer-cta { display: inline-flex; align-items: center; gap: 6px; background: #d97706; color: #ffffff; padding: 8px 18px; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; }
+    .os-site-footer-cta:hover { background: #f59e0b; }
+    .os-site-footer-bottom { border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 12.5px; color: #64748b; }
+    @media (max-width: 640px) { .os-nav-links { display: none; } }
     .card { background: #fff; border: 1px solid var(--slate-200); border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(10, 25, 47, 0.04); margin-bottom: 16px; }
     .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--slate-200); margin-bottom: 20px; }
     .topbar-actions { display: flex; align-items: center; gap: 10px; font-size: 13px; }
@@ -2804,13 +2839,24 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
   </style>
 </head>
 <body>
+  <header class="os-navbar">
+    <div class="os-navbar-inner">
+      <a class="os-nav-brand" href="https://openscience.ph">
+        <img src="https://openscience.ph/logos/openscience_navbar_logo.png" alt="OpenScience.ph" />
+        <span class="os-nav-brand-text">OpenScience.ph</span>
+        <span class="os-nav-beta">BETA</span>
+      </a>
+      <ul class="os-nav-links">
+        <li><a href="https://journals.openscience.ph">Journals</a></li>
+        <li><a href="https://journals.openscience.ph/orgs">Institutions</a></li>
+        <li><a href="https://openscience.ph/dataverse/root">Repositories</a></li>
+        <li><a href="https://openscience.ph/guide.xhtml">Guide</a></li>
+      </ul>
+    </div>
+  </header>
   <main class="wrap">
     {{if not .Session}}
     <div class="card">
-      <div class="brand-row">
-        <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
-        <span class="brand-name">OpenScience.ph</span>
-      </div>
       <h1>Bluesky for Researchers</h1>
       <p class="sub">Sign in with ORCID to get your <strong>@name.{{.BaseDomain}}</strong> account.</p>
       {{if .Error}}<p class="err">Sign-in could not be completed. Please try again.</p>{{end}}
@@ -2962,11 +3008,8 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     {{else if .Link}}
       <div class="topbar">
         <div>
-          <a class="brand-row" href="https://openscience.ph" style="margin-bottom:4px; text-decoration:none;">
-            <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
-            <span class="brand-name">OpenScience.ph</span>
-          </a>
-          <div class="meta">{{if .Session.Orcid}}{{if .Session.Name}}{{.Session.Name}} · {{end}}{{.Session.Orcid}}{{else}}@{{.Link.Handle}}{{if .CocoonEmail}} · {{.CocoonEmail}}{{end}}{{end}}</div>
+          <div class="handle-badge">{{if .Session.Orcid}}{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}{{else}}@{{.Link.Handle}}{{end}}</div>
+          <div class="meta">{{if .Session.Orcid}}{{.Session.Orcid}} · @{{.Link.Handle}}{{else}}{{if .CocoonEmail}}{{.CocoonEmail}}{{end}}{{end}}</div>
         </div>
         <div class="topbar-actions">
           <a class="btn-sm" href="https://bsky.app/profile/{{.Link.DID}}" target="_blank" rel="noopener">View on Bluesky</a>
@@ -3530,10 +3573,6 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
       </script>
     {{else}}
     <div class="card">
-      <div class="brand-row">
-        <img src="https://journals.openscience.ph/static/favicon.png" alt="OpenScience.ph" />
-        <span class="brand-name">OpenScience.ph</span>
-      </div>
       <h1>Get your OpenScience.ph handle</h1>
       <p class="sub">Signed in as <strong>{{if .Session.Name}}{{.Session.Name}}{{else}}{{.Session.Orcid}}{{end}}</strong>.</p>
       <div class="tabs" role="tablist">
@@ -3548,7 +3587,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         </div>
         {{if .NeedsEmail}}
           <label>Email
-            <input type="email" name="email" required placeholder="you@university.edu" />
+            <input type="email" name="email" required placeholder="you@univ.edu.ph" />
           </label>
         {{end}}
         <label>Password
@@ -3556,7 +3595,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         </label>
         <label class="consent">
           <input type="checkbox" name="consent" value="true" required />
-          <span>Show my name, affiliation, and ORCID on my Bluesky profile.</span>
+          <span>Show my name, affiliation, and ORCID on my Bluesky profile, and agree to the OpenScience.ph <a href="https://journals.openscience.ph/legal/terms" target="_blank" rel="noopener" style="color:var(--navy); font-weight:600;">Terms of Service</a> and <a href="https://journals.openscience.ph/legal/privacy" target="_blank" rel="noopener" style="color:var(--navy); font-weight:600;">Privacy Policy</a>.</span>
         </label>
         <button type="submit" class="btn btn-primary" style="margin-top: 20px;">Create account</button>
         <div id="err" class="err"></div>
@@ -3699,5 +3738,51 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     </script>
     {{end}}
   </main>
+  <footer class="os-site-footer">
+    <div class="os-site-footer-inner">
+      <div class="os-site-footer-grid">
+        <div style="flex: 4 1 280px;">
+          <h4 style="font-size: 18px; font-weight: 700;">OpenScience.ph</h4>
+          <p style="color: #cbd5e1; font-size: 13.5px; line-height: 1.6; margin: 0 0 10px 0;">
+            An open scholarship repository and digital preservation commons for Philippine higher education institutions.
+          </p>
+          <p style="color: #94a3b8; font-size: 13px; line-height: 1.6; margin: 0;">
+            Advancing institutional research discoverability, sovereign preservation, and permanent academic access.
+          </p>
+        </div>
+        <div style="flex: 2 1 150px;">
+          <h4 style="font-size: 15px; font-weight: 600;">Platform</h4>
+          <ul>
+            <li><a href="https://journals.openscience.ph/about">About</a></li>
+            <li><a href="https://journals.openscience.ph/orgs">Institutions</a></li>
+            <li><a href="https://journals.openscience.ph/orgs/pricing">Partnerships</a></li>
+            <li><a href="https://openscience.ph/guide.xhtml">Guide</a></li>
+            <li><a href="https://journals.openscience.ph/legal/terms">Terms</a> &middot; <a href="https://journals.openscience.ph/legal/privacy">Privacy</a></li>
+          </ul>
+        </div>
+        <div style="flex: 3 1 210px;">
+          <h4 style="font-size: 15px; font-weight: 600;">More Information</h4>
+          <ul>
+            <li><a href="https://bluesky.openscience.ph">Get your own Bluesky Handle</a></li>
+            <li><a href="https://bsky.app/profile/openscience.ph" target="_blank" rel="noopener">Follow us on Bluesky</a></li>
+            <li><a href="https://obraa.org" target="_blank" rel="noopener">Asset Authenticity</a></li>
+            <li><a href="https://journals.openscience.ph/org/obra">OBRA Incorporated</a></li>
+            <li><a href="https://press.openscience.ph" target="_blank" rel="noopener">OBRA Incorporated Press</a></li>
+          </ul>
+        </div>
+        <div style="flex: 3 1 220px;">
+          <h4 style="font-size: 15px; font-weight: 600;">Institutional Inquiries</h4>
+          <p style="color: #cbd5e1; font-size: 13px; line-height: 1.5; margin: 0 0 14px 0;">
+            For university partnerships, library onboarding, or collection inquiries:
+          </p>
+          <a href="https://openscience.ph/contact.xhtml" class="os-site-footer-cta">Contact Us &rarr;</a>
+        </div>
+      </div>
+      <div class="os-site-footer-bottom">
+        <div>&copy; 2026 OpenScience.ph. Published works are stewarded under individual author licenses.</div>
+        <div>Powered by AT Protocol PDS</div>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>`))

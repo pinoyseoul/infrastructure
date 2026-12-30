@@ -170,7 +170,7 @@ const Login = () => {
 						</form>
 
 						<a href="/signup" className="switch-message">
-							Don&apos;t have an OpenScience.ph account? Click to Signup
+							Don&apos;t have an OpenScience.ph account? Create an account
 						</a>
 					</div>
 				)}

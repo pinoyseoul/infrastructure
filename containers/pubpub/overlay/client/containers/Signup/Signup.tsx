@@ -86,6 +86,43 @@ const Signup = () => {
 								OpenScience.ph.
 							</p>
 						)}
+						<div className="os-orcid-login-container" style={{ margin: '20px 0 24px', textAlign: 'center' }}>
+							<a
+								href="/auth/orcid?returnTo=/"
+								className="btn os-orcid-login-btn"
+								style={{
+									display: 'inline-flex',
+									alignItems: 'center',
+									justifyContent: 'center',
+									gap: '12px',
+									background: '#ffffff',
+									border: '1.5px solid #A6CE39',
+									color: '#1e293b',
+									padding: '12px 20px',
+									borderRadius: '8px',
+									fontWeight: 600,
+									fontSize: '14.5px',
+									textDecoration: 'none',
+									width: '100%',
+									boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+								}}
+							>
+								<img
+									src="https://orcid.org/sites/default/files/images/orcid_16x16.png"
+									alt="ORCID iD"
+									style={{ width: '18px', height: '18px', display: 'block' }}
+								/>
+								<span>Continue with ORCID</span>
+							</a>
+							<p style={{ marginTop: '8px', fontSize: '12.5px', color: '#64748b' }}>
+								One ORCID sign-in works across both openscience.ph and journals.openscience.ph.
+							</p>
+							<div style={{ display: 'flex', alignItems: 'center', margin: '18px 0 12px' }}>
+								<div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+								<span style={{ padding: '0 12px', color: '#64748b', fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>or</span>
+								<div style={{ flex: 1, height: '1px', background: '#e2e8f0' }} />
+							</div>
+						</div>
 						<form onSubmit={onSignupSubmit}>
 							<InputField
 								label="Email"
@@ -100,7 +137,7 @@ const Signup = () => {
 								name="signup"
 								type="submit"
 								className={`${Classes.BUTTON} ${Classes.INTENT_PRIMARY}`}
-								text="Signup"
+								text="Create Account"
 								disabled={!email}
 								loading={postSignupIsLoading}
 							/>

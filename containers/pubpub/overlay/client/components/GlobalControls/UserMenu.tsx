@@ -258,6 +258,10 @@ const UserMenu = (props: Props) => {
 				text="Create New Journal"
 			/>
 			<MenuItem
+				href="https://openscience.ph/dataverseuser.xhtml?selectTab=dataRelatedToMe"
+				text="My Repository Data"
+			/>
+			<MenuItem
 				href={accountPageUrl('/legal/settings')}
 				text="Account Settings"
 			/>

@@ -149,6 +149,20 @@ const OrgLanding = (props: Props) => {
 						>
 							Institutions
 						</a>
+						<a
+							href="https://openscience.ph/dataverse/root"
+							className="org-topbar-link"
+							style={{ color: accentLight }}
+						>
+							Repositories
+						</a>
+						<a
+							href="https://openscience.ph/guide.xhtml"
+							className="org-topbar-link"
+							style={{ color: accentLight }}
+						>
+							Guide
+						</a>
 						{orgData.website && (
 							<a
 								href={safeHref(orgData.website)}

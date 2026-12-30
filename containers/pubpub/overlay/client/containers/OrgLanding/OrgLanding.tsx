@@ -310,8 +310,6 @@ const OrgLanding = (props: Props) => {
 													className="org-pub-card"
 													href={pubUrl}
 													key={pub.id}
-													target="_blank"
-													rel="noopener noreferrer"
 													style={
 														pub.communityAccent
 															? {
@@ -341,20 +339,14 @@ const OrgLanding = (props: Props) => {
 																onClick={(e) => {
 																	e.preventDefault();
 																	e.stopPropagation();
-																	window.open(
-																		communityUrl,
-																		'_blank',
-																	);
+																	window.location.href = communityUrl;
 																}}
 																role="link"
 																tabIndex={0}
 																onKeyDown={(e) => {
 																	if (e.key === 'Enter') {
 																		e.preventDefault();
-																		window.open(
-																			communityUrl,
-																			'_blank',
-																		);
+																		window.location.href = communityUrl;
 																	}
 																}}
 															>

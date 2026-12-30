@@ -42,7 +42,7 @@
                         <h:outputText value="#{bundle['dataverse.search.advancedSearch']}"/>
                         <!--<f:param name="q" value="#{SearchIncludeFragment.query}" disable="#{empty SearchIncludeFragment.query}"/>-->
                     </h:outputLink>
-                    <h:outputLink value="https://journals.openscience.ph/search?mode=pubs&amp;q=#{of:encodeURL(SearchIncludeFragment.query)}" target="_blank" rel="noopener" style="margin-left: 14px; font-size: 13px; color: #d97706; font-weight: 600;" rendered="#{!empty SearchIncludeFragment.query}">
+                    <h:outputLink value="https://journals.openscience.ph/search?mode=pubs&amp;q=#{of:encodeURL(SearchIncludeFragment.query)}" style="margin-left: 14px; font-size: 13px; color: #d97706; font-weight: 600;" rendered="#{!empty SearchIncludeFragment.query}">
                         Search Journals &#8594;
                     </h:outputLink>
                 </div>

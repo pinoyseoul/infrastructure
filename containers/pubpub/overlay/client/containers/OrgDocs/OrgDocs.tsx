@@ -541,10 +541,10 @@ const OrgDocs = () => {
 
 					<h3 id="suggested-discovery">Automatic Discovery</h3>
 					<p>
-						The Suggested Communities feature works by matching your Org's configured
+						The Suggested Journals feature matches your institution's configured
 						email domains against OpenScience.ph journals. For example, if your domain is{' '}
-						<code>mit.edu</code>, it will find journals where managers or authors
-						have <code>@mit.edu</code> email addresses.
+						<code>univ.edu.ph</code>, it finds journals where editors or authors
+						use <code>@univ.edu.ph</code> email addresses.
 					</p>
 					<div className="docs-note">
 						<strong>Privacy:</strong> No specific people or email addresses are shown to
@@ -836,7 +836,7 @@ const OrgDocs = () => {
 					<p>
 						The Brand Helper is a tool in the Settings tab that can automatically import
 						your institution's branding from their website. Enter a domain (e.g.,{' '}
-						<code>mit.edu</code>) and the tool will fetch:
+						<code>univ.edu.ph</code>) and the tool will fetch:
 					</p>
 					<ul>
 						<li>Logos and favicons</li>

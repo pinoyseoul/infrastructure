@@ -182,7 +182,7 @@ const BrandHelper = ({ isOpen, domain, onClose, onApply }: Props) => {
 				<div className="brand-domain-input">
 					<ControlGroup fill>
 						<InputGroup
-							placeholder="Enter a domain, e.g. mit.edu"
+							placeholder="Enter a domain, e.g. univ.edu.ph"
 							value={inputDomain}
 							onChange={(e) => setInputDomain(e.target.value)}
 							onKeyDown={(e) => e.key === 'Enter' && fetchBrand()}

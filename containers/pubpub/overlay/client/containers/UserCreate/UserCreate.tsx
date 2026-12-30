@@ -320,19 +320,19 @@ const UserCreate = (props: Props) => {
 							</InputField>
 						)}
 
-						<InputField wrapperClassName={Classes.CALLOUT} label="Stay Up To Date">
+						<InputField wrapperClassName={Classes.CALLOUT} label="Platform Updates">
 							<Checkbox
-								label="Subscribe to our feature release & community newsletter."
+								label="Receive occasional OpenScience.ph platform updates."
 								checked={subscribed}
 								onChange={onSubscribedChange}
 							/>
 							<p className="notice">
 								<em>
-									We use a third party provider, Mailchimp, to deliver
-									newsletters. We never share your data with anyone, and you can
-									unsubscribe using the link at the bottom of every email. Learn
-									more by visiting your&nbsp;
-									<a href="/legal/privacy">privacy settings</a>.
+									We send occasional updates on OpenScience.ph journals and
+									repository features. We never share your email address with
+									third parties, and you can opt out at any time. Learn more in
+									our&nbsp;
+									<a href="/legal/privacy">Privacy Policy</a>.
 								</em>
 							</p>
 						</InputField>

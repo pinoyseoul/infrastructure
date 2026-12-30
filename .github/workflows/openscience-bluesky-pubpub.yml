@@ -86,7 +86,7 @@ jobs:
               return tag
 
           def split_sentences(txt):
-              cleaned = " ".join(str(txt or "").replace("\u2014", ", ").replace("\u2013", "-").split())
+              cleaned = re.sub(r"\s+([,.;:!?])", r"\1", " ".join(str(txt or "").replace("\u2014", ", ").replace("\u2013", "-").split()))
               if not cleaned:
                   return []
               return [m.group(1).strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", cleaned)]
@@ -228,7 +228,13 @@ jobs:
               blob = upload_thumb(og.get("og:image", ""), jwt)
 
               sents = split_sentences(desc)
-              hook = sents[0] if (sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title)) else ""
+              clean_desc = re.sub(r"\s+([,.;:!?])", r"\1", " ".join(str(desc or "").replace("\u2014", ", ").replace("\u2013", "-").split()))
+              if sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title):
+                  hook = sents[0]
+              elif 25 <= len(clean_desc) <= 185 and norm_key(clean_desc) != norm_key(title):
+                  hook = clean_desc if clean_desc[-1] in ".!?" else clean_desc.rstrip(" ,;:") + "."
+              else:
+                  hook = ""
               facets = []
               names_preview = ""
               if hook:

@@ -29,6 +29,9 @@ jobs:
           key: bluesky-dataverse-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bluesky-dataverse-v2-
 
+      - name: Install Pillow for image compression
+        run: python -m pip install -q Pillow
+
       - name: Publish next repository item with thumbnail
         shell: python
         env:
@@ -58,6 +61,28 @@ jobs:
               with urllib.request.urlopen(req, timeout=30) as r:
                   return json.load(r)
 
+          def compress_image(data, ctype):
+              if data and len(data) <= 950_000:
+                  return data, ctype
+              try:
+                  import io
+                  from PIL import Image
+                  img = Image.open(io.BytesIO(data))
+                  if img.mode not in ("RGB", "L"):
+                      img = img.convert("RGB")
+                  if img.width > 1200:
+                      h = int(img.height * (1200 / img.width))
+                      img = img.resize((1200, max(1, h)), Image.LANCZOS)
+                  for q in (85, 75, 65, 55):
+                      buf = io.BytesIO()
+                      img.save(buf, format="JPEG", quality=q, optimize=True)
+                      out = buf.getvalue()
+                      if len(out) <= 950_000:
+                          return out, "image/jpeg"
+              except Exception:
+                  pass
+              return None, ""
+
           def upload_thumb(img_url, token):
               if img_url:
                   try:
@@ -65,6 +90,7 @@ jobs:
                       with urllib.request.urlopen(req, timeout=20) as r:
                           data = r.read()
                           ctype = (r.headers.get("Content-Type") or "image/png").split(";")[0].strip()
+                      data, ctype = compress_image(data, ctype)
                       if data and len(data) <= 950_000:
                           up_req = urllib.request.Request(
                               f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.uploadBlob",

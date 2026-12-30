@@ -23,6 +23,9 @@ jobs:
           key: bluesky-pinoyseoul-v2-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bluesky-pinoyseoul-v2-
 
+      - name: Install Pillow for image compression
+        run: python -m pip install -q Pillow
+
       - name: Publish next PinoySeoul story
         shell: python
         env:
@@ -65,13 +68,33 @@ jobs:
                   return []
               out = []
               if re.search(r"/s\d+(-c)?/", u):
-                  out.append(re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu-rj/", u))
                   out.append(re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu/", u))
-                  out.append(re.sub(r"/s\d+(-c)?/", "/s800-rj/", u))
-                  out.append(re.sub(r"/s\d+(-c)?/", "/s800/", u))
+                  out.append(re.sub(r"/s\d+(-c)?/", "/s1600/", u))
               else:
                   out.append(u)
               return out
+
+          def compress_image(data, ctype):
+              if data and len(data) <= 950_000 and ctype.startswith("image/"):
+                  return data, ctype
+              try:
+                  import io
+                  from PIL import Image
+                  img = Image.open(io.BytesIO(data))
+                  if img.mode not in ("RGB", "L"):
+                      img = img.convert("RGB")
+                  if img.width > 1200:
+                      h = int(img.height * (1200 / img.width))
+                      img = img.resize((1200, max(1, h)), Image.LANCZOS)
+                  for q in (85, 75, 65, 55):
+                      buf = io.BytesIO()
+                      img.save(buf, format="JPEG", quality=q, optimize=True)
+                      out = buf.getvalue()
+                      if len(out) <= 950_000:
+                          return out, "image/jpeg"
+              except Exception:
+                  pass
+              return None, ""
 
           def upload_thumb(img_urls, token):
               for img_url in img_urls:
@@ -79,6 +102,7 @@ jobs:
                       continue
                   try:
                       data, ctype = fetch_bytes(img_url, timeout=20)
+                      data, ctype = compress_image(data, ctype)
                       if data and len(data) <= 950_000 and ctype.startswith("image/"):
                           up_req = urllib.request.Request(
                               f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.uploadBlob",
@@ -278,7 +302,9 @@ jobs:
 
           raw_html = (ent.get("content") or ent.get("summary") or {}).get("$t", "")
           paras = extract_paragraphs(raw_html)
-          hook = first_clean_sentence(paras, title, max_chars=250)
+          hook = first_clean_sentence(paras, title, max_chars=255)
+          if not hook and paras:
+              hook = word_trunc(paras[0], 245)
           sents_p0 = split_sentences(paras[0]) if paras else []
           if hook and len(sents_p0) > 1:
               card_desc = sents_p0[1]

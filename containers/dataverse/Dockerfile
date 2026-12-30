@@ -3,7 +3,7 @@
 # Target: ghcr.io/pinoyseoul/dataverse:latest
 # Base: gdcc/dataverse:latest
 # ==============================================================================
-FROM gdcc/dataverse:6.13.1 AS dvbase
+FROM gdcc/dataverse:6.13.1-noble AS dvbase
 
 # Compile PID-agnostic OBRAA Archiver plugin directly against dvbase classes (JDK 21 matching gdcc/dataverse:latest)
 FROM eclipse-temurin:21-jdk AS obraa-builder

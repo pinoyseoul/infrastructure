@@ -317,7 +317,12 @@ jobs:
           clean_cats = [to_hashtag(c) for c in cats if to_hashtag(c)]
 
           if hook:
-              text = f"{hook} Story by {author}." if author and len(f"{hook} Story by {author}.") <= 275 else hook
+              if author:
+                  byline = f" Story by {author}."
+                  hook_fit = hook if len(hook) + len(byline) <= 265 else word_trunc(hook, max(60, 265 - len(byline)))
+                  text = f"{hook_fit}{byline}"
+              else:
+                  text = hook
           else:
               text = f"New story from {author}." if author else word_trunc(title, 220)
 

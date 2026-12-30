@@ -365,6 +365,8 @@ jobs:
                       authors.append({"name": nm, "orcid": ""})
 
           hook = clean_sentence(desc, title, max_chars=185)
+          if not hook and desc and norm_key(desc) != norm_key(title):
+              hook = word_trunc(desc, 195)
           type_noun = {
               "journalarticle": "article",
               "preprint": "working paper",

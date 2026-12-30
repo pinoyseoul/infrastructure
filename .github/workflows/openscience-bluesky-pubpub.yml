@@ -323,6 +323,8 @@ jobs:
                   hook = sents[0]
               elif 25 <= len(clean_desc) <= 185 and norm_key(clean_desc) != norm_key(title):
                   hook = clean_desc if clean_desc[-1] in ".!?" else clean_desc.rstrip(" ,;:") + "."
+              elif len(clean_desc) > 185 and norm_key(clean_desc) != norm_key(title):
+                  hook = word_trunc(clean_desc, 195)
               else:
                   hook = ""
               facets = []

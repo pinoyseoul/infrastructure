@@ -316,7 +316,7 @@ jobs:
 
           blob = upload_thumb(thumb_url, jwt)
           sents = split_sentences(desc)
-          hook = sents[0] if (sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title)) else ""
+          hook = sents[0] if (sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title)) else (word_trunc(desc, 195) if desc and norm_key(desc) != norm_key(title) else "")
           facets = []
           names_preview = ""
           if hook:

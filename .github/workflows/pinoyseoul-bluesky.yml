@@ -132,6 +132,8 @@ jobs:
           def split_sentences(txt):
               return [m.group(1).strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", str(txt or ""))]
 
+          SUBORDINATE_RE = re.compile(r"^(?:With|After|Before|While|As|Following|Alongside)\b", re.I)
+
           def first_clean_sentence(paras, title, max_chars=250):
               t_key = norm_key(title)
               for p in paras[:2]:
@@ -140,8 +142,14 @@ jobs:
                           continue
                       if len(cand) <= max_chars:
                           return cand
-                      # Trim long press-release lead cleanly at a natural comma/clause boundary
-                      cut = cand[:220]
+                      # If the opening clause is subordinate ("With ... , Main clause."), prefer the main clause after the comma
+                      if SUBORDINATE_RE.match(cand):
+                          for cm in re.finditer(r",\s+", cand):
+                              tail = cand[cm.end():].strip()
+                              if 45 <= len(tail) <= max_chars and tail[0].isupper():
+                                  return tail
+                      # Otherwise trim cleanly at a natural comma/clause boundary
+                      cut = cand[:max_chars]
                       comma = cut.rfind(",")
                       if comma >= 90:
                           return cut[:comma].strip() + "."

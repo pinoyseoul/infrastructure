@@ -66,10 +66,14 @@ jobs:
                   og.setdefault(m.group(2).lower(), html.unescape(m.group(1)).strip())
               authors = []
               keywords = []
+              seen_authors = set()
               for m in re.finditer(r'<meta[^>]+name=["\'](citation_author|citation_author_orcid|citation_keywords|keywords)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
                   kind, val = m.group(1).lower(), html.unescape(m.group(2)).strip()
                   if kind == "citation_author" and val:
-                      authors.append({"name": normalize_name(val), "orcid": ""})
+                      nm = normalize_name(val)
+                      if nm.lower() not in seen_authors:
+                          seen_authors.add(nm.lower())
+                          authors.append({"name": nm, "orcid": ""})
                   elif kind == "citation_author_orcid" and val and authors and not authors[-1]["orcid"]:
                       authors[-1]["orcid"] = val
                   elif kind in ("citation_keywords", "keywords") and val:

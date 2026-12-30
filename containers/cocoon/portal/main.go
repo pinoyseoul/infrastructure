@@ -3767,7 +3767,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             <li><a href="https://bsky.app/profile/openscience.ph" target="_blank" rel="noopener">Follow us on Bluesky</a></li>
             <li><a href="https://obraa.org" target="_blank" rel="noopener">Asset Authenticity</a></li>
             <li><a href="https://journals.openscience.ph/org/obra">OBRA Incorporated</a></li>
-            <li><a href="https://press.openscience.ph" target="_blank" rel="noopener">OBRA Incorporated Press</a></li>
+            <li><a href="https://press.openscience.ph">OBRA Incorporated Press</a></li>
           </ul>
         </div>
         <div style="flex: 3 1 220px;">

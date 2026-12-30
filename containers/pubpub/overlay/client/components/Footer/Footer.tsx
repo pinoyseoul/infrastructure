@@ -132,11 +132,11 @@ const Footer = (props: Props) => {
 						<div style={{ flex: '3 1 210px' }}>
 							<h4 style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: '15px', fontWeight: 600, color: '#ffffff', margin: '0 0 12px 0' }}>More Information</h4>
 							<ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', color: '#cbd5e1' }}>
-								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://bluesky.openscience.ph" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Get your own Bluesky Handle</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://bluesky.openscience.ph" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Get your own Bluesky Handle</a></li>
 								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://bsky.app/profile/openscience.ph" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Follow us on Bluesky</a></li>
 								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://obraa.org" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Asset Authenticity</a></li>
 								<li style={{ display: 'block', marginBottom: '10px' }}><a href="/org/obra" style={{ color: '#cbd5e1', textDecoration: 'none' }}>OBRA Incorporated</a></li>
-								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://press.openscience.ph" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>OBRA Incorporated Press</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://press.openscience.ph" style={{ color: '#cbd5e1', textDecoration: 'none' }}>OBRA Incorporated Press</a></li>
 							</ul>
 						</div>
 						<div style={{ flex: '3 1 220px' }}>

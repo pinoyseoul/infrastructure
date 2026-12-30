@@ -278,6 +278,18 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) {
 		case "/api/update-email":
 			a.handleUpdateEmailAPI(w, r)
 			return
+		case "/api/verify-email":
+			a.handleVerifyEmailAPI(w, r)
+			return
+		case "/api/app-passwords/list":
+			a.handleListAppPasswordsAPI(w, r)
+			return
+		case "/api/app-passwords/create":
+			a.handleCreateAppPasswordAPI(w, r)
+			return
+		case "/api/app-passwords/revoke":
+			a.handleRevokeAppPasswordAPI(w, r)
+			return
 		case "/api/reset-password":
 			a.handleResetPasswordAPI(w, r)
 			return
@@ -1601,19 +1613,21 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var displayName, description, password, linksJSON string
-	var avatarBytes []byte
-	var avatarContentType string
+	var avatarBytes, bannerBytes []byte
+	var avatarContentType, bannerContentType string
+	var removeBanner bool
 
 	ct := r.Header.Get("Content-Type")
 	if strings.HasPrefix(ct, "multipart/form-data") {
-		if err := r.ParseMultipartForm(4 << 20); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Image too large (max 4 MB)."})
+		if err := r.ParseMultipartForm(8 << 20); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Image too large (max 8 MB total)."})
 			return
 		}
 		displayName = r.FormValue("displayName")
 		description = r.FormValue("description")
 		password = r.FormValue("password")
 		linksJSON = r.FormValue("links")
+		removeBanner = r.FormValue("removeBanner") == "1"
 		if f, fh, err := r.FormFile("avatar"); err == nil {
 			defer f.Close()
 			if fh.Size > 2<<20 {
@@ -1624,6 +1638,18 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 			avatarContentType = fh.Header.Get("Content-Type")
 			if avatarContentType == "" {
 				avatarContentType = http.DetectContentType(avatarBytes)
+			}
+		}
+		if f, fh, err := r.FormFile("banner"); err == nil {
+			defer f.Close()
+			if fh.Size > 2<<20 {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Banner image must be under 2 MB."})
+				return
+			}
+			bannerBytes, _ = io.ReadAll(f)
+			bannerContentType = fh.Header.Get("Content-Type")
+			if bannerContentType == "" {
+				bannerContentType = http.DetectContentType(bannerBytes)
 			}
 		}
 	} else {
@@ -1692,6 +1718,26 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 		} else if bResp != nil {
 			_ = bResp.Body.Close()
 		}
+	}
+	if len(bannerBytes) > 0 {
+		bReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.uploadBlob", bytes.NewReader(bannerBytes))
+		bReq.Header.Set("Content-Type", bannerContentType)
+		bReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+		bResp, bErr := client.Do(bReq)
+		if bErr == nil && bResp.StatusCode == 200 {
+			var br struct {
+				Blob map[string]any `json:"blob"`
+			}
+			_ = json.NewDecoder(bResp.Body).Decode(&br)
+			_ = bResp.Body.Close()
+			if br.Blob != nil {
+				prof["banner"] = br.Blob
+			}
+		} else if bResp != nil {
+			_ = bResp.Body.Close()
+		}
+	} else if removeBanner {
+		delete(prof, "banner")
 	}
 
 	prof["$type"] = "app.bsky.actor.profile"
@@ -1882,6 +1928,185 @@ func (a *app) handleUpdateEmailAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = eResp.Body.Close()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *app) handleVerifyEmailAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
+		return
+	}
+	existing := a.resolveAccount(sess)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Email verification is for Cocoon accounts."})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Password) == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unlock editing with your password first."})
+		return
+	}
+	jwt, errMsg := a.pdsCreateSession(cocoonInternalURL, existing.DID, req.Password)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
+		return
+	}
+	client := &http.Client{Timeout: 8 * time.Second}
+	vReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.requestEmailConfirmation", bytes.NewBufferString(`{}`))
+	vReq.Header.Set("Content-Type", "application/json")
+	vReq.Header.Set("Authorization", "Bearer "+jwt)
+	vResp, err := client.Do(vReq)
+	if err != nil || vResp.StatusCode >= 300 {
+		if vResp != nil {
+			_ = vResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not send verification email right now."})
+		return
+	}
+	_ = vResp.Body.Close()
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *app) handleListAppPasswordsAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
+		return
+	}
+	existing := a.resolveAccount(sess)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "App passwords are for Cocoon accounts."})
+		return
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Password) == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Unlock editing with your password first."})
+		return
+	}
+	jwt, errMsg := a.pdsCreateSession(cocoonInternalURL, existing.DID, req.Password)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
+		return
+	}
+	client := &http.Client{Timeout: 8 * time.Second}
+	lReq, _ := http.NewRequest("GET", cocoonInternalURL+"/xrpc/com.atproto.server.listAppPasswords", nil)
+	lReq.Header.Set("Authorization", "Bearer "+jwt)
+	lResp, err := client.Do(lReq)
+	if err != nil || lResp.StatusCode != 200 {
+		if lResp != nil {
+			_ = lResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not load app passwords."})
+		return
+	}
+	defer lResp.Body.Close()
+	var data map[string]any
+	_ = json.NewDecoder(lResp.Body).Decode(&data)
+	writeJSON(w, http.StatusOK, data)
+}
+
+func (a *app) handleCreateAppPasswordAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
+		return
+	}
+	existing := a.resolveAccount(sess)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "App passwords are for Cocoon accounts."})
+		return
+	}
+	var req struct {
+		Name     string `json:"name"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.Password) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "App password name and account password are required."})
+		return
+	}
+	jwt, errMsg := a.pdsCreateSession(cocoonInternalURL, existing.DID, req.Password)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
+		return
+	}
+	client := &http.Client{Timeout: 8 * time.Second}
+	cBody, _ := json.Marshal(map[string]any{"name": strings.TrimSpace(req.Name), "privileged": false})
+	cReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.createAppPassword", bytes.NewReader(cBody))
+	cReq.Header.Set("Content-Type", "application/json")
+	cReq.Header.Set("Authorization", "Bearer "+jwt)
+	cResp, err := client.Do(cReq)
+	if err != nil || cResp.StatusCode != 200 {
+		if cResp != nil {
+			_ = cResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Could not create app password (name may already exist)."})
+		return
+	}
+	defer cResp.Body.Close()
+	var data map[string]any
+	_ = json.NewDecoder(cResp.Body).Decode(&data)
+	writeJSON(w, http.StatusOK, data)
+}
+
+func (a *app) handleRevokeAppPasswordAPI(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sess := a.readSession(r)
+	if sess == nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "Please sign in first."})
+		return
+	}
+	existing := a.resolveAccount(sess)
+	if existing == nil || existing.Provider != "cocoon" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "App passwords are for Cocoon accounts."})
+		return
+	}
+	var req struct {
+		Name     string `json:"name"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" || strings.TrimSpace(req.Password) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Name and account password are required."})
+		return
+	}
+	jwt, errMsg := a.pdsCreateSession(cocoonInternalURL, existing.DID, req.Password)
+	if errMsg != "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": errMsg})
+		return
+	}
+	client := &http.Client{Timeout: 8 * time.Second}
+	rBody, _ := json.Marshal(map[string]string{"name": strings.TrimSpace(req.Name)})
+	rReq, _ := http.NewRequest("POST", cocoonInternalURL+"/xrpc/com.atproto.server.revokeAppPassword", bytes.NewReader(rBody))
+	rReq.Header.Set("Content-Type", "application/json")
+	rReq.Header.Set("Authorization", "Bearer "+jwt)
+	rResp, err := client.Do(rReq)
+	if err != nil || rResp.StatusCode >= 300 {
+		if rResp != nil {
+			_ = rResp.Body.Close()
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "Could not revoke app password."})
+		return
+	}
+	_ = rResp.Body.Close()
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -2301,9 +2526,11 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var externalPending bool
 	var liveHandle string
 	var cocoonEmail string
+	var cocoonEmailVerified bool
 	var profileDisplayName string
 	var profileBio string
 	var profileAvatar string
+	var profileBanner string
 	var profileLinks []profileLinkItem
 	var pubpubProfileURL string
 
@@ -2333,7 +2560,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 				liveHandle = a.resolveLivePLCHandle(link.DID)
 				externalPending = liveHandle != "" && !strings.EqualFold(liveHandle, link.Handle)
 			} else {
-				_ = a.db.QueryRow(`SELECT COALESCE(email, '') FROM repos WHERE did = $1 LIMIT 1`, link.DID).Scan(&cocoonEmail)
+				_ = a.db.QueryRow(`SELECT COALESCE(email, ''), (email_confirmed_at IS NOT NULL) FROM repos WHERE did = $1 LIMIT 1`, link.DID).Scan(&cocoonEmail, &cocoonEmailVerified)
 			}
 			client := &http.Client{Timeout: 4 * time.Second}
 			if avResp, avErr := client.Get("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=" + url.QueryEscape(link.DID)); avErr == nil {
@@ -2342,12 +2569,14 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 						DisplayName string            `json:"displayName"`
 						Description string            `json:"description"`
 						Avatar      string            `json:"avatar"`
+						Banner      string            `json:"banner"`
 						Links       []profileLinkItem `json:"links"`
 					}
 					_ = json.NewDecoder(avResp.Body).Decode(&gp)
 					profileDisplayName = gp.DisplayName
 					profileBio = gp.Description
 					profileAvatar = gp.Avatar
+					profileBanner = gp.Banner
 					profileLinks = gp.Links
 				}
 				_ = avResp.Body.Close()
@@ -2435,11 +2664,13 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		NeedsEmail         bool
 		ExternalPending    bool
 		LiveHandle         string
-		CocoonEmail        string
-		ProfileDisplayName string
-		ProfileBio         string
-		ProfileAvatar      string
-		ProfileLinks       []profileLinkItem
+		CocoonEmail         string
+		CocoonEmailVerified bool
+		ProfileDisplayName  string
+		ProfileBio          string
+		ProfileAvatar       string
+		ProfileBanner       string
+		ProfileLinks        []profileLinkItem
 		HasSavedAuth       bool
 		PubPubProfileURL   string
 		Notice             string
@@ -2455,11 +2686,13 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		NeedsEmail:         needsEmail,
 		ExternalPending:    externalPending,
 		LiveHandle:         liveHandle,
-		CocoonEmail:        cocoonEmail,
-		ProfileDisplayName: profileDisplayName,
-		ProfileBio:         profileBio,
-		ProfileAvatar:      profileAvatar,
-		ProfileLinks:       profileLinks,
+		CocoonEmail:         cocoonEmail,
+		CocoonEmailVerified: cocoonEmailVerified,
+		ProfileDisplayName:  profileDisplayName,
+		ProfileBio:          profileBio,
+		ProfileAvatar:       profileAvatar,
+		ProfileBanner:       profileBanner,
+		ProfileLinks:        profileLinks,
 		HasSavedAuth:       hasSavedAuth,
 		PubPubProfileURL:   pubpubProfileURL,
 		Notice:             r.URL.Query().Get("notice"),
@@ -2524,6 +2757,11 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
     .avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
     .avatar-img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 1px solid var(--slate-200); background: var(--slate-50); flex-shrink: 0; }
     .avatar-placeholder { width: 64px; height: 64px; border-radius: 50%; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 20px; flex-shrink: 0; }
+    .banner-box { width: 100%; aspect-ratio: 3 / 1; max-height: 150px; border-radius: 10px; border: 1px solid var(--slate-200); background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); overflow: hidden; margin-bottom: 10px; position: relative; }
+    .banner-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .banner-actions { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .badge-verified { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+    .ap-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--slate-200); border-radius: 8px; background: #fff; margin-top: 8px; font-size: 13px; }
     textarea { resize: none; }
     .actions-end { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 16px; }
     .link-row { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 8px; margin-top: 8px; align-items: center; }
@@ -2760,6 +2998,15 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <h2 class="section-title">Profile</h2>
         <p class="section-desc">Changes here update your public Bluesky profile.</p>
         <form id="profileForm">
+          <div class="banner-box">
+            <img src="{{.ProfileBanner}}" alt="Cover banner" class="banner-img{{if not .ProfileBanner}} hidden{{end}}" id="bannerPreview" />
+          </div>
+          <div class="banner-actions">
+            <label for="bannerInput" class="btn-outline" style="margin-top:0;">Change banner</label>
+            <input type="file" id="bannerInput" name="banner" accept="image/png,image/jpeg,image/webp" class="hidden" />
+            <button type="button" class="btn-danger-ghost{{if not .ProfileBanner}} hidden{{end}}" id="removeBannerBtn">Remove banner</button>
+            <span class="meta" style="margin-top:0;">3:1 PNG, JPG, or WebP up to 2 MB</span>
+          </div>
           <div class="avatar-row">
             {{if .ProfileAvatar}}
               <img src="{{.ProfileAvatar}}" alt="Avatar" class="avatar-img" id="avatarPreview" />
@@ -2830,11 +3077,12 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         <h2 class="section-title">Account</h2>
         <p class="sub" style="margin-bottom:14px;">Server: <strong>bluesky.{{.BaseDomain}}</strong></p>
         <form id="emailForm">
-          <label style="margin-top:0;">Email
+          <label style="margin-top:0;">Email {{if .CocoonEmailVerified}}<span class="badge-verified">Verified</span>{{end}}
             <input type="email" name="email" value="{{.CocoonEmail}}" required />
           </label>
           <div class="actions-end">
             <div id="emailErr" class="err" style="margin-top:0; margin-right:auto;"></div>
+            {{if and .CocoonEmail (not .CocoonEmailVerified)}}<button type="button" class="btn-outline" id="sendVerifyEmailBtn">Send verification email</button>{{end}}
             <button type="submit" class="btn-sm">Update email</button>
           </div>
         </form>
@@ -2850,6 +3098,19 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           </div>
           <div id="resetErr" class="err"></div>
         </form>
+        <details class="app-info" id="appPasswordsDetails" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--slate-200);">
+          <summary>App passwords</summary>
+          <div style="margin-top:10px;">
+            <p class="section-desc" style="margin-bottom:10px;">Create revocable passwords for third-party Bluesky tools or automated feeds without sharing your main password.</p>
+            <div class="link-row" style="grid-template-columns: 1fr auto;">
+              <input type="text" id="newAppPassName" placeholder="Label (e.g. Postiz or Mobile)" maxlength="40" />
+              <button type="button" class="btn-sm" id="createAppPassBtn">Create</button>
+            </div>
+            <div id="newAppPassResult" class="ok-banner hidden" style="margin-top:10px; margin-bottom:0; word-break:break-all;"></div>
+            <div id="appPassErr" class="err" style="margin-top:8px;"></div>
+            <div id="appPassList" style="margin-top:10px;"></div>
+          </div>
+        </details>
       </div>
       {{end}}
 
@@ -2942,6 +3203,30 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
           avatarPreview.classList.remove('hidden');
           if (avatarFallback) avatarFallback.classList.add('hidden');
         });
+
+        let removeBannerFlag = false;
+        const bannerInput = document.getElementById('bannerInput');
+        const bannerPreview = document.getElementById('bannerPreview');
+        const removeBannerBtn = document.getElementById('removeBannerBtn');
+        if (bannerInput && bannerPreview) {
+          bannerInput.addEventListener('change', () => {
+            const file = bannerInput.files && bannerInput.files[0];
+            if (!file) return;
+            removeBannerFlag = false;
+            bannerPreview.src = URL.createObjectURL(file);
+            bannerPreview.classList.remove('hidden');
+            if (removeBannerBtn) removeBannerBtn.classList.remove('hidden');
+          });
+        }
+        if (removeBannerBtn && bannerPreview) {
+          removeBannerBtn.addEventListener('click', () => {
+            removeBannerFlag = true;
+            if (bannerInput) bannerInput.value = '';
+            bannerPreview.src = '';
+            bannerPreview.classList.add('hidden');
+            removeBannerBtn.classList.add('hidden');
+          });
+        }
 
         const linksContainer = document.getElementById('linksContainer');
         let currentLinks = {{.ProfileLinks}} || [];
@@ -3039,6 +3324,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             const fd = new FormData(e.target);
             fd.set('password', getPass());
             fd.set('links', JSON.stringify(currentLinks.filter(l => l.title && l.url)));
+            if (removeBannerFlag) fd.set('removeBanner', '1');
             const res = await fetch('/api/update-profile', { method: 'POST', body: fd });
             const data = await res.json();
             if (res.status === 401) { hasSavedAuth = false; setUnlockedUI(false); }
@@ -3049,6 +3335,111 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             btn.disabled = false;
           }
         });
+
+        const sendVerifyEmailBtn = document.getElementById('sendVerifyEmailBtn');
+        if (sendVerifyEmailBtn) {
+          sendVerifyEmailBtn.addEventListener('click', async () => {
+            const err = document.getElementById('emailErr');
+            err.style.color = '#b91c1c';
+            err.textContent = '';
+            if (!getPass()) { err.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
+            sendVerifyEmailBtn.disabled = true;
+            try {
+              const res = await fetch('/api/verify-email', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: getPass() }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Could not send verification email');
+              err.style.color = '#065f46';
+              err.textContent = 'Verification email sent.';
+            } catch (ex) {
+              err.textContent = ex.message;
+            } finally {
+              sendVerifyEmailBtn.disabled = false;
+            }
+          });
+        }
+
+        const appPasswordsDetails = document.getElementById('appPasswordsDetails');
+        const appPassList = document.getElementById('appPassList');
+        const appPassErr = document.getElementById('appPassErr');
+        const newAppPassName = document.getElementById('newAppPassName');
+        const createAppPassBtn = document.getElementById('createAppPassBtn');
+        const newAppPassResult = document.getElementById('newAppPassResult');
+        const loadAppPasswords = async () => {
+          if (!appPassList) return;
+          appPassErr.textContent = '';
+          if (!getPass()) { appPassList.innerHTML = '<div class="meta">Unlock editing above to view or manage app passwords.</div>'; return; }
+          const res = await fetch('/api/app-passwords/list', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ password: getPass() }),
+          });
+          const data = await res.json();
+          if (!res.ok) { appPassErr.textContent = data.error || 'Could not load app passwords'; return; }
+          const list = Array.isArray(data.passwords) ? data.passwords : [];
+          appPassList.innerHTML = '';
+          if (list.length === 0) {
+            appPassList.innerHTML = '<div class="meta">No app passwords created yet.</div>';
+            return;
+          }
+          list.forEach((item) => {
+            const row = document.createElement('div');
+            row.className = 'ap-row';
+            const left = document.createElement('span');
+            left.textContent = item.name || 'Unnamed';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-danger-ghost';
+            btn.textContent = 'Revoke';
+            btn.addEventListener('click', async () => {
+              btn.disabled = true;
+              const r = await fetch('/api/app-passwords/revoke', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: item.name, password: getPass() }),
+              });
+              if (r.ok) loadAppPasswords();
+              else btn.disabled = false;
+            });
+            row.append(left, btn);
+            appPassList.appendChild(row);
+          });
+        };
+        if (appPasswordsDetails) {
+          appPasswordsDetails.addEventListener('toggle', () => {
+            if (appPasswordsDetails.open) loadAppPasswords();
+          });
+        }
+        if (createAppPassBtn) {
+          createAppPassBtn.addEventListener('click', async () => {
+            appPassErr.textContent = '';
+            newAppPassResult.classList.add('hidden');
+            if (!getPass()) { appPassErr.textContent = missingPassMsg; setUnlockedUI(false); sharedPassEl.focus(); return; }
+            const name = (newAppPassName.value || '').trim();
+            if (!name) { appPassErr.textContent = 'Enter a label first.'; newAppPassName.focus(); return; }
+            createAppPassBtn.disabled = true;
+            try {
+              const res = await fetch('/api/app-passwords/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, password: getPass() }),
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || 'Could not create app password');
+              newAppPassName.value = '';
+              newAppPassResult.textContent = 'New app password for ' + (data.name || name) + ': ' + (data.password || '') + ' (copy now, shown once)';
+              newAppPassResult.classList.remove('hidden');
+              loadAppPasswords();
+            } catch (ex) {
+              appPassErr.textContent = ex.message;
+            } finally {
+              createAppPassBtn.disabled = false;
+            }
+          });
+        }
 
         const emailForm = document.getElementById('emailForm');
         if (emailForm) {

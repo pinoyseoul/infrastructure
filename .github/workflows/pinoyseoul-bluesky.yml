@@ -1,0 +1,284 @@
+name: PinoySeoul Bluesky Feed
+
+on:
+  schedule:
+    - cron: '9 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pinoyseoul-bluesky
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restore state
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ github.workspace }}/.cache/bluesky-pinoyseoul
+          key: bluesky-pinoyseoul-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-pinoyseoul-
+
+      - name: Publish next PinoySeoul story
+        shell: python
+        env:
+          SEEN_FILE: ${{ github.workspace }}/.cache/bluesky-pinoyseoul/seen.json
+          FEED_URL: https://www.pinoyseoul.com/feeds/posts/default?alt=json&max-results=15
+          PDS_URL: https://bluesky.openscience.ph
+          BOT_DID: did:plc:dgqbu5oyjvrk4wbvxflekv6o
+          BOT_PASSWORD: ${{ secrets.PINOYSEOUL_BLUESKY_PASSWORD }}
+        run: |
+          import datetime, html, json, os, pathlib, re, urllib.parse, urllib.request
+
+          seen_path = pathlib.Path(os.environ["SEEN_FILE"])
+          seen_path.parent.mkdir(parents=True, exist_ok=True)
+          first_run = not seen_path.exists()
+          seen = {} if first_run else json.loads(seen_path.read_text(encoding="utf-8"))
+
+          def fetch_bytes(url, timeout=25):
+              req = urllib.request.Request(url, headers={"User-Agent": "openscience-bluesky-bot"})
+              with urllib.request.urlopen(req, timeout=timeout) as r:
+                  return r.read(), (r.headers.get("Content-Type") or "").split(";")[0].strip()
+
+          def post_json(url, payload, token=None):
+              headers = {"Content-Type": "application/json", "User-Agent": "openscience-bluesky-bot"}
+              if token:
+                  headers["Authorization"] = f"Bearer {token}"
+              req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+
+          def normalize_url(u):
+              u = str(u or "").strip()
+              if u.startswith("http://"):
+                  u = "https://" + u[7:]
+              parsed = urllib.parse.urlsplit(u)
+              qs = [(k, v) for k, v in urllib.parse.parse_qsl(parsed.query) if not k.lower().startswith("utm_") and k.lower() != "fbclid"]
+              return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urllib.parse.urlencode(qs), ""))
+
+          def upgrade_blogger_thumb(u):
+              if not u:
+                  return []
+              out = []
+              if re.search(r"/s\d+(-c)?/", u):
+                  out.append(re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu/", u))
+                  out.append(re.sub(r"/s\d+(-c)?/", "/s1600/", u))
+              else:
+                  out.append(u)
+              return out
+
+          def upload_thumb(img_urls, token):
+              for img_url in img_urls:
+                  if not img_url:
+                      continue
+                  try:
+                      data, ctype = fetch_bytes(img_url, timeout=20)
+                      if data and len(data) <= 950_000 and ctype.startswith("image/"):
+                          up_req = urllib.request.Request(
+                              f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.uploadBlob",
+                              data=data,
+                              headers={"Content-Type": ctype, "Authorization": f"Bearer {token}", "User-Agent": "openscience-bluesky-bot"},
+                              method="POST",
+                          )
+                          with urllib.request.urlopen(up_req, timeout=30) as ur:
+                              blob = json.load(ur).get("blob")
+                              if blob:
+                                  return blob
+                  except Exception:
+                      continue
+              return None
+
+          def word_trunc(s, limit):
+              s = " ".join(str(s or "").split())
+              if len(s) <= limit:
+                  return s
+              cut = s[: max(1, limit - 1)].rsplit(" ", 1)[0].rstrip(" ,;:")
+              return (cut or s[: limit - 1]) + "..."
+
+          def norm_key(s):
+              return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
+
+          DATELINE_RE = re.compile(r"^[A-Z][A-Z\s,]{2,40}(?:\([^)]+\))?\s*(?:\u2014|\u2013|--|-)\s*")
+
+          def extract_paragraphs(raw_html):
+              cleaned = re.sub(r"<(script|style|figure|figcaption)[^>]*>.*?</\1>", " ", str(raw_html or ""), flags=re.I | re.S)
+              cleaned = re.sub(r"</?(p|div|br|h[1-6]|li|tr)[^>]*>", "\n", cleaned, flags=re.I)
+              cleaned = re.sub(r"<[^>]+>", " ", cleaned)
+              cleaned = html.unescape(cleaned)
+              paras = []
+              for line in cleaned.splitlines():
+                  p = " ".join(line.replace("\u2014", ", ").replace("\u2013", "-").split())
+                  p = DATELINE_RE.sub("", p).strip()
+                  if len(p) < 35:
+                      continue
+                  # Skip all-caps or banner-style title-case lines without sentence punctuation
+                  if not re.search(r"[.!?]", p):
+                      continue
+                  if p.isupper():
+                      continue
+                  paras.append(p)
+              return paras
+
+          def first_clean_sentence(paras, title, max_chars=210):
+              t_key = norm_key(title)
+              for p in paras:
+                  for m in re.finditer(r"([^.!?]{30,}?[.!?])(?:\s|$)", p):
+                      cand = m.group(1).strip()
+                      if len(cand) <= max_chars and norm_key(cand) != t_key:
+                          return cand
+              return ""
+
+          NOISE_TAGS = {"news", "latestnews", "services", "uncategorized", "general", "archive", "misc", "sponsored"}
+          GENERIC_AUTHORS = {"media internship team", "admin", "unknown", "pinoyseoul", "anonymous"}
+
+          def to_hashtag(raw):
+              words = re.findall(r"[A-Za-z0-9]+", str(raw))
+              if not words:
+                  return ""
+              tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
+              if len(tag) < 2 or len(tag) > 28 or tag.isdigit() or tag.lower() in NOISE_TAGS:
+                  return ""
+              return tag
+
+          def infer_topic_tags(title):
+              t = title.lower()
+              found = []
+              mapping = [
+                  ("k-drama", "KDrama"), ("kdrama", "KDrama"), ("korean", "KCulture"),
+                  ("k-pop", "KPop"), ("kpop", "KPop"), ("anime", "Anime"),
+                  ("disney+", "DisneyPlus"), ("netflix", "Netflix"), ("seoul", "Seoul"),
+                  ("eps-topik", "EPSTOPIK"), ("eps topik", "EPSTOPIK"),
+                  ("filipino", "FilipinosInKorea"), ("food", "KoreaFood"), ("travel", "KoreaTravel"),
+              ]
+              for needle, tag in mapping:
+                  if needle in t and tag not in found:
+                      found.append(tag)
+              return found[:2]
+
+          def append_hashtags(text, facets, raw_tags, max_tags=3):
+              seen_tags, clean_tags = set(), []
+              for rt in raw_tags:
+                  t = to_hashtag(rt)
+                  if t and t.lower() not in seen_tags:
+                      seen_tags.add(t.lower())
+                      clean_tags.append(t)
+              chosen, cur = [], text
+              for t in clean_tags[:max_tags]:
+                  sep = "\n\n" if not chosen else " "
+                  cand = f"{cur}{sep}#{t}"
+                  if len(cand) <= 298:
+                      cur = cand
+                      chosen.append(t)
+              if chosen:
+                  offset = len(text) + 2
+                  for t in chosen:
+                      b_start = len(cur[:offset].encode("utf-8"))
+                      b_end = b_start + len(f"#{t}".encode("utf-8"))
+                      facets.append({
+                          "index": {"byteStart": b_start, "byteEnd": b_end},
+                          "features": [{"$type": "app.bsky.richtext.facet#tag", "tag": t}],
+                      })
+                      offset += len(f"#{t}") + 1
+              return cur, facets
+
+          feed_bytes, _ = fetch_bytes(os.environ["FEED_URL"])
+          entries = json.loads(feed_bytes.decode("utf-8")).get("feed", {}).get("entry", []) or []
+
+          if first_run:
+              for e in entries:
+                  eid = (e.get("id") or {}).get("$t", "")
+                  if eid:
+                      seen[eid] = True
+              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+              raise SystemExit(0)
+
+          pending = [e for e in entries if (e.get("id") or {}).get("$t", "") and (e.get("id") or {}).get("$t", "") not in seen]
+          if not pending:
+              raise SystemExit(0)
+
+          ent = pending[0]
+          eid = ent["id"]["$t"]
+          title = " ".join(str((ent.get("title") or {}).get("$t") or "").split())
+          alt_link = next((l.get("href") for l in (ent.get("link") or []) if l.get("rel") == "alternate" and l.get("href")), "")
+          url = normalize_url(alt_link)
+          if not url or not title:
+              seen[eid] = "skipped:incomplete"
+              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+              raise SystemExit(0)
+
+          raw_html = (ent.get("content") or ent.get("summary") or {}).get("$t", "")
+          paras = extract_paragraphs(raw_html)
+          hook = first_clean_sentence(paras, title, max_chars=210)
+          card_desc = (paras[0] if paras else title)
+
+          author = " ".join(str(((ent.get("author") or [{}])[0].get("name") or {}).get("$t") or "").split())
+          if author.lower() in GENERIC_AUTHORS:
+              author = ""
+
+          cats = [str(c.get("term") or "").strip() for c in (ent.get("category") or []) if str(c.get("term") or "").strip()]
+          clean_cats = [c for c in cats if to_hashtag(c)]
+
+          if hook:
+              text = f"{hook} Story by {author}." if author and len(f"{hook} Story by {author}.") <= 290 else hook
+          else:
+              if author:
+                  text = f"Read the latest story on PinoySeoul from {author}."
+              elif clean_cats:
+                  text = f"Read the latest in {clean_cats[0]} on PinoySeoul."
+              else:
+                  text = "Read the latest story on PinoySeoul."
+
+          raw_tags = clean_cats if clean_cats else infer_topic_tags(title)
+          facets = []
+          text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
+
+          thumb_candidates = []
+          mt = (ent.get("media$thumbnail") or {}).get("url", "")
+          thumb_candidates.extend(upgrade_blogger_thumb(mt))
+          m_img = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', raw_html, re.I)
+          if m_img:
+              thumb_candidates.extend(upgrade_blogger_thumb(html.unescape(m_img.group(1))))
+
+          sess = post_json(
+              f"{os.environ['PDS_URL']}/xrpc/com.atproto.server.createSession",
+              {"identifier": os.environ["BOT_DID"], "password": os.environ["BOT_PASSWORD"]},
+          )
+          jwt = sess["accessJwt"]
+          blob = upload_thumb(thumb_candidates, jwt)
+
+          external = {
+              "uri": url,
+              "title": word_trunc(title, 300),
+              "description": word_trunc(card_desc, 280),
+          }
+          if blob:
+              external["thumb"] = blob
+
+          record = {
+              "$type": "app.bsky.feed.post",
+              "text": text,
+              "langs": ["en"],
+              "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "embed": {"$type": "app.bsky.embed.external", "external": external},
+          }
+          if facets:
+              record["facets"] = facets
+
+          post_json(
+              f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
+              {"repo": os.environ["BOT_DID"], "collection": "app.bsky.feed.post", "record": record},
+              jwt,
+          )
+          seen[eid] = url
+          seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
+
+      - name: Save state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/.cache/bluesky-pinoyseoul
+          key: bluesky-pinoyseoul-${{ github.run_id }}-${{ github.run_attempt }}

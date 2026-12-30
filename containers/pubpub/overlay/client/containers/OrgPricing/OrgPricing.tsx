@@ -105,56 +105,87 @@ const OrgPricing = () => {
 
 					<OrgCta />
 
-					{/* Partner Sectors */}
+					{/* Annual Sustaining Membership */}
 					<section className="hp-section">
-						<h2 className="hp-section-title">Partner Sectors</h2>
+						<h2 className="hp-section-title">Annual Sustaining Membership</h2>
 						<p>
-							OpenScience.ph works with academic and research institutions across the
-							Philippines under transparent, non-profit partnership arrangements.
+							Membership fees sustain hosting, archival preservation, and editorial
+							onboarding under OBRA Incorporated, a Philippine non-stock non-profit
+							corporation. Public universities and colleges may enroll through
+							Republic Act No. 12009 Small Value Procurement or an institutional
+							Memorandum of Agreement.
 						</p>
 						<div className="hp-table-wrapper">
 							<table className="hp-pricing-table">
 								<thead>
 									<tr>
-										<th>Sector</th>
-										<th>Scope of Institutional Support</th>
+										<th>Membership Tier</th>
+										<th>Institutional Profile and Included Scope</th>
+										<th className="hp-col-price">Annual Contribution</th>
 									</tr>
 								</thead>
 								<tbody>
 									<tr>
-										<td className="hp-sector-cell">
-											Public Universities and Colleges
-										</td>
+										<td className="hp-sector-cell">Founding Partner Grant</td>
 										<td>
-											Institutional portals for state and local universities
-											and colleges, including university presses, college
-											journals, and student research publications under
-											domestic academic partnership frameworks.
+											Selected cohort of 3 to 5 pioneer universities or
+											societies per cycle
+											<span className="hp-tier-note">
+												Full 1-year institutional portal grant under a
+												formal Academic Cooperation MOA, dedicated
+												Sub-Dataverse, journal onboarding, and permanent
+												ARK minting.
+											</span>
 										</td>
+										<td className="hp-col-price">₱0 (1-Year Grant)</td>
 									</tr>
 									<tr>
-										<td className="hp-sector-cell">
-											Private Higher Education Institutions
-										</td>
+										<td className="hp-sector-cell">Community Member</td>
 										<td>
-											Multi-journal hosting, editorial onboarding, and
-											long-term archival stewardship for university research
-											offices and libraries.
+											Provincial SUCs and single-campus colleges
+											<span className="hp-tier-note">
+												Branded institutional Sub-Dataverse on
+												openscience.ph, 1 hosted journal on
+												journals.openscience.ph, unlimited dataset
+												archiving, and Google Scholar indexing.
+											</span>
 										</td>
+										<td className="hp-col-price">₱72,000 / year</td>
 									</tr>
 									<tr>
-										<td className="hp-sector-cell">
-											Academic Societies and Research Institutes
-										</td>
+										<td className="hp-sector-cell">Regular University</td>
 										<td>
-											Open-access journal, monograph, and conference
-											proceedings hosting with permanent ARK identifiers and
-											open harvesting.
+											Multi-campus SUCs and regional private universities
+											<span className="hp-tier-note">
+												All Community features, custom domain mapping (such
+												as journals.univ.edu.ph), up to 3 hosted journals,
+												and quarterly accreditation reports.
+											</span>
 										</td>
+										<td className="hp-col-price">₱120,000 / year</td>
+									</tr>
+									<tr>
+										<td className="hp-sector-cell">Research Flagship</td>
+										<td>
+											Flagship state universities and major research centers
+											<span className="hp-tier-note">
+												All Regular features, unlimited hosted journals and
+												conference proceedings, priority engineering
+												support, and institutional portal analytics.
+											</span>
+										</td>
+										<td className="hp-col-price">₱180,000 / year</td>
 									</tr>
 								</tbody>
 							</table>
 						</div>
+						<p style={{ marginTop: 16 }}>
+							<strong>Permanent Open-Access Guarantee:</strong> All published
+							articles, datasets, permanent ARK identifiers, and Internet Archive
+							snapshots remain openly accessible forever. If an institution cannot
+							renew its sustaining membership after a grant or membership term, its
+							published scholarship is never paywalled or deleted.
+						</p>
 					</section>
 
 					<OrgCta />

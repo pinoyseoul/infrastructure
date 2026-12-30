@@ -157,7 +157,7 @@ const CommunityResultRow = ({ item }: { item: CommunityResult }) => {
 				<div className="community-meta">
 					<Icon icon="pubDoc" iconSize={12} />
 					<span>
-						{item.pubCount} published pub{item.pubCount !== 1 ? 's' : ''}
+						{item.pubCount} published article{item.pubCount !== 1 ? 's' : ''}
 					</span>
 				</div>
 			</div>
@@ -361,9 +361,9 @@ const Search2 = () => {
 				<div className="row">
 					<div className="col-12">
 						<div className="search-header">
-							<h2>Search {communityData.title}</h2>
+							<h2>Search {isBasePubPub ? 'OpenScience.ph Journals' : communityData.title}</h2>
 							{!isBasePubPub && (
-								<a href={`/${searchString}`}>
+								<a href={`https://journals.openscience.ph${searchString}`}>
 									Search all OpenScience.ph Journals
 								</a>
 							)}
@@ -407,6 +407,17 @@ const Search2 = () => {
 								</button>
 							) */}
 						</div>
+						{throttledQuery.trim() && (
+							<div style={{ marginBottom: '16px', fontSize: '13.5px', color: '#475569' }}>
+								Looking for datasets, theses, or dissertations?{' '}
+								<a
+									href={`https://openscience.ph/dataverse/root?q=${encodeURIComponent(throttledQuery.trim())}`}
+									style={{ color: '#d97706', fontWeight: 600 }}
+								>
+									Search OpenScience.ph Repository &rarr;
+								</a>
+							</div>
+						)}
 					</div>
 				</div>
 				<div className="row">

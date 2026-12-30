@@ -34,16 +34,17 @@ const Terms = function (props) {
 				BY ACCESSING CONTENT ON THE OPENSCIENCE.PH WEBSITE, YOU ACCEPT THESE TERMS OF SERVICE. If
 				you are using OpenScience.ph on behalf of an entity, “you” refers to that entity.
 			</p>
-			<h3>Journals</h3>
+			<h3>Journals and Institutional Repositories</h3>
 			<p>
-				OpenScience.ph allows registered users to create a Community. A Community may reside on the
-				OpenScience.ph domain or on a domain of the Community administrator&#x27;s choice but
-				displayed from an OpenScience.ph server. You may submit your Content for inclusion in a
-				Journal, but it is up to the discretion of the Journal’s administrator to decide
-				whether to include it. OpenScience.ph may display in your profile a list of your Content and
-				the Journals in which they appear. We may also send you a notification each time
-				a Journal has elected to include your Content, if you have opted in to receiving
-				email from OpenScience.ph.
+				OpenScience.ph allows registered users and partner institutions to operate
+				peer-reviewed journals on journals.openscience.ph and research repositories on
+				openscience.ph, either under an openscience.ph subdomain or a custom institutional
+				domain. You may submit your Content for inclusion in a Journal or Repository,
+				subject to the editorial or curatorial review of its administrators. OpenScience.ph
+				may display in your profile a list of your Content and the Journals or Repositories
+				in which they appear. We may also send you a notification each time a Journal has
+				elected to include your Content, if you have opted in to receiving email from
+				OpenScience.ph.
 			</p>
 			<h3>Site Content</h3>
 			<p>

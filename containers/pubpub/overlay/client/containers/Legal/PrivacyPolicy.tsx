@@ -8,8 +8,9 @@ const PrivacyPolicy = function () {
 			<h2>Privacy Policy</h2>
 			<h3>1. Introduction</h3>
 			<p>
-				OpenScience.ph (“Platform,” “we,” “us,” or “our”) is an open-source publishing platform
-				managed by the nonprofit organization OBRA Incorporated that values your privacy. In
+				OpenScience.ph (“Platform,” “we,” “us,” or “our”) is an open scholarship publishing
+				and research repository platform managed by the nonprofit organization OBRA
+				Incorporated that values your privacy. In
 				this Privacy Policy (“Policy”), we describe what information we collect from you as
 				a user of our Site or Service, why we collect and use it, and how you can manage and
 				delete your data.

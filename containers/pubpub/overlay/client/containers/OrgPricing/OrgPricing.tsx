@@ -26,10 +26,10 @@ const OrgPricing = () => {
 					<p className="hp-hero-eyebrow">Institutional Portals</p>
 					<h1 className="hp-hero-title">Institutional Partnerships</h1>
 					<p className="hp-hero-subtitle">
-						Publishing on OpenScience.ph is free for readers and authors. Universities,
-						colleges, academic societies, and research institutes can bring their
-						journals, conference proceedings, and monographs together under one
-						institutional portal.
+						OpenScience.ph is free for readers and authors. Universities, colleges,
+						academic societies, and research institutes can host a branded research
+						repository on openscience.ph alongside their peer-reviewed journals,
+						conference proceedings, and monographs on journals.openscience.ph.
 					</p>
 				</div>
 			</div>
@@ -59,10 +59,11 @@ const OrgPricing = () => {
 						<p>Every Institutional Portal includes:</p>
 						<div className="hp-features-grid">
 							<div className="hp-feature-card">
-								<h3>Institutional Portal Page</h3>
+								<h3>Institutional Repository and Portal</h3>
 								<p>
-									A public home listing your university journals, monographs, and
-									featured articles.
+									A branded thesis and data repository on openscience.ph paired
+									with a public institutional portal listing your journals,
+									monographs, and featured articles.
 								</p>
 							</div>
 							<div className="hp-feature-card">

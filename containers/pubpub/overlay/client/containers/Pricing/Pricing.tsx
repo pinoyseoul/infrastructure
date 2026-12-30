@@ -48,8 +48,6 @@ const Pricing = () => {
 						</p>
 						<a
 							href="https://openscience.ph/contact.xhtml"
-							target="_blank"
-							rel="noopener noreferrer"
 							className={`${Classes.BUTTON} ${Classes.LARGE} ${Classes.INTENT_PRIMARY}`}
 						>
 							Contact OBRA

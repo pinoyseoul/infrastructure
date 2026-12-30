@@ -132,9 +132,10 @@ const OrgPricing = () => {
 											societies per cycle
 											<span className="hp-tier-note">
 												Full 1-year institutional portal grant under a
-												formal Academic Cooperation MOA, dedicated
-												Sub-Dataverse, journal onboarding, and permanent
-												ARK minting.
+												formal Academic Cooperation MOA, a dedicated
+												institutional research repository on
+												openscience.ph, hands-on journal onboarding, and
+												permanent ARK identifiers.
 											</span>
 										</td>
 										<td className="hp-col-price">₱0 (1-Year Grant)</td>
@@ -144,7 +145,7 @@ const OrgPricing = () => {
 										<td>
 											Provincial SUCs and single-campus colleges
 											<span className="hp-tier-note">
-												Branded institutional Sub-Dataverse on
+												Branded institutional research repository on
 												openscience.ph, 1 hosted journal on
 												journals.openscience.ph, unlimited dataset
 												archiving, and Google Scholar indexing.
@@ -157,9 +158,9 @@ const OrgPricing = () => {
 										<td>
 											Multi-campus SUCs and regional private universities
 											<span className="hp-tier-note">
-												All Community features, custom domain mapping (such
-												as journals.univ.edu.ph), up to 3 hosted journals,
-												and quarterly accreditation reports.
+												All Community features, a custom university domain
+												such as journals.univ.edu.ph, up to 3 hosted
+												journals, and quarterly accreditation reports.
 											</span>
 										</td>
 										<td className="hp-col-price">₱120,000 / year</td>

@@ -3,7 +3,7 @@ import React from 'react';
 const AUP = function () {
 	return (
 		<div>
-			<h2>Acceptable User Policy</h2>
+			<h2>Acceptable Use Policy</h2>
 			<p>
 				This Acceptable Use Policy (“AUP”) is made a part of and is subject to the
 				applicable Terms of Service (“Agreement”) between you and OpenScience.ph. Capitalized terms

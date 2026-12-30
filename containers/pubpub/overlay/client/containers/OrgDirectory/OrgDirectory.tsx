@@ -39,7 +39,7 @@ const OrgDirectory = (props: Props) => {
 			<div className="org-dir-hero">
 				<div className="org-dir-hero-inner">
 					<p className="org-dir-hero-eyebrow">Institutional Portals</p>
-					<h1 className="org-dir-hero-title">Advancing Open Knowledge Together</h1>
+					<h1 className="org-dir-hero-title">Partner Institutions</h1>
 					<p className="org-dir-hero-subtitle">
 						Explore peer-reviewed journals, monographs, and research archives stewarded
 						by universities, libraries, academic presses, and research institutes.

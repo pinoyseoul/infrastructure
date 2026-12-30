@@ -135,6 +135,20 @@ const OrgLanding = (props: Props) => {
 						{orgData.isPrivate && loginData.isSuperAdmin && (
 							<Tag intent="primary">Private</Tag>
 						)}
+						<a
+							href="https://journals.openscience.ph"
+							className="org-topbar-link"
+							style={{ color: accentLight }}
+						>
+							Journals
+						</a>
+						<a
+							href="/orgs"
+							className="org-topbar-link"
+							style={{ color: accentLight }}
+						>
+							Institutions
+						</a>
 						{orgData.website && (
 							<a
 								href={safeHref(orgData.website)}
@@ -162,7 +176,7 @@ const OrgLanding = (props: Props) => {
 						>
 							Docs
 						</a>
-						{(orgData.isActive || loginData.isSuperAdmin) && (
+						{loginData.id && (canCreateCommunity || loginData.isSuperAdmin) && (
 							<a
 								href={`/org/${orgData.slug}/data`}
 								className="org-topbar-link"
@@ -240,11 +254,7 @@ const OrgLanding = (props: Props) => {
 			<div className="org-body">
 				<div className="org-body-inner">
 					<div className="org-section-header">
-						<h2 className="org-section-title">
-							{orgData.featuredPubs?.length
-								? 'Journals & Publications'
-								: 'Journals'}
-						</h2>
+						<h2 className="org-section-title">Journals</h2>
 						<InputGroup
 							className="org-filter"
 							leftIcon="search"
@@ -262,7 +272,7 @@ const OrgLanding = (props: Props) => {
 							description={
 								filterText
 									? 'Try adjusting your search.'
-									: 'No journals have been added to this org yet.'
+									: 'No journals have been added to this institution yet.'
 							}
 						/>
 					)}

@@ -259,7 +259,7 @@ const UserMenu = (props: Props) => {
 			/>
 			<MenuItem
 				href={accountPageUrl('/legal/settings')}
-				text="Privacy &amp; Account Settings"
+				text="Account Settings"
 			/>
 			<MenuItem onClick={handleLogout} text="Logout" />
 			<YourCommunitiesSection communities={communities} />

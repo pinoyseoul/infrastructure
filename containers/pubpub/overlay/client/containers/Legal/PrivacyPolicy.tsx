@@ -424,7 +424,7 @@ const PrivacyPolicy = function () {
 				requested or received from us.
 			</p>
 
-			<h4>7.4 Data retention</h4>
+			<h4>7.3 Data retention</h4>
 
 			<p>
 				We, generally, retain Personal Information as long as necessary to fulfill the

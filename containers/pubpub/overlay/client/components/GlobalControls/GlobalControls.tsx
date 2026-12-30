@@ -57,8 +57,7 @@ const GlobalControls = (props: Props) => {
 	};
 
 	const renderRepositories = () => {
-		const repoUrl =
-			'https://openscience.ph/dataverse/root?q=&fq1=dvCategory%3A%22Organization+or+Institution%22';
+		const repoUrl = 'https://openscience.ph/dataverse/root';
 		return (
 			<GlobalControlsButton
 				href={repoUrl}
@@ -180,16 +179,16 @@ const GlobalControls = (props: Props) => {
 							}
 						/>
 					)}
+					{renderJournals()}
+					{renderInstitutions()}
+					{renderRepositories()}
+					{renderGuide()}
 					{loginData.isStaff && (
 						<GlobalControlsButton
 							href={mainSiteUrl('/superadmin')}
 							mobileOrDesktop={{ text: 'Superadmin' }}
 						/>
 					)}
-					{renderJournals()}
-					{renderInstitutions()}
-					{renderRepositories()}
-					{renderGuide()}
 					{renderSearch()}
 					{renderNotificiations()}
 				</>

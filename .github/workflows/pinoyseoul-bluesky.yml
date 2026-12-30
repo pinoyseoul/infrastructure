@@ -20,8 +20,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-pinoyseoul
-          key: bluesky-pinoyseoul-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bluesky-pinoyseoul-
+          key: bluesky-pinoyseoul-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-pinoyseoul-v2-
 
       - name: Publish next PinoySeoul story
         shell: python
@@ -232,14 +232,6 @@ jobs:
           feed_bytes, _ = fetch_bytes(os.environ["FEED_URL"])
           entries = json.loads(feed_bytes.decode("utf-8")).get("feed", {}).get("entry", []) or []
 
-          if first_run:
-              for e in entries:
-                  eid = (e.get("id") or {}).get("$t", "")
-                  if eid:
-                      seen[eid] = True
-              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
-              raise SystemExit(0)
-
           posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
           pending = []
           for e in entries:
@@ -343,4 +335,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-pinoyseoul
-          key: bluesky-pinoyseoul-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bluesky-pinoyseoul-v2-${{ github.run_id }}-${{ github.run_attempt }}

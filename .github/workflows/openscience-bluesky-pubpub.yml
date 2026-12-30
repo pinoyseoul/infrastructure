@@ -26,8 +26,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-pubpub
-          key: bluesky-pubpub-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bluesky-pubpub-
+          key: bluesky-pubpub-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-pubpub-v2-
 
       - name: Publish new PubPub items with cover thumbnails
         shell: python
@@ -252,12 +252,6 @@ jobs:
               if guid and link and title:
                   items.append({"guid": guid, "link": link, "title": title, "desc": desc, "cat": cat})
 
-          if first_run:
-              for it in items:
-                  seen[it["guid"]] = it["link"]
-              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
-              raise SystemExit(0)
-
           posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
           pending = []
           for it in items:
@@ -366,4 +360,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-pubpub
-          key: bluesky-pubpub-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bluesky-pubpub-v2-${{ github.run_id }}-${{ github.run_attempt }}

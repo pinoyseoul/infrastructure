@@ -20,8 +20,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-obraa
-          key: bluesky-obraa-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bluesky-obraa-
+          key: bluesky-obraa-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-obraa-v2-
 
       - name: Publish next authenticated OBRAA work
         shell: python
@@ -272,12 +272,6 @@ jobs:
                       "cat": cat, "summary": summary, "authors": atom_authors,
                   })
 
-          if first_run:
-              for e in entries:
-                  seen[e["id"]] = e["link"]
-              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
-              raise SystemExit(0)
-
           posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
           pending = [e for e in entries if e["id"] not in seen]
           if not pending:
@@ -440,4 +434,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-obraa
-          key: bluesky-obraa-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bluesky-obraa-v2-${{ github.run_id }}-${{ github.run_attempt }}

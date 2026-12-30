@@ -26,8 +26,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-dataverse
-          key: bluesky-dataverse-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bluesky-dataverse-
+          key: bluesky-dataverse-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-dataverse-v2-
 
       - name: Publish next repository item with thumbnail
         shell: python
@@ -216,12 +216,6 @@ jobs:
               if it.get("type") == "dataset" and it.get("global_id") and it.get("url")
           ]
 
-          if first_run:
-              for it in items:
-                  seen[it["global_id"]] = it.get("versionId")
-              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
-              raise SystemExit(0)
-
           posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
           pending = []
           for it in items:
@@ -363,4 +357,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-dataverse
-          key: bluesky-dataverse-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bluesky-dataverse-v2-${{ github.run_id }}-${{ github.run_attempt }}

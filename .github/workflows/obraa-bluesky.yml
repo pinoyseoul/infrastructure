@@ -99,15 +99,19 @@ jobs:
           def norm_key(s):
               return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
 
-          def clean_sentence(raw, title, max_chars=190):
+          def split_sentences(raw):
               txt = " ".join(str(raw or "").replace("\u2014", ", ").replace("\u2013", "-").split())
               if not txt:
-                  return ""
-              for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", txt):
-                  cand = m.group(1).strip()
+                  return []
+              return [m.group(1).strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", txt)]
+
+          def clean_sentence(raw, title, max_chars=190):
+              sents = split_sentences(raw)
+              for cand in sents[:1]:
                   if len(cand) <= max_chars and norm_key(cand) != norm_key(title):
                       return cand
-              if len(txt) <= max_chars and norm_key(txt) != norm_key(title):
+              txt = " ".join(str(raw or "").replace("\u2014", ", ").replace("\u2013", "-").split())
+              if txt and len(txt) <= max_chars and norm_key(txt) != norm_key(title):
                   return txt if txt[-1] in ".!?" else txt + "."
               return ""
 
@@ -146,7 +150,7 @@ jobs:
               if not words:
                   return ""
               tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
-              if len(tag) < 2 or len(tag) > 28 or tag.isdigit() or tag.lower() in NOISE_TAGS:
+              if len(tag) < 2 or len(tag) > 20 or tag.isdigit() or tag.lower() in NOISE_TAGS:
                   return ""
               return tag
 
@@ -304,6 +308,14 @@ jobs:
               else:
                   text = f"New {type_noun} now indexed on OBRAA."
 
+          RES_TYPE_TAGS = {
+              "journalarticle": ["OpenAccess", "AcademicSky"],
+              "preprint": ["OpenScience", "AcademicSky"],
+              "dataset": ["OpenData", "OpenScience"],
+              "book": ["OpenAccess", "BookSky"],
+              "audiovisual": ["Documentary", "FilmSky"],
+              "software": ["OpenSource", "OpenScience"],
+          }
           raw_tags = []
           for key in ("subjects", "keywords"):
               vals = chosen_manifest.get(key)
@@ -311,8 +323,7 @@ jobs:
                   raw_tags.extend([str(v) for v in vals if v])
           if " about " in desc:
               raw_tags.extend([k.strip() for k in re.split(r"[,&]", desc.split(" about ", 1)[1].split(".")[0]) if k.strip()])
-          if res_type:
-              raw_tags.append(res_type)
+          raw_tags.extend(RES_TYPE_TAGS.get(res_type.lower(), ["OpenScience"]))
           text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
 
           sess = post_json(
@@ -327,7 +338,13 @@ jobs:
           og_candidates.append("https://obraa.org/og-default.png")
           blob = upload_thumb(og_candidates, jwt)
 
-          card_desc = desc or (" · ".join([p for p in [publisher, names_preview] if p])) or title
+          sents = split_sentences(desc)
+          if hook and len(sents) > 1:
+              card_desc = sents[1]
+          elif hook:
+              card_desc = " · ".join([p for p in [publisher, names_preview, "Open Access"] if p]) or title
+          else:
+              card_desc = desc or (" · ".join([p for p in [publisher, names_preview] if p])) or title
           external = {
               "uri": portal_url,
               "title": word_trunc(title, 300),

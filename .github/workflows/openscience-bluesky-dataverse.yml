@@ -135,9 +135,18 @@ jobs:
               if not words:
                   return ""
               tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
-              if len(tag) < 2 or len(tag) > 28 or tag.isdigit():
+              if len(tag) < 2 or len(tag) > 20 or tag.isdigit():
                   return ""
               return tag
+
+          def split_sentences(txt):
+              cleaned = " ".join(str(txt or "").replace("\u2014", ", ").replace("\u2013", "-").split())
+              if not cleaned:
+                  return []
+              return [m.group(1).strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", cleaned)]
+
+          def norm_key(s):
+              return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
 
           def append_hashtags(text, facets, raw_tags, max_tags=3):
               seen_tags, clean_tags = set(), []
@@ -240,23 +249,42 @@ jobs:
                   pass
 
           blob = upload_thumb(thumb_url, jwt)
-          lead = f"New from {collection}" if collection else "New research work"
+          sents = split_sentences(desc)
+          hook = sents[0] if (sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title)) else ""
           facets = []
           names_preview = ""
-          if authors:
-              lead_with_by = f"{lead} by "
-              names_preview, _ = format_authors_and_facets(authors, 0, "")
-              aff_str = f" ({affiliations[0]})" if affiliations and affiliations[0].lower() != collection.lower() else ""
-              prefix = f"{lead_with_by}{names_preview}{aff_str}: "
-              text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
-              _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
+          if hook:
+              if authors:
+                  names_preview, _ = format_authors_and_facets(authors, 0, "")
+                  col_tail = f" ({collection})." if collection else "."
+                  prefix = f"{hook} From "
+                  text = f"{prefix}{names_preview}{col_tail}"
+                  if len(text) > 295:
+                      text = f"{prefix}{names_preview}."
+                  _, facets = format_authors_and_facets(authors, len(prefix), text)
+              elif collection:
+                  text = f"{hook} Shared by {collection}."
+              else:
+                  text = hook
           else:
-              prefix = f"{lead}: "
-              text = f"{prefix}{word_trunc(title, max(40, 295 - len(prefix)))}"
+              lead = f"New from {collection}" if collection else "New research work"
+              if authors:
+                  lead_with_by = f"{lead} by "
+                  names_preview, _ = format_authors_and_facets(authors, 0, "")
+                  text = f"{lead_with_by}{names_preview}."
+                  _, facets = format_authors_and_facets(authors, len(lead_with_by), text)
+              else:
+                  text = f"{lead}."
 
-          text, facets = append_hashtags(text, facets, kw_tags or subj_tags)
+          all_tags = list(kw_tags or subj_tags) + ["OpenScience", "OpenData"]
+          text, facets = append_hashtags(text, facets, all_tags)
 
-          card_desc = desc or (" · ".join([p for p in [collection, names_preview] if p])) or title
+          if hook and len(sents) > 1:
+              card_desc = sents[1]
+          elif hook:
+              card_desc = " · ".join([p for p in [collection, names_preview] if p]) or title
+          else:
+              card_desc = desc or (" · ".join([p for p in [collection, names_preview] if p])) or title
           external = {
               "uri": item["url"],
               "title": word_trunc(title, 300),

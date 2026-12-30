@@ -1,9 +1,9 @@
-$textColorLight: #fff9e9;
-$textColorDark: #2c3654;
+$textColorLight: #ffffff;
+$textColorDark: #0f172a;
 $bgColorDark: #0a192f;
 
 #explore-container {
-	font-family: 'Outfit', sans-serif;
+	font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 	font-weight: 400;
 	line-height: 1.6;
 	color: $textColorDark;
@@ -41,16 +41,17 @@ $bgColorDark: #0a192f;
 		}
 
 		.container {
-			max-width: 1200px;
+			max-width: 1240px;
 			margin: 0 auto;
-			padding: 0 2em;
+			padding: 0 15px;
 		}
 
 		h1 {
+			font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 			font-size: 3em;
-			font-weight: 500;
+			font-weight: 700;
 			margin: 0 0 0.3em;
-			letter-spacing: -0.5px;
+			letter-spacing: -0.02em;
 			color: $textColorLight;
 		}
 
@@ -66,13 +67,13 @@ $bgColorDark: #0a192f;
 
 	/* ---- Main ---- */
 	.explore-main {
-		background: #fff;
+		background: #f8fafc;
 		padding: 2.5em 0 4em;
 
 		.container {
-			max-width: 1200px;
+			max-width: 1240px;
 			margin: 0 auto;
-			padding: 0 2em;
+			padding: 0 15px;
 		}
 	}
 
@@ -90,7 +91,7 @@ $bgColorDark: #0a192f;
 
 		input {
 			width: 100%;
-			font-family: 'Outfit', sans-serif;
+			font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 			font-size: 1em;
 			font-weight: 300;
 			padding: 0.6em 1em;

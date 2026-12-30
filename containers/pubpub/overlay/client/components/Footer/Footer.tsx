@@ -107,34 +107,44 @@ const Footer = (props: Props) => {
 		: createSocialNavItems(communityData, 'footer');
 	if (isBasePubPub) {
 		return (
-			<footer className="footer-component os-portal-footer" style={{ background: '#0a192f', borderTop: '1px solid rgba(255,255,255,0.08)', padding: '48px 0 24px', color: '#f8fafc' }}>
-				<div className="container" style={{ maxWidth: '1240px', margin: '0 auto', padding: '0 24px' }}>
+			<footer className="footer-component os-portal-footer" style={{ background: '#0a192f', borderTop: '1px solid rgba(255,255,255,0.08)', padding: '48px 0 24px', color: '#f8fafc', fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" }}>
+				<div className="container" style={{ maxWidth: '1240px', width: '100%', margin: '0 auto', padding: '0 15px' }}>
 					<div className="row" style={{ display: 'flex', flexWrap: 'wrap', gap: '32px', marginBottom: '32px' }}>
-						<div style={{ flex: '1 1 360px' }}>
-							<h4 style={{ fontSize: '18px', fontWeight: 700, color: '#ffffff', marginBottom: '12px' }}>OpenScience.ph Journals</h4>
-							<p style={{ color: '#cbd5e1', fontSize: '13.5px', lineHeight: 1.6, marginBottom: '10px' }}>
-								An open scholarship publishing commons stewarded by OBRA Incorporated in collaboration with Philippine higher education institutions.
+						<div style={{ flex: '4 1 280px' }}>
+							<h4 style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: '18px', fontWeight: 700, color: '#ffffff', margin: '0 0 12px 0' }}>OpenScience.ph</h4>
+							<p style={{ color: '#cbd5e1', fontSize: '13.5px', lineHeight: 1.6, margin: '0 0 10px 0' }}>
+								An open scholarship repository and digital preservation commons for Philippine higher education institutions.
 							</p>
-							<p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.6 }}>
-								Advancing institutional research discoverability, long-term archival preservation, and permanent diamond open access.
+							<p style={{ color: '#94a3b8', fontSize: '13px', lineHeight: 1.6, margin: 0 }}>
+								Advancing institutional research discoverability, sovereign preservation, and permanent academic access.
 							</p>
 						</div>
-						<div style={{ flex: '1 1 200px' }}>
-							<h4 style={{ fontSize: '15px', fontWeight: 600, color: '#ffffff', marginBottom: '12px' }}>Platform</h4>
-							<ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', lineHeight: '26px', color: '#cbd5e1' }}>
-								<li style={{ display: 'block' }}><a href="/about" style={{ color: '#cbd5e1', textDecoration: 'none' }}>About</a></li>
-								<li style={{ display: 'block' }}><a href="/orgs" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Institutions</a></li>
-								<li style={{ display: 'block' }}><a href="/orgs/pricing" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Partnerships</a></li>
-								<li style={{ display: 'block' }}><a href="/orgs/docs" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Portal Docs</a></li>
-								<li style={{ display: 'block' }}><a href="/legal/terms" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Terms</a> &middot; <a href="/legal/privacy" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Privacy</a></li>
+						<div style={{ flex: '2 1 150px' }}>
+							<h4 style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: '15px', fontWeight: 600, color: '#ffffff', margin: '0 0 12px 0' }}>Platform</h4>
+							<ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', color: '#cbd5e1' }}>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="/about" style={{ color: '#cbd5e1', textDecoration: 'none' }}>About</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="/orgs" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Institutions</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="/orgs/pricing" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Partnerships</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://openscience.ph/guide.xhtml" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Guide</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="/legal/terms" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Terms</a> &middot; <a href="/legal/privacy" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Privacy</a></li>
 							</ul>
 						</div>
-						<div style={{ flex: '1 1 240px' }}>
-							<h4 style={{ fontSize: '15px', fontWeight: 600, color: '#ffffff', marginBottom: '12px' }}>Institutional Inquiries</h4>
-							<p style={{ color: '#cbd5e1', fontSize: '13px', lineHeight: 1.6, marginBottom: '14px' }}>
-								For university partnerships, library onboarding, or journal inquiries:
+						<div style={{ flex: '3 1 210px' }}>
+							<h4 style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: '15px', fontWeight: 600, color: '#ffffff', margin: '0 0 12px 0' }}>More Information</h4>
+							<ul style={{ listStyle: 'none', padding: 0, margin: 0, fontSize: '13px', color: '#cbd5e1' }}>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://bluesky.openscience.ph" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Get your own Bluesky Handle</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://bsky.app/profile/openscience.ph" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Follow us on Bluesky</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://obraa.org" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Asset Authenticity</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="/org/obra" style={{ color: '#cbd5e1', textDecoration: 'none' }}>OBRA Incorporated</a></li>
+								<li style={{ display: 'block', marginBottom: '10px' }}><a href="https://press.openscience.ph" target="_blank" rel="noopener noreferrer" style={{ color: '#cbd5e1', textDecoration: 'none' }}>OBRA Incorporated Press</a></li>
+							</ul>
+						</div>
+						<div style={{ flex: '3 1 220px' }}>
+							<h4 style={{ fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontSize: '15px', fontWeight: 600, color: '#ffffff', margin: '0 0 12px 0' }}>Institutional Inquiries</h4>
+							<p style={{ color: '#cbd5e1', fontSize: '13px', lineHeight: 1.5, margin: '0 0 14px 0' }}>
+								For university partnerships, library onboarding, or collection inquiries:
 							</p>
-							<a href="https://openscience.ph/contact.xhtml" style={{ display: 'inline-block', background: '#d97706', color: '#ffffff', padding: '8px 18px', borderRadius: '6px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Contact Us &rarr;</a>
+							<a href="https://openscience.ph/contact.xhtml" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#d97706', color: '#ffffff', padding: '8px 18px', borderRadius: '6px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Contact Us &rarr;</a>
 						</div>
 					</div>
 					<div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', fontSize: '12.5px', color: '#64748b' }}>

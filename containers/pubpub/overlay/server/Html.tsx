@@ -94,6 +94,12 @@ const Html = (props: Props) => {
 					/>
 				)}
 				{/* <link rel="stylesheet" type="text/css" href={getPath('vendor', 'css')} /> */}
+				<link rel="preconnect" href="https://fonts.googleapis.com" />
+				<link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+				<link
+					rel="stylesheet"
+					href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+				/>
 				<link
 					rel="stylesheet"
 					href={
@@ -102,6 +108,89 @@ const Html = (props: Props) => {
 					}
 				/>
 				<link rel="stylesheet" type="text/css" href={getPath('main', 'css')} />
+				{props.initialData?.locationData?.isBasePubPub && (
+					<style
+						id="os-portal-parity"
+						type="text/css"
+						dangerouslySetInnerHTML={{
+							__html: `
+								.header-component.base-pubpub {
+									background: #0a192f !important;
+									border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+									box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35) !important;
+								}
+								.header-component.base-pubpub .main {
+									height: 56px !important;
+									min-height: 56px !important;
+									display: flex !important;
+									align-items: center !important;
+									padding: 0 !important;
+								}
+								.header-component.base-pubpub .main .container,
+								.header-component.base-pubpub .main .grid-wrapper {
+									max-width: 1240px !important;
+									width: 100% !important;
+									margin: 0 auto !important;
+									padding: 0 15px !important;
+									height: 56px !important;
+									display: flex !important;
+									align-items: center !important;
+								}
+								.header-component.base-pubpub .main .main-content {
+									width: 100% !important;
+									height: 56px !important;
+									display: flex !important;
+									align-items: center !important;
+									justify-content: space-between !important;
+									padding: 0 !important;
+								}
+								.header-component.base-pubpub .logo-wrapper {
+									line-height: normal !important;
+									display: inline-flex !important;
+									align-items: center !important;
+								}
+								.header-component.base-pubpub .logo-wrapper img {
+									height: 28px !important;
+									width: 28px !important;
+									object-fit: contain !important;
+								}
+								.header-component.base-pubpub .global-controls-component {
+									height: 56px !important;
+									display: flex !important;
+									align-items: center !important;
+								}
+								.header-component.base-pubpub .global-controls-component .bp3-button.bp3-minimal,
+								.header-component.base-pubpub .global-controls-component a.bp3-button.bp3-minimal {
+									font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+									font-size: 14px !important;
+									font-weight: 500 !important;
+									color: #cbd5e1 !important;
+									height: 56px !important;
+									line-height: 56px !important;
+									padding: 0 15px !important;
+									border-radius: 0 !important;
+									background: transparent !important;
+									box-shadow: none !important;
+									transition: all 0.15s ease !important;
+								}
+								.header-component.base-pubpub .global-controls-component .bp3-button.bp3-minimal:hover,
+								.header-component.base-pubpub .global-controls-component a.bp3-button.bp3-minimal:hover {
+									color: #ffffff !important;
+									background: rgba(255, 255, 255, 0.08) !important;
+								}
+								.header-component.base-pubpub .global-controls-component .bp3-button .bp3-button-text {
+									color: inherit !important;
+								}
+								.os-portal-footer {
+									font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+								}
+								.os-portal-footer h4 {
+									font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+								}
+							`,
+						}}
+					/>
+				)}
 				{customScripts?.css && (
 					<style
 						type="text/css"

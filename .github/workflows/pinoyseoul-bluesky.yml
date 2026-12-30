@@ -105,15 +105,20 @@ jobs:
           DATELINE_RE = re.compile(r"^(?:[A-Z]{2,}(?:[\s,]+[A-Za-z][A-Za-z.\s]{1,25}){0,3})(?:\s*\([^)]+\))?\s*(?:\u2014|\u2013|--|-)\s*")
           CONTINUATION_RE = re.compile(r"^(?:And|But|However|Meanwhile|Also|Yet|So)\b", re.I)
 
+          INLINE_TAGS_RE = re.compile(r"</?(?:a|b|strong|i|em|u|span|sup|sub|small|mark)\b[^>]*>", re.I)
+
           def extract_paragraphs(raw_html):
               cleaned = re.sub(r"<(script|style|figure|figcaption)[^>]*>.*?</\1>", " ", str(raw_html or ""), flags=re.I | re.S)
+              cleaned = INLINE_TAGS_RE.sub("", cleaned)
               cleaned = re.sub(r"</?(p|div|br|h[1-6]|li|tr)[^>]*>", "\n", cleaned, flags=re.I)
               cleaned = re.sub(r"<[^>]+>", " ", cleaned)
               cleaned = html.unescape(cleaned)
               paras = []
               for line in cleaned.splitlines():
-                  p = " ".join(line.replace("\u2014", ", ").replace("\u2013", "-").split())
+                  p = " ".join(line.split())
                   p = DATELINE_RE.sub("", p).strip()
+                  p = p.replace("\u2014", ", ").replace("\u2013", "-")
+                  p = re.sub(r"\s+([,.;:!?])", r"\1", " ".join(p.split()))
                   if len(p) < 35:
                       continue
                   # Skip all-caps or banner-style title-case lines without sentence punctuation

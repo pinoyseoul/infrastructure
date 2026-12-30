@@ -99,14 +99,18 @@ jobs:
           def norm_key(s):
               return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
 
+          INLINE_TAGS_RE = re.compile(r"</?(?:a|b|strong|i|em|u|span|sup|sub|small|mark)\b[^>]*>", re.I)
+
           def extract_paragraphs(raw_html):
               cleaned = re.sub(r"<(script|style|figure|figcaption)[^>]*>.*?</\1>", " ", str(raw_html or ""), flags=re.I | re.S)
+              cleaned = INLINE_TAGS_RE.sub("", cleaned)
               cleaned = re.sub(r"</?(p|div|br|h[1-6]|li|tr)[^>]*>", "\n", cleaned, flags=re.I)
               cleaned = re.sub(r"<[^>]+>", " ", cleaned)
               cleaned = html.unescape(cleaned)
               paras = []
               for line in cleaned.splitlines():
                   p = " ".join(line.replace("\u2014", ", ").replace("\u2013", "-").split())
+                  p = re.sub(r"\s+([,.;:!?])", r"\1", p)
                   if len(p) >= 35 and re.search(r"[.!?]", p) and not p.isupper():
                       paras.append(p)
               return paras
@@ -298,7 +302,13 @@ jobs:
                   keywords = [k.strip() for k in re.split(r"[,&]", desc.split(" about ", 1)[1].split(".")[0]) if k.strip()]
               keywords.extend(["OpenAccess", "AcademicSky"])
               sents = split_sentences(desc)
-              hook = sents[0] if (sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title)) else ""
+              clean_desc = re.sub(r"\s+([,.;:!?])", r"\1", " ".join(str(desc or "").replace("\u2014", ", ").replace("\u2013", "-").split()))
+              if sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title):
+                  hook = sents[0]
+              elif 25 <= len(clean_desc) <= 185 and norm_key(clean_desc) != norm_key(title):
+                  hook = clean_desc if clean_desc[-1] in ".!?" else clean_desc.rstrip(" ,;:") + "."
+              else:
+                  hook = ""
               names_preview = ""
               if hook:
                   if authors:

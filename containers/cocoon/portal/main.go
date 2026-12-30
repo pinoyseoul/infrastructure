@@ -1526,28 +1526,43 @@ func (a *app) fetchAndUploadFavicon(client *http.Client, pdsURL, accessJwt, rawU
 	if err != nil || u.Hostname() == "" {
 		return nil
 	}
-	favURL := "https://www.google.com/s2/favicons?domain=" + url.QueryEscape(u.Hostname()) + "&sz=64"
+	host := u.Hostname()
+	candidates := []string{
+		"https://www.google.com/s2/favicons?domain=" + url.QueryEscape(host) + "&sz=64",
+		"https://icons.duckduckgo.com/ip3/" + url.PathEscape(host) + ".ico",
+		"https://" + host + "/favicon.png",
+		"https://" + host + "/favicon.ico",
+	}
 	fClient := &http.Client{Timeout: 4 * time.Second}
-	fReq, _ := http.NewRequest("GET", favURL, nil)
-	fReq.Header.Set("User-Agent", "openscience-bluesky-bot")
-	fResp, err := fClient.Do(fReq)
-	if err != nil || fResp.StatusCode != 200 {
-		if fResp != nil {
-			_ = fResp.Body.Close()
+	var data []byte
+	var ct string
+	for _, favURL := range candidates {
+		fReq, _ := http.NewRequest("GET", favURL, nil)
+		fReq.Header.Set("User-Agent", "openscience-bluesky-bot")
+		fResp, fErr := fClient.Do(fReq)
+		if fErr != nil || fResp.StatusCode != 200 {
+			if fResp != nil {
+				_ = fResp.Body.Close()
+			}
+			continue
 		}
-		return nil
-	}
-	data, _ := io.ReadAll(io.LimitReader(fResp.Body, 55*1024))
-	ct := strings.Split(fResp.Header.Get("Content-Type"), ";")[0]
-	_ = fResp.Body.Close()
-	if len(data) == 0 || len(data) > 50*1024 {
-		return nil
-	}
-	if !strings.HasPrefix(strings.ToLower(ct), "image/") {
-		ct = http.DetectContentType(data)
-		if !strings.HasPrefix(strings.ToLower(ct), "image/") {
-			return nil
+		buf, _ := io.ReadAll(io.LimitReader(fResp.Body, 55*1024))
+		cType := strings.ToLower(strings.TrimSpace(strings.Split(fResp.Header.Get("Content-Type"), ";")[0]))
+		_ = fResp.Body.Close()
+		if len(buf) == 0 || len(buf) > 50*1024 {
+			continue
 		}
+		if !strings.HasPrefix(cType, "image/") {
+			cType = strings.ToLower(http.DetectContentType(buf))
+		}
+		if strings.HasPrefix(cType, "image/") {
+			data = buf
+			ct = cType
+			break
+		}
+	}
+	if len(data) == 0 {
+		return nil
 	}
 	uReq, _ := http.NewRequest("POST", pdsURL+"/xrpc/com.atproto.repo.uploadBlob", bytes.NewReader(data))
 	uReq.Header.Set("Content-Type", ct)
@@ -2290,6 +2305,10 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 	var profileLinks []profileLinkItem
 	var pubpubProfileURL string
 
+	if sess != nil && sess.Orcid != "" && r.URL.Query().Get("account") == "1" {
+		a.clearSessionCookie(w)
+		sess = nil
+	}
 	if sess == nil {
 		if _, err := r.Cookie("os_pds_session"); err == nil {
 			a.clearSessionCookie(w)
@@ -2390,6 +2409,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 
 	var extraDomains []string
 	isPrimaryDomain := true
+	isRootDomain := false
 	hasSavedAuth := false
 	if sess != nil {
 		allAllowed := a.allowedDomainsForUser(sess.Orcid)
@@ -2398,6 +2418,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		}
 		if link != nil {
 			isPrimaryDomain = strings.EqualFold(a.domainOfHandle(link.Handle), a.baseDomain)
+			isRootDomain = strings.Count(link.Handle, ".") == 1
 			hasSavedAuth = link.Provider == "external" && link.AppPasswordEnc != ""
 		}
 	}
@@ -2423,6 +2444,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		BaseDomain         string
 		ExtraDomains       []string
 		IsPrimaryDomain    bool
+		IsRootDomain       bool
 		Error              string
 	}{
 		Session:            sess,
@@ -2442,6 +2464,7 @@ func (a *app) handleHome(w http.ResponseWriter, r *http.Request) {
 		BaseDomain:         a.baseDomain,
 		ExtraDomains:       extraDomains,
 		IsPrimaryDomain:    isPrimaryDomain,
+		IsRootDomain:       isRootDomain,
 		Error:              r.URL.Query().Get("error"),
 	}
 
@@ -2769,7 +2792,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
 
       <div class="card">
         <h2 class="section-title">Handle</h2>
-        <p class="section-desc">{{if .IsPrimaryDomain}}Your OpenScience.ph handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.{{else}}Your verified handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.{{end}}</p>
+        <p class="section-desc">{{if .IsRootDomain}}This account uses a root domain handle verified by DNS.{{else if .IsPrimaryDomain}}Your OpenScience.ph handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.{{else}}Your verified handle on Bluesky. Saving a new name updates it here and on Bluesky when unlocked.{{end}}</p>
         <div class="profile-box" style="margin-bottom:14px;">
           <div class="handle-badge" id="handleText">@{{.Link.Handle}}</div>
           <button type="button" class="copy-btn" id="copyBtn">Copy</button>
@@ -2777,6 +2800,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
         {{if .ExternalPending}}
           <div class="err" style="margin-top:0; margin-bottom:12px;">Bluesky currently shows <strong>@{{.LiveHandle}}</strong>. Unlock and save below to sync <strong>@{{.Link.Handle}}</strong>.</div>
         {{end}}
+        {{if .IsRootDomain}}<details class="app-info"><summary>Change handle</summary><div style="margin-top:12px;">{{end}}
         <form id="editHandleForm">
           <label style="margin-top:0;">New handle</label>
           <div class="handle-row">
@@ -2795,6 +2819,7 @@ var homeTmpl = template.Must(template.New("home").Parse(`<!doctype html>
             <button type="submit" class="btn-sm">Save</button>
           </div>
         </form>
+        {{if .IsRootDomain}}</div></details>{{end}}
       </div>
 
       {{if eq .Link.Provider "cocoon"}}

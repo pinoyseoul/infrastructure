@@ -45,7 +45,7 @@ const OrgDirectory = (props: Props) => {
 						by universities, libraries, academic presses, and research institutes.
 					</p>
 					<div className="org-dir-hero-actions">
-						<a href="mailto:support@openscience.ph" className="org-dir-hero-cta">
+						<a href="https://openscience.ph/contact.xhtml" className="org-dir-hero-cta">
 							Institutional Inquiries
 						</a>
 						<a href="/orgs/pricing" className="org-dir-hero-cta-secondary">

@@ -11,7 +11,7 @@ const OrgCta = () => (
 			Tell us about your institution and the journals you want to bring together. Our team
 			will help you set up your institutional portal and onboard your editors.
 		</p>
-		<a href="mailto:support@openscience.ph" className="hp-cta-button">
+		<a href="https://openscience.ph/contact.xhtml" className="hp-cta-button">
 			Contact OBRA Incorporated
 		</a>
 	</section>

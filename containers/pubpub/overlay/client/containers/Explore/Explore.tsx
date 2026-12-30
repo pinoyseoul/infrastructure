@@ -194,6 +194,15 @@ const Explore = (props: Props) => {
 							>
 								Search all published articles for &ldquo;{searchTerm}&rdquo; &rarr;
 							</a>
+							<p style={{ marginTop: '14px', fontSize: '14px', color: '#475569' }}>
+								Or{' '}
+								<a
+									href={`https://openscience.ph/dataverse/root?q=${encodeURIComponent(searchTerm.trim())}`}
+									style={{ color: '#d97706', fontWeight: 600 }}
+								>
+									search datasets and theses in OpenScience.ph Repository &rarr;
+								</a>
+							</p>
 						</div>
 					)}
 				</div>

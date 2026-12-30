@@ -152,7 +152,7 @@ const Header = (props: Props) => {
 						{!hideHeaderLogo && (
 							isBasePubPub ? (
 								<div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-									<a href="/" aria-label="OpenScience.ph" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', gap: '8px' }}>
+									<a href="https://openscience.ph" aria-label="OpenScience.ph" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', gap: '8px' }}>
 										<img
 											alt="OpenScience.ph"
 											style={{ width: '28px', height: '28px', objectFit: 'contain' }}

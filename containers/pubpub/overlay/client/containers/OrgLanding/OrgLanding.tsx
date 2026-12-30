@@ -183,21 +183,23 @@ const OrgLanding = (props: Props) => {
 								Contact
 							</a>
 						)}
-						<a
-							href="/orgs/docs"
-							className="org-topbar-link"
-							style={{ color: accentLight }}
-						>
-							Docs
-						</a>
 						{loginData.id && (canCreateCommunity || loginData.isSuperAdmin) && (
-							<a
-								href={`/org/${orgData.slug}/data`}
-								className="org-topbar-link"
-								style={{ color: accentLight }}
-							>
-								Dashboard
-							</a>
+							<>
+								<a
+									href="/orgs/docs"
+									className="org-topbar-link"
+									style={{ color: accentLight }}
+								>
+									Docs
+								</a>
+								<a
+									href={`/org/${orgData.slug}/data`}
+									className="org-topbar-link"
+									style={{ color: accentLight }}
+								>
+									Dashboard
+								</a>
+							</>
 						)}
 						{loginData.id ? (
 							<UserMenu loginData={loginData} />

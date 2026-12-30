@@ -65,8 +65,10 @@ jobs:
                   return []
               out = []
               if re.search(r"/s\d+(-c)?/", u):
+                  out.append(re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu-rj/", u))
                   out.append(re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu/", u))
-                  out.append(re.sub(r"/s\d+(-c)?/", "/s1600/", u))
+                  out.append(re.sub(r"/s\d+(-c)?/", "/s800-rj/", u))
+                  out.append(re.sub(r"/s\d+(-c)?/", "/s800/", u))
               else:
                   out.append(u)
               return out
@@ -276,8 +278,7 @@ jobs:
 
           raw_html = (ent.get("content") or ent.get("summary") or {}).get("$t", "")
           paras = extract_paragraphs(raw_html)
-          hook_limit = 210 if author else 250
-          hook = first_clean_sentence(paras, title, max_chars=hook_limit)
+          hook = first_clean_sentence(paras, title, max_chars=250)
           sents_p0 = split_sentences(paras[0]) if paras else []
           if hook and len(sents_p0) > 1:
               card_desc = sents_p0[1]

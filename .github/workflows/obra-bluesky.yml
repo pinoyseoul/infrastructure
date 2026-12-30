@@ -65,7 +65,12 @@ jobs:
               if not u:
                   return []
               if re.search(r"/s\d+(-c)?/", u):
-                  return [re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu/", u), re.sub(r"/s\d+(-c)?/", "/s1600/", u)]
+                  return [
+                      re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu-rj/", u),
+                      re.sub(r"/s\d+(-c)?/", "/w1200-h630-p-k-no-nu/", u),
+                      re.sub(r"/s\d+(-c)?/", "/s800-rj/", u),
+                      re.sub(r"/s\d+(-c)?/", "/s800/", u),
+                  ]
               return [u]
 
           def upload_thumb(img_urls, token):

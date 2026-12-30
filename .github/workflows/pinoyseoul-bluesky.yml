@@ -102,7 +102,8 @@ jobs:
           def norm_key(s):
               return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
 
-          DATELINE_RE = re.compile(r"^[A-Z][A-Z\s,]{2,40}(?:\([^)]+\))?\s*(?:\u2014|\u2013|--|-)\s*")
+          DATELINE_RE = re.compile(r"^(?:[A-Z]{2,}(?:[\s,]+[A-Za-z][A-Za-z.\s]{1,25}){0,3})(?:\s*\([^)]+\))?\s*(?:\u2014|\u2013|--|-)\s*")
+          CONTINUATION_RE = re.compile(r"^(?:And|But|However|Meanwhile|Also|Yet|So)\b", re.I)
 
           def extract_paragraphs(raw_html):
               cleaned = re.sub(r"<(script|style|figure|figcaption)[^>]*>.*?</\1>", " ", str(raw_html or ""), flags=re.I | re.S)
@@ -125,10 +126,10 @@ jobs:
 
           def first_clean_sentence(paras, title, max_chars=210):
               t_key = norm_key(title)
-              for p in paras:
+              for p in paras[:2]:
                   for m in re.finditer(r"([^.!?]{30,}?[.!?])(?:\s|$)", p):
                       cand = m.group(1).strip()
-                      if len(cand) <= max_chars and norm_key(cand) != t_key:
+                      if len(cand) <= max_chars and norm_key(cand) != t_key and not CONTINUATION_RE.match(cand):
                           return cand
               return ""
 

@@ -133,7 +133,7 @@ jobs:
               for m in re.finditer(r'<meta[^>]+name=["\'](citation_author|citation_author_orcid|citation_keywords|keywords)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
                   kind, val = m.group(1).lower(), html.unescape(m.group(2)).strip()
                   if kind == "citation_author" and val:
-                      authors.append({"name": val, "orcid": ""})
+                      authors.append({"name": normalize_name(val), "orcid": ""})
                   elif kind == "citation_author_orcid" and val and authors and not authors[-1]["orcid"]:
                       authors[-1]["orcid"] = val
                   elif kind in ("citation_keywords", "keywords") and val:
@@ -181,18 +181,55 @@ jobs:
                   return ""
               return tag
 
-          def infer_obra_tags(title):
-              t = title.lower()
+          def load_posted_keys(pds_url, bot_did):
+              uris, titles = set(), set()
+              try:
+                  raw, _ = fetch_bytes(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100", timeout=20)
+                  for rec in json.loads(raw.decode("utf-8")).get("records", []):
+                      ext = ((rec.get("value") or {}).get("embed") or {}).get("external") or {}
+                      if ext.get("uri"):
+                          uris.add(ext["uri"].strip().rstrip("/").lower())
+                      if ext.get("title"):
+                          titles.add(norm_key(ext["title"]))
+              except Exception:
+                  pass
+              return uris, titles
+
+          def normalize_name(name):
+              s = " ".join(str(name or "").split())
+              if "," in s:
+                  parts = [p.strip() for p in s.split(",", 1)]
+                  if parts[0] and parts[1]:
+                      s = f"{parts[1]} {parts[0]}"
+              if s.isupper() and len(s) > 2:
+                  s = " ".join(w.capitalize() for w in s.split())
+              return s
+
+          def extract_clause_topics(desc):
+              out = []
+              for pat in (r"\babout\s+([^.;]+)", r"\bstudy\s+of\s+([^.;]+)", r"\binquiry\s+into\s+([^.;]+)"):
+                  m = re.search(pat, str(desc or ""), re.I)
+                  if m:
+                      for part in re.split(r"[,&]|\band\b", m.group(1)):
+                          p = part.strip(" .:;\"'")
+                          if p and len(p.split()) <= 3:
+                              out.append(p)
+              return out
+
+          def infer_obra_tags(title, lead=""):
+              t = f"{title} {lead}".lower()
               found = []
               for needle, tag in [
-                  ("openscience", "OpenScience"), ("university", "PhilippineHigherEd"),
-                  ("universities", "PhilippineHigherEd"), ("archive", "CommunityArchives"),
+                  ("openscience", "OpenScience"), ("university", "HigherEdPH"),
+                  ("universities", "HigherEdPH"), ("internet archive", "WebArchiving"),
+                  ("community webs", "WebArchiving"), ("archive", "CommunityArchives"),
                   ("archiving", "CommunityArchives"), ("cinema", "Documentary"),
                   ("film", "Documentary"), ("humanities", "PublicHumanities"),
+                  ("k-pop", "CreativeIndustries"), ("creative", "CreativeIndustries"),
               ]:
                   if needle in t and tag not in found:
                       found.append(tag)
-              return found[:2]
+              return found[:3]
 
           def append_hashtags(text, facets, raw_tags, max_tags=3):
               seen_tags, clean_tags = set(), []
@@ -256,8 +293,18 @@ jobs:
               seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)
 
-          pending = [c for c in candidates if c["id"] not in seen]
+          posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          pending = []
+          for c in candidates:
+              if c["id"] in seen:
+                  continue
+              if c["url"].strip().rstrip("/").lower() in posted_uris or norm_key(c["title"]) in posted_titles:
+                  seen[c["id"]] = c["url"]
+                  continue
+              pending.append(c)
+              break
           if not pending:
+              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)
 
           item = pending[0]
@@ -269,7 +316,10 @@ jobs:
               ent = item["raw"]
               raw_html = (ent.get("content") or ent.get("summary") or {}).get("$t", "")
               paras = extract_paragraphs(raw_html)
-              hook = first_clean_sentence(paras, item["title"], max_chars=230)
+              author = normalize_name(((ent.get("author") or [{}])[0].get("name") or {}).get("$t") or "")
+              if author.lower() in GENERIC_AUTHORS:
+                  author = ""
+              hook = first_clean_sentence(paras, item["title"], max_chars=205 if author else 230)
               sents_p0 = split_sentences(paras[0]) if paras else []
               if hook and len(sents_p0) > 1:
                   card_desc = sents_p0[1]
@@ -277,9 +327,12 @@ jobs:
                   card_desc = paras[1]
               else:
                   card_desc = paras[0] if paras else item["title"]
-              text = hook if hook else word_trunc(item["title"], 220)
+              if hook:
+                  text = f"{hook} Written by {author}." if author and len(f"{hook} Written by {author}.") <= 275 else hook
+              else:
+                  text = f"New story from {author}." if author else word_trunc(item["title"], 220)
               cats = [str(c.get("term") or "").strip() for c in (ent.get("category") or []) if str(c.get("term") or "").strip()]
-              raw_tags = [c for c in cats if to_hashtag(c)] or infer_obra_tags(item["title"])
+              raw_tags = [c for c in cats if to_hashtag(c)] + infer_obra_tags(item["title"], paras[0] if paras else "")
               text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
               mt = (ent.get("media$thumbnail") or {}).get("url", "")
               thumb_candidates.extend(upgrade_blogger_thumb(mt))
@@ -298,9 +351,7 @@ jobs:
               item["title"] = title
               desc = og.get("og:description") or item["desc"]
               series = item["cat"]
-              if not keywords and " about " in desc:
-                  keywords = [k.strip() for k in re.split(r"[,&]", desc.split(" about ", 1)[1].split(".")[0]) if k.strip()]
-              keywords.extend(["OpenAccess", "AcademicSky"])
+              raw_tags = list(keywords) + extract_clause_topics(desc) + infer_obra_tags(title, desc)
               sents = split_sentences(desc)
               clean_desc = re.sub(r"\s+([,.;:!?])", r"\1", " ".join(str(desc or "").replace("\u2014", ", ").replace("\u2013", "-").split()))
               if sents and len(sents[0]) <= 185 and norm_key(sents[0]) != norm_key(title):
@@ -329,7 +380,7 @@ jobs:
                   _, facets = format_authors_and_facets(authors, len(prefix), text)
               else:
                   text = f"New publication in the {series} on OBRA Incorporated Press." if series else "New publication on OBRA Incorporated Press."
-              text, facets = append_hashtags(text, facets, keywords, max_tags=3)
+              text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
               if hook and len(sents) > 1:
                   card_desc = sents[1]
               elif hook:

@@ -38,7 +38,7 @@ jobs:
           BOT_DID: did:plc:amaazugxajpddirj2cwp4rcn
           BOT_PASSWORD: ${{ secrets.BLUESKY_PUBPUB_APP_PASSWORD }}
         run: |
-          import datetime, html, json, os, pathlib, re, urllib.request, xml.etree.ElementTree as ET
+          import datetime, html, json, os, pathlib, re, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
           seen_path = pathlib.Path(os.environ["SEEN_FILE"])
           seen_path.parent.mkdir(parents=True, exist_ok=True)
@@ -69,19 +69,78 @@ jobs:
               for m in re.finditer(r'<meta[^>]+name=["\'](citation_author|citation_author_orcid|citation_keywords|keywords)["\'][^>]+content=["\']([^"\']*)["\']', page_html, re.I):
                   kind, val = m.group(1).lower(), html.unescape(m.group(2)).strip()
                   if kind == "citation_author" and val:
-                      authors.append({"name": val, "orcid": ""})
+                      authors.append({"name": normalize_name(val), "orcid": ""})
                   elif kind == "citation_author_orcid" and val and authors and not authors[-1]["orcid"]:
                       authors[-1]["orcid"] = val
                   elif kind in ("citation_keywords", "keywords") and val:
                       keywords.extend([k.strip() for k in re.split(r"[;,]", val) if k.strip()])
               return og, authors, keywords
 
+          def load_posted_keys(pds_url, bot_did):
+              uris, titles = set(), set()
+              try:
+                  raw, _ = fetch_bytes(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100")
+                  for rec in json.loads(raw.decode("utf-8")).get("records", []):
+                      ext = ((rec.get("value") or {}).get("embed") or {}).get("external") or {}
+                      if ext.get("uri"):
+                          uris.add(ext["uri"].strip().rstrip("/").lower())
+                      if ext.get("title"):
+                          titles.add(norm_key(ext["title"]))
+              except Exception:
+                  pass
+              return uris, titles
+
+          def normalize_name(name):
+              s = " ".join(str(name or "").split())
+              if "," in s:
+                  parts = [p.strip() for p in s.split(",", 1)]
+                  if parts[0] and parts[1]:
+                      s = f"{parts[1]} {parts[0]}"
+              if s.isupper() and len(s) > 2:
+                  s = " ".join(w.capitalize() for w in s.split())
+              return s
+
+          def extract_clause_topics(desc):
+              out = []
+              for pat in (r"\babout\s+([^.;]+)", r"\bstudy\s+of\s+([^.;]+)", r"\binquiry\s+into\s+([^.;]+)"):
+                  m = re.search(pat, str(desc or ""), re.I)
+                  if m:
+                      for part in re.split(r"[,&]|\band\b", m.group(1)):
+                          p = part.strip(" .:;\"'")
+                          if p and len(p.split()) <= 3:
+                              out.append(p)
+              return out
+
+          ACADEMIC_TOPIC_MAP = [
+              ("theatre", "CommunityTheatre"), ("theater", "CommunityTheatre"),
+              ("anthropology", "Anthropology"), ("migration", "MigrationStudies"),
+              ("heritage", "PhilippineHeritage"), ("publishing", "ScholarlyPublishing"),
+              ("covid", "PublicHealth"), ("health", "PublicHealth"),
+              ("radio", "BroadcastMedia"), ("media", "MediaStudies"),
+              ("university", "HigherEducation"), ("universities", "HigherEducation"),
+              ("student", "HigherEducation"), ("education", "HigherEducation"),
+              ("archive", "CommunityArchives"), ("cinema", "PhilippineCinema"),
+              ("film", "Documentary"), ("k-pop", "CreativeIndustries"),
+              ("piracy", "CreativeIndustries"), ("pedagogy", "PublicPedagogy"),
+              ("cultural identity", "CulturalIdentity"), ("preservation", "HeritagePreservation"),
+          ]
+
+          def match_domain_topics(text):
+              low = str(text or "").lower()
+              found = []
+              for needle, tag in ACADEMIC_TOPIC_MAP:
+                  if needle in low and tag not in found:
+                      found.append(tag)
+              return found
+
+          NOISE_TAGS = {"general", "other", "uncategorized", "misc", "article", "study", "paper", "news"}
+
           def to_hashtag(raw):
               words = re.findall(r"[A-Za-z0-9]+", str(raw))
               if not words:
                   return ""
               tag = "".join(w if w.isupper() else w[0].upper() + w[1:] for w in words)
-              if len(tag) < 2 or len(tag) > 20 or tag.isdigit():
+              if len(tag) < 2 or len(tag) > 20 or tag.isdigit() or tag.lower() in NOISE_TAGS:
                   return ""
               return tag
 
@@ -199,8 +258,18 @@ jobs:
               seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)
 
-          pending = [it for it in items if it["guid"] not in seen][:1]
+          posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          pending = []
+          for it in items:
+              if it["guid"] in seen:
+                  continue
+              if it["link"].strip().rstrip("/").lower() in posted_uris or norm_key(it["title"]) in posted_titles:
+                  seen[it["guid"]] = it["link"]
+                  continue
+              pending.append(it)
+              break
           if not pending:
+              seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)
 
           sess = post_json(
@@ -221,10 +290,7 @@ jobs:
               short_site = site.split(":", 1)[0].strip() if ":" in site else site
               title = og.get("og:title") or it["title"]
               desc = og.get("og:description") or it["desc"]
-              if not keywords and " about " in desc:
-                  topic_part = desc.split(" about ", 1)[1].split(".")[0]
-                  keywords = [k.strip() for k in re.split(r"[,&]", topic_part) if k.strip()]
-              keywords.extend(["OpenAccess", "AcademicSky"])
+              raw_tags = list(keywords) + extract_clause_topics(desc) + match_domain_topics(f"{title} {desc}")
               blob = upload_thumb(og.get("og:image", ""), jwt)
 
               sents = split_sentences(desc)
@@ -260,7 +326,7 @@ jobs:
                   else:
                       text = f"{lead}."
 
-              text, facets = append_hashtags(text, facets, keywords)
+              text, facets = append_hashtags(text, facets, raw_tags)
 
               if hook and len(sents) > 1:
                   card_desc = sents[1]

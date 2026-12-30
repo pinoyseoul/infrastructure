@@ -81,12 +81,46 @@ jobs:
                       continue
               return None
 
+          def load_posted_keys(pds_url, bot_did):
+              uris, titles = set(), set()
+              try:
+                  raw, _ = fetch_bytes(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100", retries=1, timeout=20)
+                  for rec in json.loads(raw.decode("utf-8")).get("records", []):
+                      ext = ((rec.get("value") or {}).get("embed") or {}).get("external") or {}
+                      if ext.get("uri"):
+                          uris.add(ext["uri"].strip().rstrip("/").lower())
+                      if ext.get("title"):
+                          titles.add(norm_key(ext["title"]))
+              except Exception:
+                  pass
+              return uris, titles
+
+          def canonical_pid_url(pid, fallback_url):
+              p = str(pid or "").strip()
+              low = p.lower()
+              if low.startswith("ark:"):
+                  return f"https://n2t.net/{p}"
+              if re.match(r"^10\.\d{4,9}/", p):
+                  return f"https://doi.org/{p}"
+              if low.startswith("hdl:"):
+                  return f"https://hdl.handle.net/{p[4:]}"
+              if low.startswith("arxiv:"):
+                  return f"https://arxiv.org/abs/{p[6:]}"
+              if low.startswith("swh:"):
+                  return f"https://archive.softwareheritage.org/{p}"
+              u = str(fallback_url or "").strip()
+              if u.startswith("http://"):
+                  u = "https://" + u[7:]
+              return u
+
           def first_last(name):
               s = " ".join(str(name or "").split())
               if "," in s:
                   parts = [p.strip() for p in s.split(",", 1)]
                   if parts[0] and parts[1]:
-                      return f"{parts[1]} {parts[0]}"
+                      s = f"{parts[1]} {parts[0]}"
+              if s.isupper() and len(s) > 2:
+                  s = " ".join(w.capitalize() for w in s.split())
               return s
 
           def word_trunc(s, limit):
@@ -143,7 +177,37 @@ jobs:
                           search_from = idx + len(a["name"])
               return names_text, facets
 
-          NOISE_TAGS = {"news", "latestnews", "services", "uncategorized", "general", "archive", "misc", "other"}
+          NOISE_TAGS = {"news", "latestnews", "services", "uncategorized", "general", "archive", "misc", "other", "collection", "journalarticle"}
+
+          def extract_clause_topics(desc):
+              out = []
+              for pat in (r"\babout\s+([^.;]+)", r"\bstudy\s+of\s+([^.;]+)", r"\binquiry\s+into\s+([^.;]+)"):
+                  m = re.search(pat, str(desc or ""), re.I)
+                  if m:
+                      for part in re.split(r"[,&]|\band\b", m.group(1)):
+                          p = part.strip(" .:;\"'")
+                          if p and len(p.split()) <= 3:
+                              out.append(p)
+              return out
+
+          OBRAA_TOPIC_MAP = [
+              ("theatre", "CommunityTheatre"), ("theater", "CommunityTheatre"),
+              ("anthropology", "Anthropology"), ("migration", "MigrationStudies"),
+              ("heritage", "PhilippineHeritage"), ("publishing", "ScholarlyPublishing"),
+              ("covid", "PublicHealth"), ("radio", "BroadcastMedia"),
+              ("archive", "DigitalArchives"), ("cinema", "Documentary"),
+              ("film", "Documentary"), ("k-pop", "CreativeIndustries"),
+              ("piracy", "CreativeIndustries"), ("pedagogy", "PublicPedagogy"),
+              ("cultural identity", "CulturalIdentity"), ("agentic", "AIResearch"),
+          ]
+
+          def match_domain_topics(text):
+              low = str(text or "").lower()
+              found = []
+              for needle, tag in OBRAA_TOPIC_MAP:
+                  if needle in low and tag not in found:
+                      found.append(tag)
+              return found
 
           def to_hashtag(raw):
               words = re.findall(r"[A-Za-z0-9]+", str(raw))
@@ -214,6 +278,7 @@ jobs:
               seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)
 
+          posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
           pending = [e for e in entries if e["id"] not in seen]
           if not pending:
               raise SystemExit(0)
@@ -221,7 +286,10 @@ jobs:
           chosen_entry = None
           chosen_manifest = None
           chosen_pid = ""
-          for cand in pending[:5]:
+          for cand in pending[:8]:
+              if norm_key(cand["title"]) in posted_titles:
+                  seen[cand["id"]] = "skipped:already_posted"
+                  continue
               if cand["cat"].lower() == "collection":
                   seen[cand["id"]] = "skipped:collection"
                   continue
@@ -244,6 +312,10 @@ jobs:
                   if str((manifest.get("rights") or {}).get("status") or "").lower() == "private":
                       seen[cand["id"]] = "skipped:private"
                       continue
+                  cand_uri = canonical_pid_url(manifest.get("pid") or pid, manifest.get("url") or cand["link"])
+                  if cand_uri.strip().rstrip("/").lower() in posted_uris:
+                      seen[cand["id"]] = "skipped:already_posted"
+                      continue
               chosen_entry = cand
               chosen_manifest = manifest or {}
               chosen_pid = pid
@@ -255,11 +327,12 @@ jobs:
 
           title = " ".join(str(chosen_manifest.get("title") or chosen_entry["title"]).split())
           desc = " ".join(str(chosen_manifest.get("description") or chosen_entry["summary"]).split())
-          portal_url = (chosen_manifest.get("portal_url") or chosen_entry["link"]).strip()
-          if portal_url.startswith("http://"):
-              portal_url = "https://" + portal_url[7:]
+          portal_url = canonical_pid_url(chosen_manifest.get("pid") or chosen_pid, chosen_manifest.get("url") or chosen_entry["link"])
           res_type = str(chosen_manifest.get("resource_type") or chosen_entry["cat"] or "").strip()
           publisher = " ".join(str(chosen_manifest.get("published_in") or chosen_manifest.get("publisher") or "").split())
+          license_str = str((chosen_manifest.get("rights") or {}).get("license") or "").strip()
+          is_issue = bool(re.match(r"^(?:vol\.?|issue|no\.?)\b", publisher, re.I))
+          venue_prep = "in" if is_issue else "via"
 
           authors = []
           for c in (chosen_manifest.get("creators") or []):
@@ -286,44 +359,35 @@ jobs:
           if hook:
               if authors:
                   names_preview, _ = format_authors_and_facets(authors, 0, "")
-                  pub_tail = f", published with {publisher}." if publisher else "."
+                  pub_tail = f" {venue_prep} {publisher}." if publisher else "."
                   prefix = f"{hook} From "
                   text = f"{prefix}{names_preview}{pub_tail}"
                   if len(text) > 295:
                       text = f"{prefix}{names_preview}."
                   _, facets = format_authors_and_facets(authors, len(prefix), text)
               elif publisher:
-                  text = f"{hook} Published with {publisher}."
+                  text = f"{hook} Published {venue_prep} {publisher}."
               else:
                   text = hook
           else:
               if authors:
                   names_preview, _ = format_authors_and_facets(authors, 0, "")
-                  pub_tail = f" via {publisher}." if publisher else "."
+                  pub_tail = f" {venue_prep} {publisher}." if publisher else "."
                   prefix = f"Now indexed on OBRAA: {type_noun} from "
                   text = f"{prefix}{names_preview}{pub_tail}"
                   _, facets = format_authors_and_facets(authors, len(prefix), text)
               elif publisher:
-                  text = f"Now available from {publisher} on OBRAA."
+                  text = f"Now available {venue_prep} {publisher} on OBRAA."
               else:
                   text = f"New {type_noun} now indexed on OBRAA."
 
-          RES_TYPE_TAGS = {
-              "journalarticle": ["OpenAccess", "AcademicSky"],
-              "preprint": ["OpenScience", "AcademicSky"],
-              "dataset": ["OpenData", "OpenScience"],
-              "book": ["OpenAccess", "BookSky"],
-              "audiovisual": ["Documentary", "FilmSky"],
-              "software": ["OpenSource", "OpenScience"],
-          }
           raw_tags = []
           for key in ("subjects", "keywords"):
               vals = chosen_manifest.get(key)
               if isinstance(vals, list):
                   raw_tags.extend([str(v) for v in vals if v])
-          if " about " in desc:
-              raw_tags.extend([k.strip() for k in re.split(r"[,&]", desc.split(" about ", 1)[1].split(".")[0]) if k.strip()])
-          raw_tags.extend(RES_TYPE_TAGS.get(res_type.lower(), ["OpenScience"]))
+          raw_tags.extend(extract_clause_topics(desc))
+          raw_tags.extend(match_domain_topics(f"{title} {desc}"))
           text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
 
           sess = post_json(
@@ -342,9 +406,9 @@ jobs:
           if hook and len(sents) > 1:
               card_desc = sents[1]
           elif hook:
-              card_desc = " · ".join([p for p in [publisher, names_preview, "Open Access"] if p]) or title
+              card_desc = " · ".join([p for p in [publisher, names_preview, license_str or "Open Access"] if p]) or title
           else:
-              card_desc = desc or (" · ".join([p for p in [publisher, names_preview] if p])) or title
+              card_desc = desc or (" · ".join([p for p in [publisher, names_preview, license_str] if p])) or title
           external = {
               "uri": portal_url,
               "title": word_trunc(title, 300),

@@ -37,6 +37,18 @@ jobs:
         run: |
           import datetime, json, os, pathlib, re, time, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
+          def is_recent(raw_date, hours=48):
+              s = str(raw_date or "").strip()
+              if not s:
+                  return False
+              try:
+                  dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+                  if dt.tzinfo is None:
+                      dt = dt.replace(tzinfo=datetime.timezone.utc)
+                  return (datetime.datetime.now(datetime.timezone.utc) - dt.astimezone(datetime.timezone.utc)).total_seconds() <= hours * 3600
+              except Exception:
+                  return False
+
           seen_path = pathlib.Path(os.environ["SEEN_FILE"])
           seen_path.parent.mkdir(parents=True, exist_ok=True)
           first_run = not seen_path.exists()
@@ -292,6 +304,7 @@ jobs:
               cat_el = ent.find("a:category", ns)
               cat = (cat_el.attrib.get("term", "") if cat_el is not None else "").strip()
               summary = " ".join((ent.findtext("a:summary", "", ns) or "").split())
+              pub = (ent.findtext("a:published", "", ns) or ent.findtext("a:updated", "", ns) or "").strip()
               atom_authors = [
                   first_last(a.findtext("a:name", "", ns))
                   for a in ent.findall("a:author", ns)
@@ -300,14 +313,18 @@ jobs:
               if entry_id and link and title:
                   entries.append({
                       "id": entry_id, "link": link, "title": title,
-                      "cat": cat, "summary": summary, "authors": atom_authors,
+                      "cat": cat, "summary": summary, "authors": atom_authors, "pub": pub,
                   })
 
           posted_uris, posted_titles, today_count = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
-          if today_count >= 2:
-              print(f"Daily cap reached ({today_count}/2 UTC today); skipping.")
-              raise SystemExit(0)
-          pending = [e for e in entries if e["id"] not in seen]
+          unposted = [e for e in entries if e["id"] not in seen]
+          recent = [e for e in unposted if is_recent(e.get("pub"))]
+          if recent:
+              pending = recent
+          elif unposted and today_count < 1:
+              pending = unposted
+          else:
+              pending = []
           if not pending:
               raise SystemExit(0)
 

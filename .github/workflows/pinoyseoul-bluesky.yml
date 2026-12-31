@@ -37,6 +37,18 @@ jobs:
         run: |
           import datetime, html, json, os, pathlib, re, urllib.parse, urllib.request
 
+          def is_recent(raw_date, hours=48):
+              s = str(raw_date or "").strip()
+              if not s:
+                  return False
+              try:
+                  dt = datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+                  if dt.tzinfo is None:
+                      dt = dt.replace(tzinfo=datetime.timezone.utc)
+                  return (datetime.datetime.now(datetime.timezone.utc) - dt.astimezone(datetime.timezone.utc)).total_seconds() <= hours * 3600
+              except Exception:
+                  return False
+
           seen_path = pathlib.Path(os.environ["SEEN_FILE"])
           seen_path.parent.mkdir(parents=True, exist_ok=True)
           first_run = not seen_path.exists()
@@ -272,10 +284,7 @@ jobs:
           entries = json.loads(feed_bytes.decode("utf-8")).get("feed", {}).get("entry", []) or []
 
           posted_uris, posted_titles, today_count = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
-          if today_count >= 2:
-              print(f"Daily cap reached ({today_count}/2 UTC today); skipping.")
-              raise SystemExit(0)
-          pending = []
+          unposted = []
           for e in entries:
               eid = (e.get("id") or {}).get("$t", "")
               if not eid or eid in seen:
@@ -286,8 +295,14 @@ jobs:
               if u_check.rstrip("/").lower() in posted_uris or norm_key(t_check) in posted_titles:
                   seen[eid] = u_check
                   continue
-              pending.append(e)
-              break
+              unposted.append(e)
+          recent = [e for e in unposted if is_recent((e.get("published") or {}).get("$t", ""))]
+          if recent:
+              pending = recent[:1]
+          elif unposted and today_count < 1:
+              pending = unposted[:1]
+          else:
+              pending = []
           if not pending:
               seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)

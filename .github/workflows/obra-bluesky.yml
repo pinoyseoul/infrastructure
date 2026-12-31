@@ -36,7 +36,19 @@ jobs:
           BOT_DID: did:plc:63tsq4vanxrmi3k3srum42yk
           BOT_PASSWORD: ${{ secrets.OBRA_BLUESKY_PASSWORD }}
         run: |
-          import datetime, html, json, os, pathlib, re, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+          import datetime, email.utils, html, json, os, pathlib, re, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+
+          def is_recent(raw_date, hours=48):
+              s = str(raw_date or "").strip()
+              if not s:
+                  return False
+              try:
+                  dt = email.utils.parsedate_to_datetime(s) if "," in s else datetime.datetime.fromisoformat(s.replace("Z", "+00:00"))
+                  if dt.tzinfo is None:
+                      dt = dt.replace(tzinfo=datetime.timezone.utc)
+                  return (datetime.datetime.now(datetime.timezone.utc) - dt.astimezone(datetime.timezone.utc)).total_seconds() <= hours * 3600
+              except Exception:
+                  return False
 
           seen_path = pathlib.Path(os.environ["SEEN_FILE"])
           seen_path.parent.mkdir(parents=True, exist_ok=True)
@@ -301,8 +313,9 @@ jobs:
                   title = " ".join(str((e.get("title") or {}).get("$t") or "").split())
                   alt = next((l.get("href") for l in (e.get("link") or []) if l.get("rel") == "alternate" and l.get("href")), "")
                   url = normalize_url(alt)
+                  pub = (e.get("published") or {}).get("$t", "")
                   if eid and url and title:
-                      candidates.append({"source": "blogger", "id": eid, "url": url, "title": title, "raw": e})
+                      candidates.append({"source": "blogger", "id": eid, "url": url, "title": title, "raw": e, "pub": pub})
           except Exception as ex:
               print(f"Blogger fetch warning: {ex}")
 
@@ -316,25 +329,29 @@ jobs:
                   title = " ".join((it.findtext("title") or "").split())
                   desc = " ".join((it.findtext("description") or "").split())
                   cat = " ".join((it.findtext("category") or "").split())
+                  pub = (it.findtext("pubDate") or "").strip()
                   encs = [e.attrib.get("url", "") for e in it.findall("enclosure") if re.search(r"\.(png|jpe?g|webp)$", e.attrib.get("url", ""), re.I)]
                   if guid and link and title:
-                      candidates.append({"source": "pubpub", "id": guid, "url": link, "title": title, "desc": desc, "cat": cat, "encs": encs})
+                      candidates.append({"source": "pubpub", "id": guid, "url": link, "title": title, "desc": desc, "cat": cat, "encs": encs, "pub": pub})
           except Exception as ex:
               print(f"PubPub RSS warning: {ex}")
 
           posted_uris, posted_titles, today_count = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
-          if today_count >= 2:
-              print(f"Daily cap reached ({today_count}/2 UTC today); skipping.")
-              raise SystemExit(0)
-          pending = []
+          unposted = []
           for c in candidates:
               if c["id"] in seen:
                   continue
               if c["url"].strip().rstrip("/").lower() in posted_uris or norm_key(c["title"]) in posted_titles:
                   seen[c["id"]] = c["url"]
                   continue
-              pending.append(c)
-              break
+              unposted.append(c)
+          recent = [c for c in unposted if is_recent(c.get("pub"))]
+          if recent:
+              pending = recent[:1]
+          elif unposted and today_count < 1:
+              pending = unposted[:1]
+          else:
+              pending = []
           if not pending:
               seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
               raise SystemExit(0)

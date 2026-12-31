@@ -116,17 +116,22 @@ jobs:
 
           def load_posted_keys(pds_url, bot_did):
               uris, titles = set(), set()
+              today_prefix = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+              today_count = 0
               try:
                   data = fetch_json(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100")
                   for rec in data.get("records", []):
-                      ext = ((rec.get("value") or {}).get("embed") or {}).get("external") or {}
+                      val = rec.get("value") or {}
+                      if str(val.get("createdAt") or "").startswith(today_prefix):
+                          today_count += 1
+                      ext = (val.get("embed") or {}).get("external") or {}
                       if ext.get("uri"):
                           uris.add(ext["uri"].strip().rstrip("/").lower())
                       if ext.get("title"):
                           titles.add(norm_key(ext["title"]))
               except Exception:
                   pass
-              return uris, titles
+              return uris, titles, today_count
 
           def first_last(name):
               s = " ".join(str(name or "").split())
@@ -242,7 +247,10 @@ jobs:
               if it.get("type") == "dataset" and it.get("global_id") and it.get("url")
           ]
 
-          posted_uris, posted_titles = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          posted_uris, posted_titles, today_count = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          if today_count >= 2:
+              print(f"Daily cap reached ({today_count}/2 UTC today); skipping.")
+              raise SystemExit(0)
           pending = []
           for it in items:
               if it["global_id"] in seen:

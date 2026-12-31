@@ -20,8 +20,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-pinoyseoul
-          key: bluesky-pinoyseoul-v2-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bluesky-pinoyseoul-v2-
+          key: bluesky-pinoyseoul-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-pinoyseoul-v3-
 
       - name: Install Pillow for image compression
         run: python -m pip install -q Pillow
@@ -37,7 +37,7 @@ jobs:
         run: |
           import datetime, html, json, os, pathlib, re, urllib.parse, urllib.request
 
-          def is_recent(raw_date, hours=48):
+          def is_recent(raw_date, hours=168):
               s = str(raw_date or "").strip()
               if not s:
                   return False
@@ -167,8 +167,11 @@ jobs:
                   paras.append(p)
               return paras
 
+          ABBREV_RE = re.compile(r"\b(Inc|Corp|Ltd|Co|Dr|Prof|Mr|Ms|Mrs|Jr|Sr|St|No|vs|Ph\.D|U\.S|U\.K|a\.m|p\.m)\.", re.I)
+
           def split_sentences(txt):
-              return [m.group(1).strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", str(txt or ""))]
+              safe = ABBREV_RE.sub(lambda m: m.group(0).replace(".", "\x00"), str(txt or ""))
+              return [m.group(1).replace("\x00", ".").strip() for m in re.finditer(r"([^.!?]{25,}?[.!?])(?:\s|$)", safe)]
 
           SUBORDINATE_RE = re.compile(r"^(?:With|After|Before|While|As|Following|Alongside)\b", re.I)
 
@@ -220,14 +223,27 @@ jobs:
 
           def load_posted_keys(pds_url, bot_did):
               uris, titles = set(), set()
-              today_prefix = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-              today_count = 0
+              now = datetime.datetime.now(datetime.timezone.utc)
+              today_prefix = now.strftime("%Y-%m-%d")
+              stats = {"today": 0, "last_48h": 0, "hours_since_last": 9999.0}
               try:
                   raw, _ = fetch_bytes(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100", timeout=20)
                   for rec in json.loads(raw.decode("utf-8")).get("records", []):
                       val = rec.get("value") or {}
-                      if str(val.get("createdAt") or "").startswith(today_prefix):
-                          today_count += 1
+                      ca = str(val.get("createdAt") or "")
+                      if ca.startswith(today_prefix):
+                          stats["today"] += 1
+                      try:
+                          dt = datetime.datetime.fromisoformat(ca.replace("Z", "+00:00"))
+                          if dt.tzinfo is None:
+                              dt = dt.replace(tzinfo=datetime.timezone.utc)
+                          age_h = (now - dt.astimezone(datetime.timezone.utc)).total_seconds() / 3600.0
+                          if age_h <= 48.0:
+                              stats["last_48h"] += 1
+                          if age_h >= 0 and age_h < stats["hours_since_last"]:
+                              stats["hours_since_last"] = age_h
+                      except Exception:
+                          pass
                       ext = (val.get("embed") or {}).get("external") or {}
                       if ext.get("uri"):
                           uris.add(ext["uri"].strip().rstrip("/").lower())
@@ -235,7 +251,7 @@ jobs:
                           titles.add(norm_key(ext["title"]))
               except Exception:
                   pass
-              return uris, titles, today_count
+              return uris, titles, stats
 
           def infer_topic_tags(title, lead=""):
               t = f"{title} {lead}".lower()
@@ -283,23 +299,25 @@ jobs:
           feed_bytes, _ = fetch_bytes(os.environ["FEED_URL"])
           entries = json.loads(feed_bytes.decode("utf-8")).get("feed", {}).get("entry", []) or []
 
-          posted_uris, posted_titles, today_count = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          posted_uris, posted_titles, stats = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
           unposted = []
           for e in entries:
               eid = (e.get("id") or {}).get("$t", "")
-              if not eid or eid in seen:
+              if not eid or str(seen.get(eid) or "").startswith("skipped:"):
                   continue
               t_check = " ".join(str((e.get("title") or {}).get("$t") or "").split())
               alt_check = next((l.get("href") for l in (e.get("link") or []) if l.get("rel") == "alternate" and l.get("href")), "")
               u_check = normalize_url(alt_check)
               if u_check.rstrip("/").lower() in posted_uris or norm_key(t_check) in posted_titles:
-                  seen[eid] = u_check
                   continue
               unposted.append(e)
-          recent = [e for e in unposted if is_recent((e.get("published") or {}).get("$t", ""))]
-          if recent:
+          now_hour = datetime.datetime.now(datetime.timezone.utc).hour
+          recent = [e for e in unposted if is_recent((e.get("published") or {}).get("$t", ""), hours=168)]
+          if stats["hours_since_last"] < 4.0 or stats["last_48h"] >= 5:
+              pending = []
+          elif recent and stats["today"] < 3:
               pending = recent[:1]
-          elif unposted and today_count < 1:
+          elif unposted and stats["today"] == 0 and 1 <= now_hour <= 15:
               pending = unposted[:1]
           else:
               pending = []
@@ -390,7 +408,6 @@ jobs:
               {"repo": os.environ["BOT_DID"], "collection": "app.bsky.feed.post", "record": record},
               jwt,
           )
-          seen[eid] = url
           seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
 
       - name: Save state
@@ -398,4 +415,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-pinoyseoul
-          key: bluesky-pinoyseoul-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bluesky-pinoyseoul-v3-${{ github.run_id }}-${{ github.run_attempt }}

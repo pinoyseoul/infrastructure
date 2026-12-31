@@ -26,8 +26,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-dataverse
-          key: bluesky-dataverse-v2-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bluesky-dataverse-v2-
+          key: bluesky-dataverse-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-dataverse-v3-
 
       - name: Install Pillow for image compression
         run: python -m pip install -q Pillow
@@ -43,7 +43,7 @@ jobs:
         run: |
           import datetime, json, os, pathlib, re, urllib.parse, urllib.request
 
-          def is_recent(raw_date, hours=48):
+          def is_recent(raw_date, hours=168):
               s = str(raw_date or "").strip()
               if not s:
                   return False
@@ -128,14 +128,27 @@ jobs:
 
           def load_posted_keys(pds_url, bot_did):
               uris, titles = set(), set()
-              today_prefix = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-              today_count = 0
+              now = datetime.datetime.now(datetime.timezone.utc)
+              today_prefix = now.strftime("%Y-%m-%d")
+              stats = {"today": 0, "last_48h": 0, "hours_since_last": 9999.0}
               try:
                   data = fetch_json(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100")
                   for rec in data.get("records", []):
                       val = rec.get("value") or {}
-                      if str(val.get("createdAt") or "").startswith(today_prefix):
-                          today_count += 1
+                      ca = str(val.get("createdAt") or "")
+                      if ca.startswith(today_prefix):
+                          stats["today"] += 1
+                      try:
+                          dt = datetime.datetime.fromisoformat(ca.replace("Z", "+00:00"))
+                          if dt.tzinfo is None:
+                              dt = dt.replace(tzinfo=datetime.timezone.utc)
+                          age_h = (now - dt.astimezone(datetime.timezone.utc)).total_seconds() / 3600.0
+                          if age_h <= 48.0:
+                              stats["last_48h"] += 1
+                          if age_h >= 0 and age_h < stats["hours_since_last"]:
+                              stats["hours_since_last"] = age_h
+                      except Exception:
+                          pass
                       ext = (val.get("embed") or {}).get("external") or {}
                       if ext.get("uri"):
                           uris.add(ext["uri"].strip().rstrip("/").lower())
@@ -143,7 +156,7 @@ jobs:
                           titles.add(norm_key(ext["title"]))
               except Exception:
                   pass
-              return uris, titles, today_count
+              return uris, titles, stats
 
           def first_last(name):
               s = " ".join(str(name or "").split())
@@ -259,19 +272,21 @@ jobs:
               if it.get("type") == "dataset" and it.get("global_id") and it.get("url")
           ]
 
-          posted_uris, posted_titles, today_count = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          posted_uris, posted_titles, stats = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
           unposted = []
           for it in items:
-              if it["global_id"] in seen:
+              if str(seen.get(it["global_id"]) or "").startswith("skipped:"):
                   continue
               if it["url"].strip().rstrip("/").lower() in posted_uris or norm_key(it.get("name") or "") in posted_titles:
-                  seen[it["global_id"]] = it.get("versionId")
                   continue
               unposted.append(it)
-          recent = [it for it in unposted if is_recent(it.get("published_at"))]
-          if recent:
+          now_hour = datetime.datetime.now(datetime.timezone.utc).hour
+          recent = [it for it in unposted if is_recent(it.get("published_at"), hours=168)]
+          if stats["hours_since_last"] < 4.0 or stats["last_48h"] >= 4:
+              pending = []
+          elif recent and stats["today"] < 2:
               pending = recent[:1]
-          elif unposted and today_count < 1:
+          elif unposted and stats["today"] == 0 and 1 <= now_hour <= 15:
               pending = unposted[:1]
           else:
               pending = []
@@ -398,7 +413,6 @@ jobs:
               jwt,
           )
 
-          seen[gid] = item.get("versionId")
           seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
 
       - name: Save state
@@ -406,4 +420,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-dataverse
-          key: bluesky-dataverse-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bluesky-dataverse-v3-${{ github.run_id }}-${{ github.run_attempt }}

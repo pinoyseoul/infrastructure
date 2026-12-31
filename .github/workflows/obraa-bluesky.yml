@@ -20,8 +20,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-obraa
-          key: bluesky-obraa-v2-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: bluesky-obraa-v2-
+          key: bluesky-obraa-v3-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: bluesky-obraa-v3-
 
       - name: Install Pillow for image compression
         run: python -m pip install -q Pillow
@@ -37,7 +37,7 @@ jobs:
         run: |
           import datetime, json, os, pathlib, re, time, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
-          def is_recent(raw_date, hours=48):
+          def is_recent(raw_date, hours=168):
               s = str(raw_date or "").strip()
               if not s:
                   return False
@@ -121,14 +121,27 @@ jobs:
 
           def load_posted_keys(pds_url, bot_did):
               uris, titles = set(), set()
-              today_prefix = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
-              today_count = 0
+              now = datetime.datetime.now(datetime.timezone.utc)
+              today_prefix = now.strftime("%Y-%m-%d")
+              stats = {"today": 0, "last_48h": 0, "hours_since_last": 9999.0}
               try:
                   raw, _ = fetch_bytes(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100", retries=1, timeout=20)
                   for rec in json.loads(raw.decode("utf-8")).get("records", []):
                       val = rec.get("value") or {}
-                      if str(val.get("createdAt") or "").startswith(today_prefix):
-                          today_count += 1
+                      ca = str(val.get("createdAt") or "")
+                      if ca.startswith(today_prefix):
+                          stats["today"] += 1
+                      try:
+                          dt = datetime.datetime.fromisoformat(ca.replace("Z", "+00:00"))
+                          if dt.tzinfo is None:
+                              dt = dt.replace(tzinfo=datetime.timezone.utc)
+                          age_h = (now - dt.astimezone(datetime.timezone.utc)).total_seconds() / 3600.0
+                          if age_h <= 48.0:
+                              stats["last_48h"] += 1
+                          if age_h >= 0 and age_h < stats["hours_since_last"]:
+                              stats["hours_since_last"] = age_h
+                      except Exception:
+                          pass
                       ext = (val.get("embed") or {}).get("external") or {}
                       if ext.get("uri"):
                           uris.add(ext["uri"].strip().rstrip("/").lower())
@@ -136,7 +149,7 @@ jobs:
                           titles.add(norm_key(ext["title"]))
               except Exception:
                   pass
-              return uris, titles, today_count
+              return uris, titles, stats
 
           def canonical_pid_url(pid, fallback_url):
               p = str(pid or "").strip()
@@ -316,12 +329,15 @@ jobs:
                       "cat": cat, "summary": summary, "authors": atom_authors, "pub": pub,
                   })
 
-          posted_uris, posted_titles, today_count = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
-          unposted = [e for e in entries if e["id"] not in seen]
-          recent = [e for e in unposted if is_recent(e.get("pub"))]
-          if recent:
+          posted_uris, posted_titles, stats = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          unposted = [e for e in entries if str(seen.get(e["id"]) or "") not in ("skipped:collection", "skipped:restricted", "skipped:private")]
+          now_hour = datetime.datetime.now(datetime.timezone.utc).hour
+          recent = [e for e in unposted if is_recent(e.get("pub"), hours=168)]
+          if stats["hours_since_last"] < 6.0 or stats["last_48h"] >= 3:
+              pending = []
+          elif recent and stats["today"] < 2:
               pending = recent
-          elif unposted and today_count < 1:
+          elif unposted and stats["today"] == 0 and 1 <= now_hour <= 15:
               pending = unposted
           else:
               pending = []
@@ -331,9 +347,8 @@ jobs:
           chosen_entry = None
           chosen_manifest = None
           chosen_pid = ""
-          for cand in pending[:8]:
+          for cand in pending[:15]:
               if norm_key(cand["title"]) in posted_titles:
-                  seen[cand["id"]] = "skipped:already_posted"
                   continue
               if cand["cat"].lower() == "collection":
                   seen[cand["id"]] = "skipped:collection"
@@ -359,7 +374,6 @@ jobs:
                       continue
                   cand_uri = canonical_pid_url(manifest.get("pid") or pid, manifest.get("url") or cand["link"])
                   if cand_uri.strip().rstrip("/").lower() in posted_uris:
-                      seen[cand["id"]] = "skipped:already_posted"
                       continue
               chosen_entry = cand
               chosen_manifest = manifest or {}
@@ -479,7 +493,6 @@ jobs:
               {"repo": os.environ["BOT_DID"], "collection": "app.bsky.feed.post", "record": record},
               jwt,
           )
-          seen[chosen_entry["id"]] = portal_url
           seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
 
       - name: Save state
@@ -487,4 +500,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ github.workspace }}/.cache/bluesky-obraa
-          key: bluesky-obraa-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          key: bluesky-obraa-v3-${{ github.run_id }}-${{ github.run_attempt }}

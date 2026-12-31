@@ -235,6 +235,10 @@ jobs:
                           uris.add(ext["uri"].strip().rstrip("/").lower())
                       if ext.get("title"):
                           titles.add(norm_key(ext["title"]))
+                      for fac in (val.get("facets") or []):
+                          for feat in (fac.get("features") or []):
+                              if feat.get("$type") == "app.bsky.richtext.facet#link" and feat.get("uri"):
+                                  uris.add(str(feat["uri"]).strip().rstrip("/").lower())
                       if val.get("reply"):
                           continue
                       ca = str(val.get("createdAt") or "")
@@ -407,20 +411,38 @@ jobs:
           jwt = sess["accessJwt"]
           blob = upload_thumb(thumb_candidates, jwt)
 
-          external = {
-              "uri": url,
-              "title": word_trunc(title, 300),
-              "description": word_trunc(card_desc, 280),
-          }
           if blob:
-              external["thumb"] = blob
+              cta_label = "Read on PinoySeoul"
+              if len(text) + len(cta_label) + 2 <= 300:
+                  cta_start = len(text) + 2
+                  text = f"{text}\n\n{cta_label}"
+                  b_start = len(text[:cta_start].encode("utf-8"))
+                  b_end = b_start + len(cta_label.encode("utf-8"))
+                  facets.append({
+                      "index": {"byteStart": b_start, "byteEnd": b_end},
+                      "features": [{"$type": "app.bsky.richtext.facet#link", "uri": url}],
+                  })
+              alt_txt = f"{title}. {card_desc}" if card_desc and norm_key(card_desc) != norm_key(title) else title
+              embed_obj = {
+                  "$type": "app.bsky.embed.images",
+                  "images": [{"image": blob, "alt": word_trunc(alt_txt, 900)}],
+              }
+          else:
+              embed_obj = {
+                  "$type": "app.bsky.embed.external",
+                  "external": {
+                      "uri": url,
+                      "title": word_trunc(title, 300),
+                      "description": word_trunc(card_desc, 280),
+                  },
+              }
 
           record = {
               "$type": "app.bsky.feed.post",
               "text": text,
               "langs": ["en"],
               "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "embed": {"$type": "app.bsky.embed.external", "external": external},
+              "embed": embed_obj,
           }
           if facets:
               record["facets"] = facets

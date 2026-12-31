@@ -516,11 +516,30 @@ jobs:
           if facets:
               record["facets"] = facets
 
-          post_json(
+          created = post_json(
               f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
               {"repo": os.environ["BOT_DID"], "collection": "app.bsky.feed.post", "record": record},
               jwt,
           )
+          if hook and len(sents) >= 2 and len(sents[1]) >= 45 and created.get("uri") and created.get("cid"):
+              extra = f" Open license: {license_str}." if license_str else ""
+              takeaway = word_trunc(f"{sents[1]}{extra}", 285)
+              ref = {"uri": created["uri"], "cid": created["cid"]}
+              reply_rec = {
+                  "$type": "app.bsky.feed.post",
+                  "text": takeaway,
+                  "langs": ["en"],
+                  "reply": {"root": ref, "parent": ref},
+                  "createdAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              }
+              try:
+                  post_json(
+                      f"{os.environ['PDS_URL']}/xrpc/com.atproto.repo.createRecord",
+                      {"repo": os.environ["BOT_DID"], "collection": "app.bsky.feed.post", "record": reply_rec},
+                      jwt,
+                  )
+              except Exception:
+                  pass
           seen_path.write_text(json.dumps(seen, ensure_ascii=False), encoding="utf-8")
 
       - name: Save state

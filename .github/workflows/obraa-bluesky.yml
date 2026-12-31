@@ -301,7 +301,7 @@ jobs:
                   return ""
               return tag
 
-          def append_hashtags(text, facets, raw_tags, max_tags=3):
+          def append_hashtags(text, facets, raw_tags, max_tags=2):
               seen_tags, clean_tags = set(), []
               for rt in raw_tags:
                   t = to_hashtag(rt)
@@ -477,7 +477,7 @@ jobs:
                   raw_tags.extend([str(v) for v in vals if v])
           raw_tags.extend(extract_clause_topics(desc))
           raw_tags.extend(match_domain_topics(f"{title} {desc}"))
-          text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
+          text, facets = append_hashtags(text, facets, raw_tags, max_tags=2)
 
           sess = post_json(
               f"{os.environ['PDS_URL']}/xrpc/com.atproto.server.createSession",

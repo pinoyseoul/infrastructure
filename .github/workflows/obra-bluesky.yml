@@ -300,7 +300,7 @@ jobs:
                       found.append(tag)
               return found[:3]
 
-          def append_hashtags(text, facets, raw_tags, max_tags=3):
+          def append_hashtags(text, facets, raw_tags, max_tags=2):
               seen_tags, clean_tags = set(), []
               for rt in raw_tags:
                   t = to_hashtag(rt)
@@ -406,7 +406,7 @@ jobs:
                   text = f"New story from {author}." if author else word_trunc(item["title"], 220)
               cats = [str(c.get("term") or "").strip() for c in (ent.get("category") or []) if str(c.get("term") or "").strip()]
               raw_tags = [c for c in cats if to_hashtag(c)] + infer_obra_tags(item["title"], paras[0] if paras else "")
-              text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
+              text, facets = append_hashtags(text, facets, raw_tags, max_tags=2)
               mt = (ent.get("media$thumbnail") or {}).get("url", "")
               thumb_candidates.extend(upgrade_blogger_thumb(mt))
               m_img = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', raw_html, re.I)
@@ -453,7 +453,7 @@ jobs:
                   _, facets = format_authors_and_facets(authors, len(prefix), text)
               else:
                   text = f"New publication in the {series} on OBRA Incorporated Press." if series else "New publication on OBRA Incorporated Press."
-              text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
+              text, facets = append_hashtags(text, facets, raw_tags, max_tags=2)
               if hook and len(sents) > 1:
                   card_desc = sents[1]
               elif hook:

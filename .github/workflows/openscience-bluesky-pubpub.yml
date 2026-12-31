@@ -192,7 +192,7 @@ jobs:
           def norm_key(s):
               return re.sub(r"[^a-z0-9]+", "", str(s or "").lower())
 
-          def append_hashtags(text, facets, raw_tags, max_tags=3):
+          def append_hashtags(text, facets, raw_tags, max_tags=2):
               seen_tags, clean_tags = set(), []
               for rt in raw_tags:
                   t = to_hashtag(rt)

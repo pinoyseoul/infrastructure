@@ -1702,14 +1702,18 @@ func (a *app) handleUpdateProfileAPI(w http.ResponseWriter, r *http.Request) {
 	sData := struct{ AccessJwt string }{AccessJwt: jwt}
 
 	var prof map[string]any
-	gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(existing.DID)))
-	if gErr == nil && gResp.StatusCode == 200 {
-		var gr struct {
-			Value map[string]any `json:"value"`
+	gReq, _ := http.NewRequest("GET", fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(existing.DID)), nil)
+	gReq.Header.Set("Authorization", "Bearer "+sData.AccessJwt)
+	gResp, gErr := client.Do(gReq)
+	if gErr == nil {
+		if gResp.StatusCode == 200 {
+			var gr struct {
+				Value map[string]any `json:"value"`
+			}
+			_ = json.NewDecoder(gResp.Body).Decode(&gr)
+			prof = gr.Value
 		}
-		_ = json.NewDecoder(gResp.Body).Decode(&gr)
 		_ = gResp.Body.Close()
-		prof = gr.Value
 	}
 	if prof == nil {
 		prof = map[string]any{}
@@ -2446,14 +2450,18 @@ func (a *app) syncProfileOnPDS(client *http.Client, pdsURL, did, accessJwt strin
 	}
 
 	var prof map[string]any
-	gResp, gErr := client.Get(fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(did)))
-	if gErr == nil && gResp.StatusCode == 200 {
-		var gr struct {
-			Value map[string]any `json:"value"`
+	gReq, _ := http.NewRequest("GET", fmt.Sprintf("%s/xrpc/com.atproto.repo.getRecord?repo=%s&collection=app.bsky.actor.profile&rkey=self", pdsURL, url.QueryEscape(did)), nil)
+	gReq.Header.Set("Authorization", "Bearer "+accessJwt)
+	gResp, gErr := client.Do(gReq)
+	if gErr == nil {
+		if gResp.StatusCode == 200 {
+			var gr struct {
+				Value map[string]any `json:"value"`
+			}
+			_ = json.NewDecoder(gResp.Body).Decode(&gr)
+			prof = gr.Value
 		}
-		_ = json.NewDecoder(gResp.Body).Decode(&gr)
 		_ = gResp.Body.Close()
-		prof = gr.Value
 	}
 	if prof == nil {
 		prof = map[string]any{}

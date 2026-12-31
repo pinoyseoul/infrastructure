@@ -128,6 +128,13 @@ jobs:
                   raw, _ = fetch_bytes(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(bot_did)}&collection=app.bsky.feed.post&limit=100", retries=1, timeout=20)
                   for rec in json.loads(raw.decode("utf-8")).get("records", []):
                       val = rec.get("value") or {}
+                      ext = (val.get("embed") or {}).get("external") or {}
+                      if ext.get("uri"):
+                          uris.add(ext["uri"].strip().rstrip("/").lower())
+                      if ext.get("title"):
+                          titles.add(norm_key(ext["title"]))
+                      if val.get("reply"):
+                          continue
                       ca = str(val.get("createdAt") or "")
                       if ca.startswith(today_prefix):
                           stats["today"] += 1
@@ -142,14 +149,31 @@ jobs:
                               stats["hours_since_last"] = age_h
                       except Exception:
                           pass
-                      ext = (val.get("embed") or {}).get("external") or {}
-                      if ext.get("uri"):
-                          uris.add(ext["uri"].strip().rstrip("/").lower())
-                      if ext.get("title"):
-                          titles.add(norm_key(ext["title"]))
               except Exception:
                   pass
               return uris, titles, stats
+
+          def load_recent_sibling_titles(pds_url, sibling_did, hours=48):
+              recent_titles = set()
+              now = datetime.datetime.now(datetime.timezone.utc)
+              try:
+                  raw, _ = fetch_bytes(f"{pds_url}/xrpc/com.atproto.repo.listRecords?repo={urllib.parse.quote(sibling_did)}&collection=app.bsky.feed.post&limit=25", retries=1, timeout=15)
+                  for rec in json.loads(raw.decode("utf-8")).get("records", []):
+                      val = rec.get("value") or {}
+                      ca = str(val.get("createdAt") or "")
+                      try:
+                          dt = datetime.datetime.fromisoformat(ca.replace("Z", "+00:00"))
+                          if dt.tzinfo is None:
+                              dt = dt.replace(tzinfo=datetime.timezone.utc)
+                          if (now - dt.astimezone(datetime.timezone.utc)).total_seconds() <= hours * 3600:
+                              ext = (val.get("embed") or {}).get("external") or {}
+                              if ext.get("title"):
+                                  recent_titles.add(norm_key(ext["title"]))
+                      except Exception:
+                          pass
+              except Exception:
+                  pass
+              return recent_titles
 
           def canonical_pid_url(pid, fallback_url):
               p = str(pid or "").strip()
@@ -330,6 +354,7 @@ jobs:
                   })
 
           posted_uris, posted_titles, stats = load_posted_keys(os.environ["PDS_URL"], os.environ["BOT_DID"])
+          sibling_recent_titles = load_recent_sibling_titles(os.environ["PDS_URL"], "did:plc:amaazugxajpddirj2cwp4rcn", hours=48)
           unposted = [e for e in entries if str(seen.get(e["id"]) or "") not in ("skipped:collection", "skipped:restricted", "skipped:private")]
           now_hour = datetime.datetime.now(datetime.timezone.utc).hour
           recent = [e for e in unposted if is_recent(e.get("pub"), hours=168)]
@@ -348,7 +373,7 @@ jobs:
           chosen_manifest = None
           chosen_pid = ""
           for cand in pending[:15]:
-              if norm_key(cand["title"]) in posted_titles:
+              if norm_key(cand["title"]) in posted_titles or norm_key(cand["title"]) in sibling_recent_titles:
                   continue
               if cand["cat"].lower() == "collection":
                   seen[cand["id"]] = "skipped:collection"

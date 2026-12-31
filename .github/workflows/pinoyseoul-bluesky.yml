@@ -381,6 +381,16 @@ jobs:
 
           raw_tags = clean_cats + infer_topic_tags(title, paras[0] if paras else "")
           facets = []
+          AUTHOR_BLUESKY_DIDS = {"nash ang": "did:plc:cytx6vxr5ci64mrtbhpg2jgg"}
+          if author and author.lower() in AUTHOR_BLUESKY_DIDS:
+              a_idx = text.find(author)
+              if a_idx != -1:
+                  b_start = len(text[:a_idx].encode("utf-8"))
+                  b_end = b_start + len(author.encode("utf-8"))
+                  facets.append({
+                      "index": {"byteStart": b_start, "byteEnd": b_end},
+                      "features": [{"$type": "app.bsky.richtext.facet#mention", "did": AUTHOR_BLUESKY_DIDS[author.lower()]}],
+                  })
           text, facets = append_hashtags(text, facets, raw_tags, max_tags=3)
 
           thumb_candidates = []

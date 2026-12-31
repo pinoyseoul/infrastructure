@@ -199,19 +199,22 @@ jobs:
                   names_text = f"{shown[0]['name']}, {shown[1]['name']}, et al."
               facets = []
               search_from = 0
+              AUTHOR_BLUESKY_DIDS = {"nash ang": "did:plc:cytx6vxr5ci64mrtbhpg2jgg"}
               for a in shown:
                   orcid = (a.get("orcid") or "").strip().upper()
-                  if ORCID_RE.match(orcid):
-                      idx = names_text.find(a["name"], search_from)
-                      if idx != -1:
-                          abs_idx = start_char_offset + idx
-                          b_start = len(base_text[:abs_idx].encode("utf-8"))
-                          b_end = b_start + len(a["name"].encode("utf-8"))
-                          facets.append({
-                              "index": {"byteStart": b_start, "byteEnd": b_end},
-                              "features": [{"$type": "app.bsky.richtext.facet#link", "uri": f"https://orcid.org/{orcid}"}],
-                          })
-                          search_from = idx + len(a["name"])
+                  bsky_did = AUTHOR_BLUESKY_DIDS.get(a["name"].lower())
+                  idx = names_text.find(a["name"], search_from)
+                  if idx != -1 and (ORCID_RE.match(orcid) or bsky_did):
+                      abs_idx = start_char_offset + idx
+                      b_start = len(base_text[:abs_idx].encode("utf-8"))
+                      b_end = b_start + len(a["name"].encode("utf-8"))
+                      feat = (
+                          {"$type": "app.bsky.richtext.facet#link", "uri": f"https://orcid.org/{orcid}"}
+                          if ORCID_RE.match(orcid)
+                          else {"$type": "app.bsky.richtext.facet#mention", "did": bsky_did}
+                      )
+                      facets.append({"index": {"byteStart": b_start, "byteEnd": b_end}, "features": [feat]})
+                      search_from = idx + len(a["name"])
               return names_text, facets
 
           def split_sentences(txt):

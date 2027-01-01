@@ -35,6 +35,7 @@ dockurr/casa:latest | casaos
 rclone/rclone:latest | rclone
 dbgate/dbgate | dbgate
 deluan/navidrome:latest | navidrome
+foxxmd/multi-scrobbler:latest | multi-scrobbler
 lscr.io/linuxserver/lidarr:latest | lidarr
 jvmilazz0/kavita:latest | kavita
 ghcr.io/pennydreadful/bookshelf:softcover | bookshelf
